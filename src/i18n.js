@@ -14,7 +14,9 @@ export const langOf = path => path.match(PREFIX)?.[1] || "en";
 export const lang = langOf(location.pathname);
 export const LOCALE = LANGUAGES[lang].locale;
 export const stripLang = path => path.replace(PREFIX, "") || "/";
-const isAppPath = href => href.startsWith("/") && !href.startsWith("//") && !/^\/(api|admin|media|cdn-cgi)(\/|$)|\.(html|xml|txt|json|js|css|webmanifest|jpe?g|png|gif|avif|webp|svg|ico|pdf|ics|mp3)(\?|#|$)/i.test(href);
+// Raisina TV is in English only: its addresses (/tv, TV mode /t) have no Hindi or Bengali version.
+export const englishOnly = href => typeof href === "string" && /^\/(?:tv|t|watch)(?=[/?#]|$)/.test(href);
+const isAppPath = href => !englishOnly(href) && href.startsWith("/") && !href.startsWith("//") && !/^\/(api|admin|media|cdn-cgi)(\/|$)|\.(html|xml|txt|json|js|css|webmanifest|jpe?g|png|gif|avif|webp|svg|ico|pdf|ics|mp3)(\?|#|$)/i.test(href);
 // "/edition/x" -> "/hi/edition/x" while reading in Hindi.
 export function withLang(href, l = lang) {
   if (typeof href !== "string" || !isAppPath(href)) return href;
@@ -134,7 +136,9 @@ export async function loadLanguage() {
 }
 
 // The language menu: same page, other language.
+// This page in another language (an English-only page, Raisina TV, offers that language's home).
+export const hereIn = () => { const h = stripLang(location.pathname) + location.search; return englishOnly(h) ? "/" : h; };
 export function languageLinks(cls = "lang-link") {
-  const here = stripLang(location.pathname) + location.search;
+  const here = hereIn();
   return Object.entries(LANGUAGES).map(([l, x]) => `<a class="${cls}" href="${withLang(here, l)}" data-lang="${l}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${x.name}</a>`).join("");
 }

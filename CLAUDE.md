@@ -9,7 +9,7 @@ earlier ones:
 
 Make lines, recordings and lip sync only for the anchor chosen, never for every anchor. No anchor
 self-introduction ("I'm Kabir") and no "AI narrator" card on intros. Only anchors in `READY`
-(`src/anchors.js`) go on air; add another anchor (Kabir, Bharti, Vikram, Ilmaz) only when the editor
+(`src/anchors.js`) go on air; add another anchor (Bharti, Vikram, Ilmaz) only when the editor
 names them. Steps: `video/README.md` ("Raisina TV anchor intros") and `anchors/README.md`.
 
 ## Changes

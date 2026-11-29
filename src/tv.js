@@ -9,7 +9,8 @@
 // break in (a BREAKING NEWS sting with its own music, then a chosen video), cut to a livestream or
 // video link at once, and set everything else (src/channel.js).
 import { markDome } from "./brand.js";
-import { tr, lang, LOCALE, withLang } from "./i18n.js";
+// Raisina TV is in English only, on every page of the site (also inside the Hindi and Bengali pages).
+const tr = s => s, LOCALE = "en-IN";
 import * as music from "./tvaudio.js";
 import { createAnchor, prefetchLines } from "./tvanchor.js";
 import { TV_INTRO_PICS } from "./tv-intro-pics.js";
@@ -98,7 +99,7 @@ export function tvControl(cmd) {
 
 async function load() {
   try {
-    const r = await fetch(`/api/tv${lang !== "en" ? `?lang=${lang}` : ""}`, { cache: "no-store" });
+    const r = await fetch("/api/tv", { cache: "no-store" });
     if (!r.ok) throw new Error();
     const next = await r.json(), current = feed?.playlist[idx];
     feed = next;
@@ -116,7 +117,7 @@ export const loadTV = () => feed ? Promise.resolve(feed) : load();
 function build() {
   if (root) return root;
   root = document.createElement("div");
-  root.className = "tv"; root.id = "tvPlayer";
+  root.className = "tv"; root.id = "tvPlayer"; root.dataset.noTr = ""; root.lang = "en"; // English only: the page translator leaves it alone
   root.innerHTML = `<div class="tv-screen">
       <video class="tv-video" playsinline muted preload="auto" x-webkit-airplay="allow"></video>
       <div class="tv-input" hidden></div>
@@ -190,7 +191,7 @@ function onClick(e) {
   if (k === "mute") { if (wantSound) { wantSound = false; applyMute(); syncSound(); } else unmute(); }
   if (k === "full") { const s = root.querySelector(".tv-screen"); (s.requestFullscreen ? s.requestFullscreen() : video.webkitEnterFullscreen?.())?.catch?.(() => {}); }
   if (k === "cast") { if (video.remote?.prompt) video.remote.prompt().catch(() => {}); else video.webkitShowPlaybackTargetPicker?.(); }
-  if (k === "share") deps.share?.(tr("Raisina TV — live"), `${location.origin}${withLang("/tv")}`);
+  if (k === "share") deps.share?.(tr("Raisina TV — live"), `${location.origin}/tv`);
   if (k === "open") deps.navigate?.("/tv");
   if (k === "close") stopTV();
 }
@@ -799,6 +800,7 @@ export async function mountPreview(host) {
   const f = await loadTV(); if (!f?.on || !f.playlist.length || !host.isConnected) { host.hidden = true; return; }
   const v = f.playlist[0];
   host.hidden = false;
+  host.dataset.noTr = ""; host.lang = "en";
   host.innerHTML = `<a class="tv-preview" href="/tv" aria-label="${esc(tr("Watch Raisina TV live"))}">
     <span class="tvp-media">${v.thumb ? `<img src="${esc(v.thumb)}" alt="" loading="lazy">` : ""}
       <span class="tv-live"><span class="pulse"></span>LIVE</span><span class="tvp-logo">${markDome("tv-dome", 4)}<b>Raisina TV</b></span><span class="tvp-play">${ICONS.play}</span></span>

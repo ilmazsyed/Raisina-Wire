@@ -209,20 +209,22 @@ async function pageFor(path, url, env, o, lang = "en") {
       ld: [{ "@context": "https://schema.org", "@type": "WebPage", url: `${o}/${section}`, name: d.title, dateModified: new Date(LEGAL_UPDATED).toISOString(), isPartOf: { "@id": `${o}/#website` } }],
       body: `<article><h1>${d.title}</h1><p>Last updated ${LEGAL_UPDATED}</p>${d.html}</article>` };
   }
+  // Raisina TV is English only: /hi/tv, /bn/tv, /hi/t and /bn/t go to the English addresses.
+  if (lang !== "en" && ["tv", "t", "watch"].includes(section) && !arg) return { redirect: section === "t" ? "/t" : "/tv" };
   // A shared video or short (/tv?v=id): its own title and picture in link previews.
   if (section === "tv" && url.searchParams.get("v")) {
     const m = await env.DB.prepare("SELECT id,title,description,media_type AS mediaType,media_url AS mediaUrl,thumbnail_url AS thumb,published_at AS publishedAt FROM media_items WHERE id=? AND status='published'").bind(url.searchParams.get("v")).first();
-    if (m) return { canonicalPath: "/tv", ld: [videoLd(o, m)], ogUrl: `${o}${lang === "en" ? "" : `/${lang}`}/tv?v=${encodeURIComponent(m.id)}`, type: "video.other",
+    if (m) return { canonicalPath: "/tv", ld: [videoLd(o, m)], ogUrl: `${o}/tv?v=${encodeURIComponent(m.id)}`, type: "video.other",
       title: `${m.title} · ${SITE}`, ogTitle: m.title, description: clip(m.description || `${m.mediaType === "short" ? "A short" : "An explainer"} from the Raisina Wire desk.`, 200),
       image: m.thumb ? (/^https?:/.test(m.thumb) ? m.thumb : o + m.thumb) : undefined, body: `<h1>${esc(m.title)}</h1>${m.description ? `<p>${esc(m.description)}</p>` : ""}` };
   }
   // TV mode for smart TVs (/t): the same channel, full screen; search engines index /tv instead.
   if (section === "t" && !arg) return { title: `Raisina TV — TV mode · ${SITE}`, description: "Raisina TV full screen for smart TVs: the desk's explainers, News Updates and the breaking ticker, 24×7.", canonicalPath: "/tv", noindex: true, body: "<h1>Raisina TV</h1>" };
   // Watch is now part of TV (shared ?v= links keep their query on the redirect).
-  if (section === "watch") return { redirect: prefixed(lang, "/tv") };
+  if (section === "watch") return { redirect: "/tv" };
   if (section === "tv") {
     const { results: vids } = await env.DB.prepare("SELECT id,title,description,media_type AS mediaType,media_url AS mediaUrl,thumbnail_url AS thumb,published_at AS publishedAt FROM media_items WHERE status='published' AND media_type IN ('video','short') ORDER BY published_at DESC LIMIT 50").all();
-    return { title: `Raisina TV — live news, viewed differently · ${SITE}`, ogTitle: "Raisina TV — Something will change the way you view news. Live.", image: `${o}/og-tv.jpg`, description: "Meet Raisina TV: a fresh live news experience bringing you thoughtful journalism, powerful explainers and the stories shaping India and the world. Watch live, around the clock.",
+    return { alternates: ["en"], title: `Raisina TV — live news, viewed differently · ${SITE}`, ogTitle: "Raisina TV — Something will change the way you view news. Live.", image: `${o}/og-tv.jpg`, description: "Meet Raisina TV: a fresh live news experience bringing you thoughtful journalism, powerful explainers and the stories shaping India and the world. Watch live, around the clock.",
       ld: [{ "@context": "https://schema.org", "@type": "ItemList", itemListElement: vids.filter(v => v.thumb).map((v, i) => ({ "@type": "ListItem", position: i + 1, item: videoLd(o, v, false) })) }],
       body: `<h1>Raisina TV</h1><p>The desk's latest explainers, around the clock, with a live news ticker.</p><p><a href="/">Back to Raisina Wire headlines</a> · <a href="/editions">Read our latest reporting and analysis</a></p><p><a href="/feed.xml">Subscribe to the Raisina Wire RSS feed</a></p><h2>Explainers and shorts</h2><ul>${vids.map(v => `<li><a href="/tv?v=${encodeURIComponent(v.id)}">${esc(v.title)}</a>${v.description ? ` — ${esc(clip(v.description, 160))}` : ""}</li>`).join("")}</ul>` };
   }

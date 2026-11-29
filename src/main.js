@@ -5,7 +5,7 @@ import { tvModeHTML, mountTVMode, unmountTVMode, isSmartTV, openWatchOnTV } from
 import { brandMark, skyline, tribar, wordmark } from "./brand.js";
 import { WRITERS, writer, setGuestWriters } from "./writers.js";
 import { ABOUT, LEGAL, LEGAL_ORDER, LEGAL_UPDATED } from "./legal.js";
-import { lang, LOCALE, LANGUAGES, stripLang, withLang, tr, ago, digits, loadLanguage, startTranslator, languageLinks } from "./i18n.js";
+import { lang, LOCALE, LANGUAGES, stripLang, withLang, englishOnly, hereIn, tr, ago, digits, loadLanguage, startTranslator, languageLinks } from "./i18n.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -376,6 +376,8 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 const jump = y => window.scrollTo({ top: y, left: 0, behavior: "instant" });
 function navigate(href, { replace = false } = {}) {
   href = withLang(href); // stay in the reader's language
+  // Raisina TV is English only: from a Hindi or Bengali page it opens as the English page.
+  if (lang !== "en" && englishOnly(stripLang(href))) { location[replace ? "replace" : "assign"](stripLang(href)); return; }
   if (href === location.pathname + location.search) { jump(0); return route(); }
   if (!replace) history.replaceState({ ...(history.state || {}), rw: true, y: scrollY }, "");
   history[replace ? "replaceState" : "pushState"]({ rw: true, y: 0 }, "", href);
@@ -766,7 +768,7 @@ function shareLinks(text, raw) {
     ["telegram", "Telegram", `https://t.me/share/url?url=${link("telegram")}&text=${t}`], ["mail", "Email", `mailto:?subject=${t}&body=${tu("email")}`]];
 }
 // Where a video or short is shared to: the Watch page opens it (a short in the player).
-const mediaUrl = m => `${location.origin}${withLang("/tv")}?v=${encodeURIComponent(m.id)}`;
+const mediaUrl = m => `${location.origin}/tv?v=${encodeURIComponent(m.id)}`;
 const shareBtn = (title, url, cls = "update-share") => `<button class="${cls}" type="button" data-action="share-native" data-title="${esc(title)}" data-url="${esc(url)}" aria-label="Share">${SHARE_ICONS.share}<span>Share</span></button>`;
 // No share sheet (most desktop browsers): a small panel with the social buttons instead.
 function openSharePop(title, url) {
@@ -2306,7 +2308,7 @@ function maybeSuggestLanguage() {
   if (lang !== "en" || store.get("rw-lang", null)) return;
   const want = (navigator.languages || [navigator.language]).map(x => String(x).slice(0, 2).toLowerCase()).find(x => x === "hi" || x === "bn");
   if (!want) return;
-  const box = $("#langSuggest"), here = stripLang(location.pathname) + location.search;
+  const box = $("#langSuggest"), here = hereIn();
   box.innerHTML = want === "hi"
     ? `<span lang="hi-IN"><b>रायसीना वायर अब हिन्दी में</b><small>पूरी साइट और सभी लेख हिन्दी में पढ़ें।</small></span><a class="btn btn-red btn-sm lang-link" href="${withLang(here, "hi")}" data-lang="hi" lang="hi-IN">हिन्दी में पढ़ें</a>`
     : `<span lang="bn-IN"><b>রাইসিনা ওয়্যার এখন বাংলায়</b><small>গোটা সাইট আর সব লেখা বাংলায় পড়ুন।</small></span><a class="btn btn-red btn-sm lang-link" href="${withLang(here, "bn")}" data-lang="bn" lang="bn-IN">বাংলায় পড়ুন</a>`;
