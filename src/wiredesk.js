@@ -171,7 +171,7 @@ Rules, in order of importance:
 1. Use only facts that appear in the sources. Never add facts, numbers, names, places, quotes or background that the sources do not contain. Do not guess or speculate.
 2. Where there are several sources, combine them, and prefer facts that more than one source reports. If the sources disagree on a fact, either leave it out or say plainly that the accounts differ.
 3. Write entirely in your own words. Never copy a phrase of more than four words from any source, except names, official titles and short quotations of what a named person said (which must be in quotation marks and attributed to that person).
-4. Never name the outlets, newspapers, agencies or channels the sources come from, and never say "according to media reports". Attribute claims to the people or bodies who made them (the ministry, police, a spokesperson, officials).
+4. Never name the outlets, newspapers, agencies or channels the sources come from, and never write "according to reports", "according to media reports", "reports said" or anything like it. Attribute claims to the people or bodies who made them (the ministry, police, a spokesperson, officials).
 5. Neutral, factual tone. No opinion, no adjectives of judgement, no clickbait, no exclamation marks. Respect the presumption of innocence: say "accused" or "arrested", never call anyone guilty unless convicted. Do not name victims of sexual offences or minors.
 6. English: plain, precise Indian English (Indian spellings and units: lakh, crore, ₹). Hindi: plain standard Hindi in Devanagari, with Devanagari or international numerals as Hindi newspapers use them. Bengali: standard colloquial Bengali (চলিত ভাষা) as Anandabazar Patrika writes it, with Bengali digits.
 7. If the sources are not news (an advertisement, an opinion column, a horoscope, a quiz, a list of offers, celebrity gossip, a sports score with no wider significance), are a purely local civic or crime item with no national or international significance (a town's water connections, a local festival, a single local arrest), or are too thin to report safely, set "unusable": true and explain in "reason".
@@ -180,8 +180,8 @@ Give up to five short topic tags in English.`;
 
 function prompt(kind, items) {
   const shape = kind === "brief"
-    ? `Write a brief: a headline (at most 12 words) and a body of 90 to 110 words in one or two short paragraphs. "dek" may be empty.`
-    : `Write a report: a headline (at most 14 words), a one-sentence standfirst ("dek", at most 30 words) and a body of 180 to 350 words in short paragraphs separated by a blank line, most important facts first.`;
+    ? `Write a brief: a headline (at most 12 words, in sentence case: only the first word and proper names capitalised) and a body of 90 to 110 words in one or two short paragraphs. "dek" may be empty.`
+    : `Write a report: a headline (at most 14 words, in sentence case: only the first word and proper names capitalised), a one-sentence standfirst ("dek", at most 30 words) and a body of 180 to 350 words in short paragraphs separated by a blank line, most important facts first.`;
   return `${shape}
 Produce the same report in English ("en"), Hindi ("hi") and Bengali ("bn"); the three must say the same thing.
 
