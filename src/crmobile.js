@@ -9,12 +9,12 @@ export const isPhone = () => matchMedia(PHONE).matches;
 
 // Every control-room screen, grouped. admin.html views are "#view" links.
 export const GROUPS = [
-  ["Newsroom", [["/admin.html#overview", "Overview", "overview"], ["/admin.html#editorial", "Stories", "editorial"], ["/admin.html#wire", "Wire desk", "wire"], ["/newsprint.html", "Newsprint desk"],
-    ["/admin.html#corrections", "Corrections", "corrections"], ["/admin.html#translations", "Translations", "translations"], ["/admin.html#wix", "Wix import", "wix"], ["/admin.html#writers", "Writers", "writers"]]],
-  ["TV", [["/breaking.html", "Breaking desk"], ["/livefeed.html", "LiveFeed desk"], ["/headlines.html", "Headlines desk"], ["/liverundown.html", "Live Rundown"], ["/library.html", "Content Library"], ["/admin.html#tv", "TV channels", "tv"], ["/pcr.html", "PCR"], ["/producer.html", "Bulletin producer"], ["/avodesk.html", "AVO desk"], ["/explainer.html", "Explainer desk"], ["/onair.html", "On-air desk"],
-    ["/studio.html", "Live studio"], ["/prompter.html", "Teleprompter"], ["/admin.html#multimedia", "Multimedia", "multimedia"], ["/admin.html#live", "Live publishing", "live"]]],
-  ["Readers", [["/admin.html#audience", "Audience", "audience"], ["/admin.html#alerts", "Alerts", "alerts"], ["/admin.html#community", "Community moderation", "community"], ["/admin.html#events", "Events", "events"]]],
-  ["Administration", [["/admin.html#members", "Members & roles", "members"], ["/charter.html", "Editorial Charter"], ["/admin.html#sales", "Contact & leads", "sales"], ["/admin.html#social", "Social metrics", "social"]]]
+  ["Newsroom", [["/admin#overview", "Overview", "overview"], ["/admin#editorial", "Stories", "editorial"], ["/admin#wire", "Wire desk", "wire"], ["/admin#magazine", "Magazine", "magazine"],
+    ["/admin#corrections", "Corrections", "corrections"], ["/admin#translations", "Translations", "translations"], ["/admin#explainers", "Explainer Desk (films)", "explainers"], ["/admin#writers", "Writers", "writers"]]],
+  ["TV", [["/breaking.html", "Breaking desk"], ["/livefeed.html", "LiveFeed desk"], ["/headlines.html", "Headlines desk"], ["/liverundown.html", "Live Rundown"], ["/library.html", "Content Library"], ["/admin#channels", "TV channels", "channels"], ["/admin#tv", "Raisina TV anchors", "tv"], ["/pcr.html", "PCR"], ["/producer.html", "Bulletin producer"], ["/avodesk.html", "AVO desk"], ["/explainer.html", "Explainer desk"], ["/onair.html", "On-air desk"],
+    ["/studio.html", "Live studio"], ["/prompter.html", "Teleprompter"], ["/admin#multimedia", "Multimedia", "multimedia"], ["/admin#live", "Live publishing", "live"]]],
+  ["Readers", [["/admin#audience", "Audience", "audience"], ["/admin#alerts", "Alerts", "alerts"], ["/admin#community", "Community moderation", "community"], ["/admin#events", "Events", "events"]]],
+  ["Administration", [["/admin#members", "Members & roles", "members"], ["/charter.html", "Editorial Charter"], ["/admin#sales", "Contact & leads", "sales"], ["/admin#social", "Social metrics", "social"]]]
 ];
 const ICON = {
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
@@ -24,7 +24,7 @@ const ICON = {
   more: '<path d="M4 7h16M4 12h16M4 17h16"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
-const TABS = [["/admin.html#overview", "Home", "home", "overview"], ["/admin.html#editorial", "Stories", "stories", "editorial"], ["/admin.html#wire", "Wire desk", "wire", "wire"], ["/pcr.html", "PCR", "pcr"]];
+const TABS = [["/admin#overview", "Home", "home", "overview"], ["/admin#editorial", "Stories", "stories", "editorial"], ["/admin#wire", "Wire desk", "wire", "wire"], ["/pcr.html", "PCR", "pcr"]];
 const here = () => location.pathname === "/admin.html" || location.pathname === "/admin" ? `/admin.html#${(location.hash || "#overview").slice(1)}` : location.pathname;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
