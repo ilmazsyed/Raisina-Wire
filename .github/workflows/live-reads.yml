@@ -39,7 +39,7 @@ jobs:
           for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s $f ] || curl -sSL -o $f https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f; done
       - name: Install
         run: |
-          sudo apt-get install -y -qq ffmpeg > /dev/null
+          sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null
           pip install -q -r video/voices/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - name: Record and upload
         env:
