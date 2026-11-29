@@ -16,10 +16,11 @@ import { genericImage, storyPath } from "./store.js";
 const IST = 5.5 * 3600e3, DRAFT_BEFORE = 4 * 3600e3, BUILD_EVERY = 20 * 60e3, WINDOW = 30 * 3600e3;
 export const LANGS = ["en", "hi", "bn"];
 export const SECTIONS = [
+  { key: "geopolitics", cats: ["Geopolitics", "Diplomacy"], title: { en: "Geopolitics", hi: "भू-राजनीति", bn: "ভূ-রাজনীতি" } },
   { key: "india", cats: ["India"], title: { en: "India", hi: "भारत", bn: "ভারত" } },
-  { key: "security", cats: ["Security"], title: { en: "Security", hi: "सुरक्षा", bn: "নিরাপত্তা" } },
-  { key: "world", cats: ["Diplomacy", "Geopolitics", "World"], title: { en: "Diplomacy & the World", hi: "कूटनीति और दुनिया", bn: "কূটনীতি ও বিশ্ব" } },
-  { key: "markets", cats: ["Markets", "Energy"], title: { en: "Markets & Energy", hi: "बाज़ार और ऊर्जा", bn: "বাজার ও শক্তি" } },
+  { key: "world", cats: ["World"], title: { en: "World", hi: "दुनिया", bn: "বিশ্ব" } },
+  { key: "markets", cats: ["Markets", "Energy"], title: { en: "Markets", hi: "बाज़ार", bn: "বাজার" } },
+  { key: "security", cats: ["Security"], title: { en: "Security & Crisis", hi: "सुरक्षा और संकट", bn: "নিরাপত্তা ও সংকট" } },
   { key: "analysis", cats: ["Analysis"], title: { en: "Analysis", hi: "विश्लेषण", bn: "বিশ্লেষণ" } }
 ];
 const sectionOf = cat => SECTIONS.find(s => s.cats.includes(cat))?.key || "world";

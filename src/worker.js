@@ -67,10 +67,10 @@ import { serveClip, clipHousekeeping } from "./clips.js";
 import { progPlayed, progHousekeeping } from "./progs.js";
 import { adPlayed, seedBrandFilm } from "./ads.js";
 import { handleHeads, prepareHeadVoices, headVoiceAgain } from "./headlines.js";
-import { handleLrd, asrunPost } from "./liverundown.js";
+import { handleLrd, asrunPost, upNext } from "./liverundown.js";
 import { applyVoice, handleVoice } from "./voicelab.js";
 import { handleStudio } from "./studioapi.js";
-import { handleExtras, tvExtras } from "./extras.js";
+import { handleExtras, tvExtras, weather as delhiWeather, weatherBrief } from "./extras.js";
 import { rundownHousekeeping, rundownCues } from "./rundown.js";
 import { shortsList, CHANNELS, tvSettings as chSettings, saveTvSettings as saveChSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins } from "./tvchannel.js";
 import { parseYouTubeRef, refreshSources, refreshSource, playlistTitle, ytUsage, ytReady, addChannelSource, ownChannel, ownerOf, NOT_OWN } from "./youtube.js";
@@ -418,7 +418,8 @@ const reqLang = url => { const l = url.searchParams.get("lang"); return isLang(l
 // newest first: the wire desk's reports and briefs and the desk's own. No other outlet is named.
 async function wireIn(env, ctx, lang) {
   const list = await localiseArticles(env, lang, await listPublished(env, { limit: 80 }));
-  const items = list.map(a => ({ title: a.title, url: a.href, href: a.href, summary: a.dek || "", publishedAt: a.publishedAt, category: a.category, image: a.imageUrl || a.heroUrl || "", own: true }));
+  const desk = c => ({ Diplomacy: "Geopolitics", Energy: "Markets", Analysis: "Geopolitics" })[c] || c;
+  const items = list.map(a => ({ title: a.title, url: a.href, href: a.href, summary: a.dek || "", publishedAt: a.publishedAt, category: desk(a.category), image: a.imageUrl || a.heroUrl || "", own: true }));
   return { updatedAt: new Date().toISOString(), sources: [], items };
 }
 async function mtLive(env, lang, item, updates) {
@@ -1303,6 +1304,24 @@ async function api(request, env, ctx) {
     return handleCharter(request, env, user, { json, err, audit: (...a) => audit(env, user, ...a), isOwner: user.role === "admin" });
   }
 
+  // ---- The home page's live bits (src/main.js viewHome): the breaking from the Breaking desk (45
+  // minutes), New Delhi's weather and the big cities', the open poll, the five most-read stories of
+  // the last day, what Raisina TV has on now and next, and the latest magazine.
+  if (url.pathname === "/api/home" && request.method === "GET") {
+    const since = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+    const [hs, ex, log, pop, wx, brief, mag] = await Promise.all([
+      chSettings(env, "h").catch(() => null), tvExtras(env).catch(() => null), deskSettings(env, "tv:breaklog", []),
+      env.DB.prepare("SELECT v.slug, SUM(v.views) AS n FROM story_views v JOIN articles a ON a.slug=v.slug AND a.status='published' WHERE v.day>=? GROUP BY v.slug ORDER BY n DESC LIMIT 5").bind(since(1)).all().then(r => r.results).catch(() => []),
+      delhiWeather(env).catch(() => null), weatherBrief(env).catch(() => null), issueList(env, 1).catch(() => [])
+    ]);
+    const WXS = ["New Delhi", "Mumbai", "Bengaluru", "Kolkata", "Chennai", "Hyderabad", "Srinagar", "Guwahati", "Lucknow", "Ahmedabad"];
+    const wxs = WXS.map(n => (brief?.places || []).find(p => p.en === n)).filter(Boolean).map(p => ({ en: p.en, t: p.temp, k: p.kind, ken: p.kindEn }));
+    const last = (log || []).find(x => x.act === "breaking" || x.act === "clear");
+    const breaking = last?.act === "breaking" && Date.now() - Date.parse(last.at) < 45 * 60e3 ? { text: (last.lines || [])[0] || String(last.text || "").split(" · ")[0], at: last.at } : null;
+    const tv = hs?.on ? await upNext(env, "h", hs).catch(() => null) : null;
+    return json({ breaking, weather: wx && wx.temp != null ? { temp: wx.temp, text: wx.text, humidity: wx.humidity } : null, wxs,
+      poll: (ex?.polls || []).find(q => q.status === "open") || null, popular: (pop || []).map(r => r.slug), tv, magazine: mag[0] || null }, 200, { "cache-control": "public, max-age=30" });
+  }
   // ---- Raisina Wire, the daily magazine (src/magazine.js)
   if (url.pathname === "/api/magazine/issues" && request.method === "GET") return json({ issues: await issueList(env, 60) }, 200, { "cache-control": "public, max-age=60" });
   if (url.pathname === "/api/magazine" && request.method === "GET") {

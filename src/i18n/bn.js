@@ -115,7 +115,7 @@ export default {
   "Grievance Redressal": "অভিযোগের প্রতিকার",
   "Powered by": "সহায়তায়",
   "Powered by Calibrex (opens calibrex.org)": "Calibrex-এর সহায়তায় (calibrex.org খুলবে)",
-  "© 2026 Raisina Wire. All rights reserved. An independent publication, not affiliated with the Government of India. Headlines and excerpts from other publishers are credited and linked, and remain their property. Market data is delayed and is not investment advice.": "© ২০২৬ Raisina Wire. সর্বস্বত্ব সংরক্ষিত। একটি স্বাধীন প্রকাশনা, ভারত সরকারের সঙ্গে যুক্ত নয়। অন্য প্রকাশকের শিরোনাম ও অংশ কৃতিত্ব আর লিঙ্ক-সহ দেওয়া হয়, সেগুলি তাঁদেরই সম্পত্তি। বাজারের তথ্য কিছুটা দেরিতে আসে, এগুলি বিনিয়োগের পরামর্শ নয়।",
+  "© 2026 Raisina Wire. All rights reserved. An independent publication, not affiliated with the Government of India. Market data is delayed and is not investment advice.": "© ২০২৬ Raisina Wire. সর্বস্বত্ব সংরক্ষিত। একটি স্বাধীন প্রকাশনা, ভারত সরকারের সঙ্গে যুক্ত নয়। বাজারের তথ্য কিছুটা দেরিতে আসে, এগুলি বিনিয়োগের পরামর্শ নয়।",
   "Advertisement: Calibrex OSINT Studio": "বিজ্ঞাপন: Calibrex OSINT Studio",
   "From Calibrex": "Calibrex-এর তরফে",
   "Ad": "বিজ্ঞাপন",

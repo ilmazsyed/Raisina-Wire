@@ -39,8 +39,8 @@ export function categorize(text = "") {
   const INDIA = /\b(india|indian|delhi|mumbai|kolkata|chennai|bengaluru|hyderabad|modi|lok sabha|parliament|state government|uttar pradesh|madhya pradesh|maharashtra|bihar|rajasthan|gujarat|west bengal|tamil nadu|kerala|karnataka|telangana|andhra|odisha|assam|punjab|haryana|jharkhand|chhattisgarh|kashmir|manipur|goa|uttarakhand|himachal)\b/;
   if (/\b(police|arrest\w*|court|murder\w*|deaths?|killed|liquor|accident|fire|flood\w*|rain|cyclone|landslide|crime|smuggl\w*|probe)\b/.test(t) && !/\b(sensex|nifty|stocks?|shares|rbi|ipo|earnings)\b/.test(t)) return INDIA.test(t) ? "India" : "World";
   if (/\b(sensex|nifty|stock|shares|market|rupee|inflation|rbi|gdp|trade|tariff|ipo|earnings|profit|economy|bank)\b/.test(t)) return "Markets";
-  if (/\b(oil|crude|gas|lng|energy|power|coal|solar|refin)\w*/.test(t)) return "Energy";
-  if (/\b(minister|summit|talks|diplomat|embassy|treaty|bilateral|foreign policy|un |united nations|g20|brics|quad|sco)\b/.test(t)) return "Diplomacy";
+  if (/\b(oil|crude|gas|lng|energy|power|coal|solar|refin)\w*/.test(t)) return "Markets";
+  if (/\b(minister|summit|talks|diplomat|embassy|treaty|bilateral|foreign policy|un |united nations|g20|brics|quad|sco)\b/.test(t)) return "Geopolitics";
   if (INDIA.test(t)) return "India";
   // Hindi and Bengali headlines
   if (/सेना|सैन्य|मिसाइल|ड्रोन|आतंक|सीमा|हमला|युद्ध|সেনা|জঙ্গি|সীমান্ত|হামলা|ড্রোন|যুদ্ধ|ক্ষেপণাস্ত্র/.test(t)) return "Security";

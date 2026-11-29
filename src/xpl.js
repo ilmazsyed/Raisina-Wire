@@ -14,7 +14,7 @@
 import { newsBed } from "./engine.js";
 
 export const STYLES = {
-  politics: { name: "Hard Politics", bg: "#0a1428", bg2: "#13244a", ink: "#ffffff", mute: "rgba(255,255,255,.62)", acc: "#e3172b", acc2: "#f2c14e", hl: "#e3172b", hlInk: "#ffffff", paper: "#f4efe6", bed: "bulletin", kicker: "Politics" },
+  politics: { name: "Hard Politics", bg: "#0a1428", bg2: "#13244a", ink: "#ffffff", mute: "rgba(255,255,255,.62)", acc: "#e3172b", acc2: "#f0c987", hl: "#e3172b", hlInk: "#ffffff", paper: "#f4efe6", bed: "bulletin", kicker: "Politics" },
   crime: { name: "Crime", bg: "#0e0f12", bg2: "#1d1f25", ink: "#f5f5f4", mute: "rgba(245,245,244,.6)", acc: "#f59e0b", acc2: "#dc2626", hl: "#f59e0b", hlInk: "#111111", paper: "#ece6d6", bed: "avo", kicker: "Crime" },
   govt: { name: "Official Govt Reports", bg: "#f5f3ee", bg2: "#e6efed", ink: "#0f172a", mute: "rgba(15,23,42,.6)", acc: "#0f766e", acc2: "#1d4ed8", hl: "#fde047", hlInk: "#0f172a", paper: "#ffffff", bed: "weather", kicker: "Official report" },
   soft: { name: "Good / Soft Stories", bg: "#fff7ec", bg2: "#ffe7cc", ink: "#3b2414", mute: "rgba(59,36,20,.62)", acc: "#ea580c", acc2: "#db2777", hl: "#fdba74", hlInk: "#3b2414", paper: "#ffffff", bed: "upnext", kicker: "Good news" }

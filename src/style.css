@@ -2171,3 +2171,43 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .mag-mini .mag-mast{font-size:10.6cqw;top:5px}
 .mag-mini small{position:absolute;z-index:2;left:6px;bottom:5px;font:700 11px "DM Mono",monospace;text-shadow:0 1px 4px #000}
 @media (max-width:860px){.mag-grid{grid-template-columns:1fr}.mag-cover{border-width:9px}.mag-sub{font-size:14px}.mag-teasers span{font-size:12px}}
+/* The live channel on the Watch page (the broadcast engine). */
+.tv-watch-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin:10px 0 14px}
+.tv-watch-head h1{margin:4px 0 0;font:700 34px/1.2 var(--serif,"Newsreader",Georgia,serif)}
+.tv-watch-player{position:relative;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 24px 60px -24px rgba(17,17,17,.45)}
+.tv-watch-player.is-v{max-width:420px;margin:0 auto}
+.tv-watch-note{font-size:13px;margin:10px 2px 0}
+.pill-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.pill-tabs button{border:1px solid var(--line,rgba(0,0,0,.12));background:var(--card,#fff);color:inherit;border-radius:999px;padding:8px 14px;font:600 13px var(--sans,Manrope,sans-serif);cursor:pointer}
+.pill-tabs button[aria-selected=true]{background:var(--red,#b8141f);border-color:var(--red,#b8141f);color:#fff}
+.tv-safe-start{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:linear-gradient(135deg,#2a0509,#b8141f);color:#fff;font:700 18px Manrope,system-ui,sans-serif;cursor:pointer}
+.tv-safe-start span{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#fff;color:#b8141f;font-size:22px}
+.hl-player{position:relative;background:#000}.hl-player .tvp-bar{display:none}
+
+/* The home page, Raisina TV first (the broadcast engine), with today's weather, the markets and the desks. */
+.rw-break{display:flex;align-items:center;gap:12px;margin:14px 0 0;padding:10px 14px;border-radius:12px;background:#b8141f;color:#fff;text-decoration:none;font:600 15px/1.3 Manrope,system-ui,sans-serif}
+.rw-break b{font:800 12px "DM Mono",monospace;letter-spacing:.12em;background:#fff;color:#b8141f;padding:3px 8px;border-radius:5px}
+.rw-break small{margin-left:auto;opacity:.85;font-size:12px;white-space:nowrap}
+.rw-top{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:18px;margin-top:18px;align-items:start}
+.rw-tv{border-radius:18px;overflow:hidden;background:#0f1422;box-shadow:0 22px 50px -28px rgba(17,17,17,.55)}
+.rw-tv-screen{position:relative;background:#000}
+.rw-tv-dock{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;color:#fff}
+.rw-tvnow{font-size:14px;min-width:0}.rw-tvnow .muted{color:rgba(255,255,255,.7)}
+.rw-tv-acts{display:flex;gap:8px}.rw-tv-acts .btn-light{background:rgba(255,255,255,.12);color:#fff;border-color:transparent}
+.rw-today{padding:16px 18px;border-radius:18px}
+.rw-today-head{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}.rw-today-head b{font:700 20px var(--serif,Newsreader,Georgia,serif)}
+.rw-wx{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}
+.rw-wx-t{font:800 40px/1 var(--serif,Newsreader,Georgia,serif);color:#b8141f}.rw-wx b{display:block}.rw-wx small{color:var(--muted,#667)}
+.rw-cities{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 0;font-size:12.5px;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}
+.rw-mk{padding:8px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}.rw-mk-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;font-size:12px}
+.rw-mk a{display:grid;grid-template-columns:1fr auto 70px;gap:8px;padding:4px 0;color:inherit;text-decoration:none;font-size:13.5px}.rw-mk b{font-variant-numeric:tabular-nums}.rw-mk em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.rw-mag{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:10px 0;color:inherit;text-decoration:none;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}
+.rw-mag-cover{position:relative;aspect-ratio:8/10.5;border:3px solid #c8102e;overflow:hidden;background:#111}.rw-mag-cover img{width:100%;height:100%;object-fit:cover}.rw-mag-cover i{position:absolute;top:2px;left:0;right:0;text-align:center;font:900 7px Newsreader,serif;color:#c8102e;font-style:normal}
+.rw-mag b{display:block;font:700 15px/1.25 var(--serif,Newsreader,Georgia,serif)}.rw-mag small{color:var(--muted,#667)}
+.rw-pop{padding-top:10px}.rw-pop ol{margin:6px 0 0;padding-left:18px;font-size:13.5px;line-height:1.35}.rw-pop li{margin:4px 0}.rw-pop a{color:inherit}
+.rw-desks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0 4px}
+.rw-desk{position:relative;display:flex;flex-direction:column;gap:2px;padding:12px 14px 12px 18px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line,rgba(0,0,0,.08));color:inherit;text-decoration:none}
+.rw-desk i{position:absolute;left:0;top:10px;bottom:10px;width:5px;border-radius:0 4px 4px 0;background:var(--tone)}
+.rw-desk b{font:700 16px var(--serif,Newsreader,Georgia,serif);color:var(--tone)}.rw-desk small{color:var(--muted,#667);font-size:12px}
+@media (max-width:980px){.rw-top{grid-template-columns:1fr}.rw-desks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rw-break[hidden]{display:none}

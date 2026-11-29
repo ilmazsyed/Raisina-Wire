@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raisina Wire brand kit</title>
+<meta name="description" content="The Raisina Wire and Raisina TV brand kit: the mark, the wordmark, colours, desk colours, type and on-air rules.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=Manrope:wght@400;600;800&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap" rel="stylesheet">
+<style>
+/* The brand tokens. The same values drive the site (src/style.css :root) and Raisina TV (src/tv.css). */
+:root{
+  --rw-crimson:#b8141f;--rw-crimson-deep:#8f0d16;--rw-crimson-bright:#d21c28;
+  --rw-gold:#e9bd78;--rw-gold-light:#f0c987;--rw-gold-ink:#7a530f;
+  --rw-ink:#0f1422;--rw-ink-2:#1b2334;--rw-paper:#f8f8fa;
+  --rw-saffron:#FF671F;--rw-white:#ffffff;--rw-green:#046A38;
+  --rw-up:#137a55;--rw-down:#b4332a;
+  --d-geo:#0f5c8c;--d-india:#b4570e;--d-world:#2f6f4f;--d-markets:#137a55;--d-security:#b8141f;
+  --serif:Newsreader,Georgia,serif;--sans:Manrope,system-ui,sans-serif;--mono:"DM Mono",ui-monospace,monospace;
+  --bg:var(--rw-paper);--fg:var(--rw-ink);--muted:#596173;--card:#fff;--line:rgba(15,20,34,.1);
+}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0e18;--fg:#eef0f4;--muted:#a3abbb;--card:#121826;--line:rgba(255,255,255,.1)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px 80px}
+header.hero{background:radial-gradient(900px 400px at 20% 0%,#d21c28,#8f0d16 60%,#5c0b13);color:#fff;padding:56px 0 44px;margin-bottom:36px}
+header.hero .wrap{padding-bottom:0;display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+header.hero img{width:96px;height:96px;border-radius:20px;box-shadow:0 18px 40px -16px rgba(0,0,0,.6)}
+h1{font:700 clamp(34px,6vw,56px)/1.05 var(--serif);margin:0}
+h1 em{font-style:normal;color:var(--rw-gold)}
+.hero p{margin:8px 0 0;opacity:.85;max-width:52ch}
+h2{font:700 28px/1.2 var(--serif);margin:48px 0 6px}
+h2+p{margin-top:0;color:var(--muted);max-width:70ch}
+.kicker{font:500 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--rw-gold)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.sw{height:96px}.card .t{padding:10px 12px}.card b{display:block}.card code{font:500 12.5px var(--mono);color:var(--muted)}
+.card small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.lock{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-top:18px}
+.lock .stage{height:180px;display:grid;place-items:center;padding:18px}
+.lock .stage img{max-height:140px;max-width:100%}
+.wm{font:700 34px var(--serif);letter-spacing:-.01em}.wm em{font-style:normal;color:var(--rw-crimson)}
+.on-dark .wm{color:#fff}.on-dark .wm em{color:var(--rw-gold)}
+.tri{display:flex;height:6px;width:120px;margin-top:8px}.tri i{flex:1}.tri i:nth-child(1){background:var(--rw-saffron)}.tri i:nth-child(2){background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}.tri i:nth-child(3){background:var(--rw-green)}
+.type{display:grid;gap:14px;margin-top:18px}
+.type .card{padding:18px 20px}
+.s1{font:700 40px/1.1 var(--serif)}.s2{font:800 18px var(--sans)}.s3{font:500 14px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.desks{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin-top:18px}
+.desk{position:relative;padding:14px 14px 14px 20px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.desk:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:5px;border-radius:0 4px 4px 0;background:var(--tone)}
+.desk b{font:700 17px var(--serif);color:var(--tone)}.desk small{display:block;color:var(--muted)}
+.tv{margin-top:18px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;position:relative;background:linear-gradient(135deg,#1b2334,#0f1422);color:#fff;font-family:var(--sans)}
+.tv .bug{position:absolute;top:4%;right:3%;width:9%}
+.tv .live{position:absolute;top:5%;left:3%;display:flex;gap:6px;font:800 clamp(9px,1.4vw,14px) var(--sans)}
+.tv .live span{background:var(--rw-crimson);padding:.3em .7em;border-radius:4px}.tv .live em{font-style:normal;background:rgba(15,20,34,.8);padding:.3em .7em;border-radius:4px}
+.tv .strap{position:absolute;left:3%;right:3%;bottom:15%}
+.tv .strap b{display:inline-block;background:var(--rw-gold);color:var(--rw-ink);font:800 clamp(8px,1.2vw,13px) var(--mono);letter-spacing:.1em;padding:.35em .8em}
+.tv .strap div{background:#fff;color:var(--rw-ink);font:700 clamp(13px,2.6vw,30px)/1.2 var(--serif);padding:.35em .6em;border-left:.35em solid var(--rw-crimson)}
+.tv .tick{position:absolute;left:0;right:0;bottom:0;height:9%;display:flex;align-items:center;background:var(--rw-crimson-deep);font:600 clamp(8px,1.3vw,15px) var(--sans)}
+.tv .tick b{background:var(--rw-gold);color:var(--rw-ink);height:100%;display:flex;align-items:center;padding:0 1.2em;font-family:var(--mono);letter-spacing:.08em}
+.tv .tick span{padding:0 1.2em;white-space:nowrap;overflow:hidden}
+.tv .mk{position:absolute;top:30%;left:3%;display:grid;gap:4px;font:600 clamp(8px,1.2vw,14px) var(--sans)}
+.tv .mk div{background:rgba(15,20,34,.75);padding:.35em .8em;border-left:3px solid var(--rw-gold);display:flex;gap:1.2em}
+.up{color:#3ccf8e}.dn{color:#ff7a70}
+ul.rules{padding-left:20px;max-width:75ch}ul.rules li{margin:6px 0}
+.dl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dl a{display:inline-flex;padding:9px 14px;border-radius:999px;background:var(--rw-crimson);color:#fff;text-decoration:none;font-weight:700;font-size:13.5px}
+.dl a:hover{background:var(--rw-crimson-deep)}
+footer{margin-top:60px;color:var(--muted);font-size:13px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <img src="/favicon.svg" alt="The Raisina Wire mark">
+  <div><div class="kicker">Brand kit · 2026</div><h1>Raisina <em>Wire</em></h1>
+  <p>India's view of the world. Geopolitics, India, the world, the markets, and crisis and security news, for the site, the app and Raisina TV.</p></div>
+</div></header>
+<main class="wrap">
+
+<h2>The mark</h2>
+<p>Raisina Hill's dome and colonnade, drawn in a single white line on crimson, over a tricolour bar. It sits on crimson or ink and is never redrawn, recoloured or stretched. Leave clear space around it at least as wide as the dome.</p>
+<div class="lock">
+  <div class="card"><div class="stage" style="background:#fff"><img src="/favicon.svg" alt=""></div><div class="t"><b>App icon / favicon</b><small>Crimson tile, white line</small></div></div>
+  <div class="card"><div class="stage" style="background:#f4f1ec"><img src="/brand/logo.webp" alt=""></div><div class="t"><b>TV logo</b><small>The on-screen bug and the idents</small></div></div>
+  <div class="card"><div class="stage" style="background:#fff;flex-direction:column"><div><div class="wm">Raisina<em> Wire</em></div><div class="tri"><i></i><i></i><i></i></div></div></div><div class="t"><b>Wordmark, light</b><small>Newsreader Bold, "Wire" in crimson</small></div></div>
+  <div class="card on-dark"><div class="stage" style="background:#0f1422"><div><div class="wm">Raisina<em> Wire</em></div><div class="tri"><i></i><i></i><i></i></div></div></div><div class="t"><b>Wordmark, dark</b><small>White, "Wire" in Raisina gold</small></div></div>
+</div>
+<div class="dl"><a href="/favicon.svg" download>Mark (SVG)</a><a href="/icon-512.png" download>App icon 512 (PNG)</a><a href="/brand/logo.webp" download>TV logo (WebP)</a><a href="/brand/studio-wide.webp" download>Studio, wide</a><a href="/brand/studio-square.webp" download>Studio, square</a><a href="/og-image.jpg" download>Social card</a></div>
+
+<h2>Colours</h2>
+<p>Crimson leads, ink carries the type and the night screens, and gold is the accent for straps, labels and the markets. The tricolour appears only as the thin bar under the mark.</p>
+<div class="grid">
+  <div class="card"><div class="sw" style="background:#b8141f"></div><div class="t"><b>Raisina Crimson</b><code>#B8141F</code><small>The brand, live, breaking</small></div></div>
+  <div class="card"><div class="sw" style="background:#8f0d16"></div><div class="t"><b>Deep Crimson</b><code>#8F0D16</code><small>Ticker, pressed states</small></div></div>
+  <div class="card"><div class="sw" style="background:#d21c28"></div><div class="t"><b>Bright Crimson</b><code>#D21C28</code><small>Highlights on screen</small></div></div>
+  <div class="card"><div class="sw" style="background:#e9bd78"></div><div class="t"><b>Raisina Gold</b><code>#E9BD78</code><small>Straps, labels, accents</small></div></div>
+  <div class="card"><div class="sw" style="background:#7a530f"></div><div class="t"><b>Gold Ink</b><code>#7A530F</code><small>Gold text on paper</small></div></div>
+  <div class="card"><div class="sw" style="background:#0f1422"></div><div class="t"><b>Ink</b><code>#0F1422</code><small>Type, dark screens</small></div></div>
+  <div class="card"><div class="sw" style="background:#1b2334"></div><div class="t"><b>Ink 2</b><code>#1B2334</code><small>Panels on dark</small></div></div>
+  <div class="card"><div class="sw" style="background:#f8f8fa;box-shadow:inset 0 -1px 0 rgba(0,0,0,.08)"></div><div class="t"><b>Paper</b><code>#F8F8FA</code><small>Page background</small></div></div>
+  <div class="card"><div class="sw" style="background:linear-gradient(90deg,#FF671F 33.3%,#fff 33.3% 66.6%,#046A38 66.6%)"></div><div class="t"><b>Tricolour bar</b><code>#FF671F · #FFF · #046A38</code><small>Under the mark only</small></div></div>
+  <div class="card"><div class="sw" style="background:linear-gradient(90deg,#137a55 50%,#b4332a 50%)"></div><div class="t"><b>Markets up / down</b><code>#137A55 · #B4332A</code><small>Prices and changes</small></div></div>
+</div>
+
+<h2>The desks</h2>
+<p>Every story files on one of five desks, each with its own colour, used as a thin bar and the desk's name. Markets gets the most room: on the home page, in every bulletin and in the ticker.</p>
+<div class="desks">
+  <div class="desk" style="--tone:#0f5c8c"><b>Geopolitics</b><small>India and the world's powers</small><code>#0F5C8C</code></div>
+  <div class="desk" style="--tone:#b4570e"><b>India</b><small>The nation</small><code>#B4570E</code></div>
+  <div class="desk" style="--tone:#2f6f4f"><b>World</b><small>Beyond our borders</small><code>#2F6F4F</code></div>
+  <div class="desk" style="--tone:#137a55"><b>Markets</b><small>Money, trade and energy</small><code>#137A55</code></div>
+  <div class="desk" style="--tone:#b8141f"><b>Security &amp; Crisis</b><small>Defence, conflict and crisis</small><code>#B8141F</code></div>
+</div>
+
+<h2>Type</h2>
+<p>Three families, all free (Google Fonts).</p>
+<div class="type">
+  <div class="card"><div class="kicker" style="color:var(--muted)">Newsreader · headlines, the wordmark, on-air straps</div><div class="s1">India weighs its options as the Gulf talks resume</div></div>
+  <div class="card"><div class="kicker" style="color:var(--muted)">Manrope · body, the app, buttons, tickers</div><div class="s2">Sensex up 412 points as the rupee firms against the dollar</div></div>
+  <div class="card"><div class="kicker" style="color:var(--muted)">DM Mono · labels, kickers, times, prices</div><div class="s3">Breaking · 14:30 IST · Nifty 24,812</div></div>
+</div>
+
+<h2>Raisina TV on air</h2>
+<p>A sample frame in the brand: the logo bug at top right, LIVE and the time at top left, the markets panel, a gold-labelled name strap with a crimson edge, and the deep-crimson ticker.</p>
+<div class="tv" role="img" aria-label="A sample Raisina TV frame">
+  <img class="bug" src="/brand/logo.webp" alt="">
+  <div class="live"><span>LIVE</span><em>14:30 IST · New Delhi 24°</em></div>
+  <div class="mk"><div><span>SENSEX</span><b>81,204</b><span class="up">▲ 0.51%</span></div><div><span>NIFTY</span><b>24,812</b><span class="up">▲ 0.47%</span></div><div><span>USD/INR</span><b>84.12</b><span class="dn">▼ 0.08%</span></div><div><span>BRENT</span><b>$73.40</b><span class="dn">▼ 1.2%</span></div></div>
+  <div class="strap"><b>GEOPOLITICS</b><div>New Delhi weighs its options as Gulf talks resume</div></div>
+  <div class="tick"><b>RAISINA WIRE</b><span>Markets: Sensex ends higher on bank shares · Security: forces on alert along the LoC · World: …</span></div>
+</div>
+<ul class="rules">
+  <li>Every bulletin opens on the ident and is followed by the market update; the weather follows the market update.</li>
+  <li>Bulletins at :00, :15, :30 and :45; AVO stories and segments fill the hour. YouTube video plays only when the desk adds it.</li>
+  <li>The anchors on air are Tara and Kabir. They never introduce themselves by name.</li>
+  <li>No other outlet's name or logo appears on screen. Pictures are our own or free-licence.</li>
+</ul>
+
+<h2>Voice</h2>
+<ul class="rules">
+  <li><b>India-first.</b> Lead with what a development means for India and Indians, wherever the facts give it. Never invent an India angle.</li>
+  <li><b>Plain and exact.</b> Sentence-case headlines, short sentences, figures with units, times in IST.</li>
+  <li><b>English first,</b> with Hindi and Bengali editions of every story.</li>
+  <li><b>Calm on crisis.</b> Facts, what is confirmed and what is not, and what to do; no alarm.</li>
+</ul>
+
+<footer>Raisina Wire · <a href="/">raisinawire.calibrex.org</a> · The control room is a Calibrex product.</footer>
+</main>
+</body>
+</html>
