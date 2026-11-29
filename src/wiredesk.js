@@ -174,7 +174,7 @@ Rules, in order of importance:
 4. Never name the outlets, newspapers, agencies or channels the sources come from, and never say "according to media reports". Attribute claims to the people or bodies who made them (the ministry, police, a spokesperson, officials).
 5. Neutral, factual tone. No opinion, no adjectives of judgement, no clickbait, no exclamation marks. Respect the presumption of innocence: say "accused" or "arrested", never call anyone guilty unless convicted. Do not name victims of sexual offences or minors.
 6. English: plain, precise Indian English (Indian spellings and units: lakh, crore, ₹). Hindi: plain standard Hindi in Devanagari, with Devanagari or international numerals as Hindi newspapers use them. Bengali: standard colloquial Bengali (চলিত ভাষা) as Anandabazar Patrika writes it, with Bengali digits.
-7. If the sources are not news (an advertisement, an opinion column, a horoscope, a quiz, a list of offers, celebrity gossip, a sports score with no wider significance) or too thin to report safely, set "unusable": true and explain in "reason".
+7. If the sources are not news (an advertisement, an opinion column, a horoscope, a quiz, a list of offers, celebrity gossip, a sports score with no wider significance), are a purely local civic or crime item with no national or international significance (a town's water connections, a local festival, a single local arrest), or are too thin to report safely, set "unusable": true and explain in "reason".
 File the story on one desk: "India" (Indian politics, government, courts, society, states), "Security" (defence, the armed forces, terrorism, insurgency, borders, internal security), "Diplomacy" (India's foreign relations, summits, treaties, visits), "Geopolitics" (great-power rivalry and regions, with or without India), "Markets" (markets, the economy, business, trade, the rupee), "Energy" (oil, gas, power, coal, renewables, climate policy), "World" (other international news).
 Give up to five short topic tags in English.`;
 
@@ -220,6 +220,12 @@ async function callGemini(env, text, think = true, tries = 0, opt = {}) {
     if (daily) { await modelOff(env, model, nextPacificMidnight()); if (tries < 4) return callGemini(env, text, think, tries + 1, opt); }
     await blockUntil(env, daily ? nextPacificMidnight() : new Date(Date.now() + 2 * 60e3).toISOString());
     const e = new Error(daily ? "daily free quota used up; waiting for the reset" : "rate limited; retrying shortly"); e.retry = true; throw e;
+  }
+  // 402: the key's Google project has billing on and its prepaid credit is used up (the free tier
+  // never answers this). The desk rests for an hour and the stories stay in the queue.
+  if (r.status === 402) {
+    await blockUntil(env, new Date(Date.now() + 3600e3).toISOString());
+    const e = new Error("Gemini 402: the key's Google project has run out of prepaid credit. Use a key from a project without billing (the free tier), or add credit in AI Studio"); e.retry = true; throw e;
   }
   if (!r.ok) {
     const body = await r.text();
@@ -321,7 +327,7 @@ export async function runWireDesk(env, { onAlert, budget = 2 } = {}) {
   const paced = Math.floor(q.limit * Math.min(1, (Math.max(0, minutes) + 60) / 1440)) - q.calls;
   if (paced <= 0) return { fetched, grouped, written: 0, note: "pacing: the day's allowance is spread round the clock" };
   budget = Math.min(budget, paced);
-  await env.DB.prepare("UPDATE wire_jobs SET status='queued', attempts=0, error='' WHERE status='failed' AND (error LIKE 'Gemini 404:%' OR error LIKE '%timeout%' OR error LIKE 'Gemini took too long%')").run();
+  await env.DB.prepare("UPDATE wire_jobs SET status='queued', attempts=0, error='' WHERE status='failed' AND (error LIKE 'Gemini 404:%' OR error LIKE 'Gemini 402%' OR error LIKE '%timeout%' OR error LIKE 'Gemini took too long%')").run();
   await env.DB.prepare("UPDATE wire_jobs SET status='queued' WHERE status='working' AND updated_at<?").bind(new Date(Date.now() - 10 * 60e3).toISOString()).run();
   // Two-source stories first, then the oldest.
   const { results: jobs } = await env.DB.prepare("SELECT * FROM wire_jobs WHERE status='queued' ORDER BY (sources>=2) DESC, created_at LIMIT ?").bind(Math.min(budget, q.left)).all();
