@@ -32,7 +32,7 @@ jobs:
           key: voices-chatterbox017
       - name: Install
         run: |
-          sudo apt-get install -y -qq ffmpeg > /dev/null
+          sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null
           pip install -q -r video/voices/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
       - name: Record and upload
         env:
