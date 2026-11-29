@@ -174,6 +174,7 @@ function studioMiniAd(campaign = "community_ad") {
 const NAV = [
   ["Today", "/", r => r.page === "home"],
   ["Raisina Wire", "/editions", r => ["editions", "edition", "article"].includes(r.page)],
+  ["Magazine", "/magazine", r => r.page === "magazine"],
   ["Live", "/live", r => r.page === "live" && !r.arg],
   ["TV", "/tv", r => r.page === "tv" || r.page === "watch"],
   ["India", "/live/India", r => r.page === "live" && r.arg === "India"],
@@ -394,7 +395,7 @@ function interceptLinks(e) {
   a.closest("dialog")?.close();
   navigate(href);
 }
-const views = { t: viewTVMode, tv: viewTV, about: viewAbout, ...Object.fromEntries(LEGAL_ORDER.map(([k]) => [k, viewLegal])), coverage: viewCoverage, home: viewHome, editions: viewEditions, edition: viewStory, article: viewStory, author: viewAuthor, tag: viewTag, my: viewMy, read: viewExternal, live: viewLive, markets: viewMarkets, community: viewCommunity, discussion: viewDiscussion, events: viewEvents, watch: viewWatch, account: viewAccount, saved: viewSaved, search: viewSearch };
+const views = { t: viewTVMode, tv: viewTV, about: viewAbout, ...Object.fromEntries(LEGAL_ORDER.map(([k]) => [k, viewLegal])), coverage: viewCoverage, home: viewHome, editions: viewEditions, edition: viewStory, article: viewStory, author: viewAuthor, tag: viewTag, my: viewMy, read: viewExternal, live: viewLive, markets: viewMarkets, community: viewCommunity, discussion: viewDiscussion, events: viewEvents, magazine: viewMagazine, watch: viewWatch, account: viewAccount, saved: viewSaved, search: viewSearch };
 const DEFAULT_TITLE = "Raisina Wire — India’s strategic briefing on geopolitics, security and markets";
 let routeSeq = 0;
 async function route({ restoreY = null } = {}) {
@@ -1095,6 +1096,46 @@ function pageNote(p, legal) {
   if (lang === "en") return "";
   if (p.lang !== lang) return `<p class="tr-note">${tr(lang === "hi" ? "This page is not available in Hindi yet. Here it is in English." : "This page is not available in Bengali yet. Here it is in English.")}</p>`;
   return legal ? `<p class="tr-note">${tr("This is a translation for your convenience. If it differs from the English version, the English version prevails.")}</p>` : "";
+}
+/* ---------- Raisina Wire, the daily magazine (src/magazine.js) ---------- */
+// One issue a day in English, Hindi and Bengali: a cover in the manner of a weekly news magazine,
+// then the day's stories by section, and the covers of past issues.
+const MAG_UI = {
+  en: { issue: "Issue", contents: "In this issue", cover: "Cover story", past: "Past issues", none: "The first issue of Raisina Wire is on its way. It comes out every morning.", read: "Read the cover story" },
+  hi: { issue: "अंक", contents: "इस अंक में", cover: "आवरण कथा", past: "पिछले अंक", none: "रायसीना वायर का पहला अंक आने वाला है। यह हर सुबह आता है।", read: "आवरण कथा पढ़ें" },
+  bn: { issue: "সংখ্যা", contents: "এই সংখ্যায়", cover: "প্রচ্ছদ কাহিনি", past: "আগের সংখ্যা", none: "রাইসিনা ওয়্যারের প্রথম সংখ্যা আসছে। প্রতিদিন সকালে বেরোয়।", read: "প্রচ্ছদ কাহিনি পড়ুন" }
+};
+async function viewMagazine(r) {
+  const ui = MAG_UI[lang] || MAG_UI.en, day = /^\d{4}-\d{2}-\d{2}$/.test(r.arg || "") ? r.arg : "";
+  document.title = "Raisina Wire Magazine";
+  $("#view").innerHTML = `<div class="wrap"><div class="skeleton" style="height:640px;margin-top:24px"></div></div>`;
+  const [d, list] = await Promise.all([
+    fetch(`/api/magazine?lang=${lang}${day ? `&day=${day}` : ""}`).then(x => x.json()).catch(() => ({})),
+    fetch("/api/magazine/issues").then(x => x.json()).catch(() => ({ issues: [] }))
+  ]);
+  if (parseRoute().page !== "magazine") return;
+  const is = d.issue;
+  if (!is?.cover) { $("#view").innerHTML = `<div class="wrap"><div class="empty" style="margin:40px 0">${esc(ui.none)}</div></div>`; return; }
+  const date = new Date(`${is.day}T00:00:00+05:30`).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  document.title = `${is.cover.line} · Raisina Wire Magazine, ${date}`;
+  const c = is.cover, L = ` data-no-tr lang="${lang}"`;
+  const card = x => `<a class="mag-item" href="${withLang(x.href)}"><span class="thumb">${img(x.image)}</span><span><b>${esc(x.title)}</b>${x.dek ? `<small>${esc(x.dek)}</small>` : ""}</span></a>`;
+  $("#view").innerHTML = `<div class="wrap mag"${L}>
+    <div class="mag-grid">
+      <a class="mag-cover" href="${withLang(c.story.href)}" aria-label="${esc(ui.read)}: ${esc(c.line)}">
+        <span class="mag-photo">${img(c.image, c.line)}</span>
+        <span class="mag-mast" data-no-tr lang="en">RAISINA WIRE</span>
+        <span class="mag-date">${esc(date)} · ${esc(ui.issue)} ${Number(is.number).toLocaleString(LOCALE)}</span>
+        ${c.teasers?.length ? `<span class="mag-teasers">${c.teasers.slice(0, 3).map(t => `<span>${esc(t)}</span>`).join("")}</span>` : ""}
+        <span class="mag-lines">${c.kicker ? `<span class="mag-kicker">${esc(c.kicker)}</span>` : ""}<span class="mag-line">${esc(c.line)}</span>${c.sub ? `<span class="mag-sub">${esc(c.sub)}</span>` : ""}</span>
+      </a>
+      <div class="mag-contents"><div class="kicker">${esc(ui.contents)}</div>
+        <a class="mag-lead" href="${withLang(c.story.href)}"><small>${esc(ui.cover)}</small><b>${esc(c.story.title)}</b>${c.story.dek ? `<span>${esc(c.story.dek)}</span>` : ""}</a>
+        ${is.sections.map(sec => `<section class="mag-sec"><h2>${esc(sec.title)}</h2>${sec.items.map(card).join("")}</section>`).join("")}
+      </div>
+    </div>
+    ${(list.issues || []).length > 1 ? `<section class="mag-past"><h2>${esc(ui.past)}</h2><div class="mag-shelf">${list.issues.map(p => `<a class="mag-mini${p.day === is.day ? " on" : ""}" href="${withLang(`/magazine/${p.day}`)}"><span class="mag-photo">${img(p.image)}</span><span class="mag-mast" data-no-tr lang="en">RAISINA WIRE</span><small>${esc(new Date(`${p.day}T00:00:00+05:30`).toLocaleDateString(LOCALE, { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }))}</small></a>`).join("")}</div></section>` : ""}
+  </div>`;
 }
 async function viewAbout() {
   document.title = `${ABOUT.title} · Raisina Wire`;

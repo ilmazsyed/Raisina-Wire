@@ -60,6 +60,8 @@ export default {
   "Markets": "বাজার",
   "Community": "কমিউনিটি",
   "Events": "অনুষ্ঠান",
+  "Magazine": "পত্রিকা",
+  "Correction": "সংশোধন",
   "Watch": "দেখুন",
   "Saved": "সেভ করা",
   "Sections": "বিভাগ",

@@ -101,6 +101,24 @@ The charter is in every writing instruction, and every text written passes throu
 
 Every action is logged in control room → Corrections, with the headline as it was before.
 
+## Raisina Wire, the daily magazine
+
+`/magazine` (and `/hi/magazine`, `/bn/magazine`), `src/magazine.js`, control room → **Magazine**.
+
+**What an issue is.** One issue every day, in English, Hindi and Bengali. Each issue has:
+- a red-bordered cover in the manner of a weekly news magazine: the masthead, the cover story's photo, a kicker, a cover line of at most six words, a line under it, and three teasers;
+- "In this issue": the cover story, then up to five stories in each section (India, Security, Diplomacy & the World, Markets & Energy, Analysis);
+- a shelf of past covers.
+
+**How an issue gets made.**
+- The issue is drafted four hours before its publishing time (default 7:00 IST, changeable in the control room). It uses the stories published in the 30 hours before.
+- The draft is rebuilt every 20 minutes until an editor changes it.
+- The editor can choose the cover story, take stories out or add them, and edit the cover lines in each language. Then **Approve**, or **Publish now**.
+- At the publishing time the issue goes out, approved or not.
+- Cover lines left empty are written by Gemini, bound by the Editorial Charter. Without Gemini, the stories' own headlines in each language are used.
+- Hindi and Bengali readers see the stories' Hindi and Bengali versions.
+- Issues are in the sitemap, as a `PublicationIssue`.
+
 ## Control room (`/admin`) and who can do what
 
 Sections: **Overview** (stories, drafts, members, discussions, alert subscribers, most read), **Audience** (below), **Stories & editions** (write, edit, schedule, publish, unpublish, preview, autosave, images, tags, writers, alerts), **Writers** (add guest writers with a photo, title and one-line bio; edit or remove them; the founder and the desk are fixed in `src/writers.js`), **Multimedia** (videos, shorts, audio, images, embeds), **Live publishing** (live coverage, timestamped updates, hero and social images, results counter; Edit changes the headline and summary and corrects or deletes posted updates, which readers see marked "Updated"), **Alerts** (automatic story/live/briefing alerts, the 9 am and 9 pm briefs, manual major alerts), **Translations** (Hindi and Bengali versions of stories and site pages), **Members & roles**, **Community moderation** (hide, remove, edit discussions and replies), **Events & briefings**, **Sales & leads**, **Social metrics**.
