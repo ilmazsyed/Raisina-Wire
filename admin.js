@@ -262,6 +262,7 @@ async function render(view){
     <div class="panel tv-inputs"><h2>Live input: cut to a livestream or video</h2><p class="muted" style="font-size:13px">Paste a YouTube link (live or video), an .m3u8 livestream, or an .mp4 / Google Drive video link. Switch one <b>on air</b> and every viewer's TV cuts to it within about 10 seconds, with the logo, LIVE and the ticker on top. Switch it off to return to the channel.</p>
       <form id="inForm" class="inline-form"><input name="title" required placeholder="Title shown on screen, e.g. PM addresses the nation"><input name="url" required placeholder="https://www.youtube.com/live/… or …/stream.m3u8"><button class="button">Add</button></form>
       ${d.inputs.length?`<ul class="tv-list">${d.inputs.map(x=>`<li${x.onAir?' class="on-air"':""}><label class="switch"><input type="checkbox" data-in-on="${esc(x.id)}" ${x.onAir?"checked":""}><span></span></label><span class="tv-list-t"><b>${esc(x.title)}</b>${x.onAir?' <span class="pill bad">ON AIR</span>':""}<small>${esc(x.source?x.source.kind.toUpperCase():"can't be played")} · ${esc(x.url)}</small></span><span class="row-actions"><button class="action" data-in-del="${esc(x.id)}">Delete</button></span></li>`).join("")}</ul>`:empty("No live inputs saved.")}</div>
+    <div class="panel" id="lipPanel"><h2>Anchor lip sync</h2><p class="muted" style="font-size:13px">Loading…</p></div>
     <div class="split"><div class="panel"><h2>Between videos</h2><p class="muted" style="font-size:13px">A 5–7 second transition between explainers (four styles in rotation), and every few videos the full package: stinger, 15-second Raisina Wire promo and a News Update of full-screen headline sets.</p>
       <form id="seqForm"><div class="form-grid">
         <label class="field check"><input type="checkbox" name="stinger" ${S.seq.stinger?"checked":""}> Stinger</label><label class="field check"><input type="checkbox" name="promo" ${S.seq.promo?"checked":""}> 15-second promo</label>
@@ -327,6 +328,21 @@ async function render(view){
     $$("[data-in-del]").forEach(b=>b.addEventListener("click",()=>{if(confirm("Delete this input?"))done("Deleted.",()=>api(`/api/admin/tv/inputs/${encodeURIComponent(b.dataset.inDel)}`,{method:"DELETE"}))}));
     // The anchor reads breaking lines and live captions in her explainer voice: recorded here, in this browser.
     if(S.seq.anchors!==false)import("./src/anchorrecord.js").then(m=>m.recordLiveReads(t=>{const p=$("#voiceRec");if(p){p.hidden=false;p.textContent=t}}));
+    // Anchor lip sync: every line an anchor says on camera, with its clip's SyncNet check. A line
+    // without a passed clip is heard over the voice card on air, never over her face.
+    api("/api/admin/tv/lips").then(L=>{
+      const box=$("#lipPanel");if(!box)return;
+      const by=k=>L.items.filter(x=>x.status===k),on=by("on-air"),wait=by("rendering"),voice=by("voice"),bad=by("failed");
+      const row=x=>`<li><span class="tv-list-t"><b>${esc(x.text)}</b><small>${esc(x.anchor[0].toUpperCase()+x.anchor.slice(1))}${x.pip?" · small window":""}${x.check?` · sync ${x.check.offset>0?"+":""}${x.check.offset??"?"} frames · confidence ${x.check.conf==null?"?":Number(x.check.conf).toFixed(1)}${x.check.shift?` · sound moved ${x.check.shift>0?"+":""}${x.check.shift} frames`:""} · ${fmtDate(x.check.at)}`:""}</small></span>${x.clip?`<button class="action" type="button" data-lip-play="${esc(x.clip)}">Play</button>`:""}${x.status==="failed"?`<button class="action" type="button" data-lip-retry="${esc(x.id)}">Try again</button>`:""}</li>`;
+      box.innerHTML=`<h2>Anchor lip sync</h2><p class="muted" style="font-size:13px">An anchor says a line on camera only with a clip that carries its own voice and passed the SyncNet check (mouth and voice within a frame, 40 ms). Until then the line is heard over a voice card with the words on screen. Clips are made by the GitHub Action "Raisina TV lip sync" every 15 minutes.</p>
+        <p style="margin:8px 0"><span class="pill good">${on.length} on air</span> <span class="pill warn">${wait.length} being made</span> <span class="pill">${voice.length} waiting for the voice</span> <span class="pill ${bad.length?"bad":""}">${bad.length} failed the check</span></p>
+        ${bad.length?`<h3 style="margin:14px 0 6px;font-size:14px">Failed the check</h3><ul class="tv-list">${bad.map(row).join("")}</ul>`:""}
+        ${on.length?`<details><summary style="cursor:pointer;margin-top:10px">On air (${on.length})</summary><ul class="tv-list">${on.map(row).join("")}</ul></details>`:""}
+        ${wait.length?`<details><summary style="cursor:pointer;margin-top:10px">Being made (${wait.length})</summary><ul class="tv-list">${wait.map(row).join("")}</ul></details>`:""}
+        <video id="lipPrev" controls playsinline hidden style="width:100%;max-width:420px;margin-top:12px;border-radius:8px;background:#000"></video>`;
+      $$("[data-lip-play]").forEach(b=>b.addEventListener("click",()=>{const v=$("#lipPrev");v.hidden=false;v.src=b.dataset.lipPlay;v.play().catch(()=>{})}));
+      $$("[data-lip-retry]").forEach(b=>b.addEventListener("click",()=>done("It will be made again in the next run.",()=>put(`/api/admin/tv/lips/${encodeURIComponent(b.dataset.lipRetry)}/retry`,{},"POST"))));
+    }).catch(e=>{const box=$("#lipPanel");if(box)box.innerHTML=`<h2>Anchor lip sync</h2><p class="muted">${esc(e.message)}</p>`});
     $("#ordSave").addEventListener("click",()=>done("Order saved. It takes effect at the next switch.",()=>put("/api/admin/tv/order",{rows:$$("[data-ord]").map(r=>({id:r.dataset.ord,pin:r.querySelector(".ord-pin").value,next:r.querySelector(".ord-next").checked,excluded:r.querySelector(".ord-out").checked}))})));
   }else if(view==="writers"){
     const d=await api("/api/admin/writers"),ed=d.writers.find(w=>w.key===state.writerEdit&&w.guest);

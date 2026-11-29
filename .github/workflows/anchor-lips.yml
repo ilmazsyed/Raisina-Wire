@@ -1,7 +1,8 @@
 # Raisina TV lip sync: every 15 minutes (and on demand), renders the lip-synced clips the channel is
 # waiting for (a new explainer's on-camera intro, a new on-air anchor's lines) and uploads them to
 # the site; the intro goes on camera as soon as both its clips are in (until then it plays as a
-# voice-over). CPU only: about 10-20 minutes per explainer. Needs the repository secret
+# voice-over). Every clip carries its line's sound and is checked with SyncNet before it is uploaded
+# (video/lips/action.py). CPU only: about 10-20 minutes per explainer. Needs the repository secret
 # RW_PUBLISH_TOKEN (the Worker's PUBLISH_TOKEN). See video/lips/action.py.
 name: Raisina TV lip sync
 on:
@@ -43,7 +44,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/rw-lips
-          key: rw-lips-v1
+          key: rw-lips-v2
       - name: Download them if they aren't cached
         if: steps.todo.outputs.n != '0'
         run: |
@@ -56,6 +57,10 @@ jobs:
           get https://github.com/xinntao/facexlib/releases/download/v0.1.0/detection_Resnet50_Final.pth "$L/gfpgan/weights/detection_Resnet50_Final.pth"
           get https://github.com/xinntao/facexlib/releases/download/v0.2.2/parsing_parsenet.pth "$L/gfpgan/weights/parsing_parsenet.pth"
           mkdir -p "$L/Wav2Lip/temp"
+          # SyncNet, for the sync check (video/lips/synccheck.py): the authors' code and weights.
+          if [ ! -d "$L/syncnet" ]; then git clone -q https://github.com/joonson/syncnet_python.git "$L/syncnet" && git -C "$L/syncnet" checkout -q 907c0b579c2e2d83f0eae1b2ac9e720cde4e5623; fi
+          get https://www.robots.ox.ac.uk/~vgg/software/lipsync/data/syncnet_v2.model "$L/syncnet/syncnet_v2.model" || get https://huggingface.co/saracen9/syncnet-v2/resolve/main/syncnet_v2.model "$L/syncnet/syncnet_v2.model"
+          sha256sum "$L/syncnet/syncnet_v2.model"
       - name: Install
         if: steps.todo.outputs.n != '0'
         run: |
@@ -66,4 +71,4 @@ jobs:
         if: steps.todo.outputs.n != '0'
         env:
           RW_PUBLISH_TOKEN: ${{ secrets.RW_PUBLISH_TOKEN }}
-        run: WAV2LIP=~/rw-lips/Wav2Lip GFPGAN_HOME=~/rw-lips python video/lips/action.py 60
+        run: WAV2LIP=~/rw-lips/Wav2Lip GFPGAN_HOME=~/rw-lips SYNCNET=~/rw-lips/syncnet SYNCNET_WEIGHTS=~/rw-lips/syncnet/syncnet_v2.model python video/lips/action.py 60

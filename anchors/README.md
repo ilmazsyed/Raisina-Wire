@@ -60,11 +60,14 @@ for `tara`, `kabir`, `bharti`, `vikram`, `ilmaz`. Made offline with SadTalker (C
 few seconds of speech, the idle loop by near-silence. Each render becomes a silent loop that plays
 forwards then backwards, 720 px tall. The talking loop's lips are approximate.
 
-**Lip-synced clips** (`public/anchors/lips/<line id>.mp4`, listed in `src/anchor-lips.js`): for the
-lines she says on camera or in the side window, Wav2Lip on her resting loop (`video/lips/render.sh`),
-the lower face sharpened with GFPGAN for on-camera lines (`video/lips/sharpen.py`). The channel
-plays the clip in step with the line's recording; a line without a clip uses the talking loop. Add
-new clips with `node video/anchor-lips.mjs <dir-of-clips>`.
+**Lip sync that can't drift.** The anchor says a line on camera (full screen or in the side window)
+only with a lip-synced clip that carries the line's own recording as its sound and passed a SyncNet
+check. The browser plays that one file, so her mouth and her voice run on one clock. A line without
+such a clip is heard over a **voice card** (sound bars over the studio, her name strap, the words on
+screen), never over her face; the same happens if a clip fails to start, or if a phone stops drawing
+its pictures while the sound runs on (`src/tvanchor.js`). The talking loop (`<key>-talk.mp4`) is no
+longer used. The older silent clips (`public/anchors/lips/`, and "lip:<id>" rows in D1) are not used
+either: their mouth ran about 80 ms ahead of the voice and stopped 0.1-0.2 s before it.
 
 ## On screen
 - **Aston:** when the anchor is on camera, a broadcast lower third wipes in, holds and wipes out:
@@ -85,13 +88,21 @@ editor for that explainer (nothing is made for the other anchors):
 
 **Lip sync, automatic.** The GitHub Action "Raisina TV lip sync" (`.github/workflows/anchor-lips.yml`,
 every 15 minutes and on demand) asks the site which lines need a clip
-(`GET /api/admin/tv/lips-todo`: `lipLines()` in `src/anchors.js`, less those already made), renders
-them on CPU (`video/lips/action.py`: Wav2Lip on the anchor's resting loop, the face position from
-`video/lips/faces.json`, the lower face sharpened by `video/lips/sharpen.py`) and uploads each one
-(`PUT /api/admin/tv/lip/<id>`, kept in D1). The channel uses a clip as soon as it's there:
-`/api/tv/lip/<id>`, served with byte ranges for iPhones. Clips made offline into
-`public/anchors/lips/` (`src/anchor-lips.js`) work the same way. Needs the repository secret
-`RW_PUBLISH_TOKEN`. A new anchor's face goes in `faces.json` when their face is made.
+(`GET /api/admin/tv/lips-todo`: `lipLines()` in `src/anchors.js`, less those already made or failed),
+and for each one (`video/lips/action.py`):
+1. Wav2Lip on the anchor's resting loop (face position in `video/lips/faces.json`) with the line's
+   recording, given two frames of silence in front (Wav2Lip's audio window otherwise puts the mouth
+   80 ms ahead of the sound) and 0.6 s after (so the picture runs past the last word, mouth closed);
+2. the lower face sharpened by `video/lips/sharpen.py` (full-screen lines only);
+3. the line's recording put into the clip as its sound, the clip ending 0.2 s after the last word;
+4. SyncNet (`video/lips/synccheck.py`, the authors' model) measures the offset between mouth and
+   voice; whole frames off are corrected by moving the sound, then it is measured again.
+A clip is uploaded (`PUT /api/admin/tv/lip/<id>` with its check, kept in D1 as "lipv2:<id>") only at
+offset 0 with a SyncNet confidence of 1 or more (these clips score 1.3-2.5) and a picture as long as its sound; the Worker refuses any
+other. A line that can't pass is reported and waits in the control room (Raisina TV → Anchor lip
+sync: every line's check, Play, Try again). Clips are served at `/api/tv/lip/<id>` with byte ranges
+for iPhones. Needs the repository secret `RW_PUBLISH_TOKEN`. A new anchor's face goes in
+`faces.json` when their face is made.
 
 **Starting the Actions.** GitHub runs scheduled Actions only now and then on a quiet repository, so the
 Worker's cron starts them when there is work: "Raisina TV live reads" when reads are waiting (checked
