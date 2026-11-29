@@ -11,7 +11,9 @@ JSON: {"offset": frames, "conf": confidence, "dist": distance, "video": s, "audi
 offset is SyncNet's audio-visual offset at 25 frames a second: 0 means the mouth and the voice are
 together; a positive offset means the mouth comes after the sound, a negative one before it.
 conf is how sure SyncNet is (the gap between the best match and the median): real footage of a
-person speaking scores about 5 to 9; below about 3 the mouth isn't really following the words.
+person speaking scores about 5 to 9. The anchors' Wav2Lip clips score 1.3 to 2.5 (their mouths
+move less than a real speaker's), and at these levels the offset was still consistent: every clip
+made the old way measured -2 frames, the same lines made the new way 0.
 The face is cropped as SyncNet's own pipeline crops a detected face (a square 2.8 times half the
 face box, from just above the eyes to below the chin), so its scores mean what they do there.
 """

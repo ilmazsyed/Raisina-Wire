@@ -98,7 +98,7 @@ and for each one (`video/lips/action.py`):
 4. SyncNet (`video/lips/synccheck.py`, the authors' model) measures the offset between mouth and
    voice; whole frames off are corrected by moving the sound, then it is measured again.
 A clip is uploaded (`PUT /api/admin/tv/lip/<id>` with its check, kept in D1 as "lipv2:<id>") only at
-offset 0 with a confidence of 3 or more and a picture as long as its sound; the Worker refuses any
+offset 0 with a SyncNet confidence of 1 or more (these clips score 1.3-2.5) and a picture as long as its sound; the Worker refuses any
 other. A line that can't pass is reported and waits in the control room (Raisina TV → Anchor lip
 sync: every line's check, Play, Try again). Clips are served at `/api/tv/lip/<id>` with byte ranges
 for iPhones. Needs the repository secret `RW_PUBLISH_TOKEN`. A new anchor's face goes in

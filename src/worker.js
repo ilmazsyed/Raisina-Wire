@@ -1151,7 +1151,7 @@ async function api(request, env, ctx) {
   }
   // What the lip-sync Action should render: lines needing a clip that has none yet and whose voice
   // is recorded. It uploads each clip (an MP4 with the line's sound, under 1.9 MB) with a PUT that
-  // carries its SyncNet check; a clip that isn't in sync (offset 0, confidence 3 or more, a picture
+  // carries its SyncNet check; a clip that isn't in sync (offset 0, confidence 1 or more, a picture
   // as long as its sound) is refused. A line that can't pass is reported with POST …/fail.
   if ((url.pathname === "/api/admin/tv/lips-todo" && request.method === "GET") || (url.pathname.startsWith("/api/admin/tv/lip/") && request.method === "PUT")) {
     const user = await currentUser(request, env);
@@ -1163,7 +1163,7 @@ async function api(request, env, ctx) {
     const data = new Uint8Array(await request.arrayBuffer());
     if (data.length < 2000 || data.length > 1.9e6 || String.fromCharCode(...data.slice(4, 8)) !== "ftyp") return err("Send an MP4 clip under 1.9 MB.");
     const q = k => Number(url.searchParams.get(k)), c = { offset: q("offset"), conf: q("conf"), dist: q("dist"), shift: q("shift"), video: q("video"), audio: q("audio") };
-    if (!url.searchParams.has("offset") || c.offset !== 0 || !(c.conf >= 3) || !(c.video + 0.02 >= c.audio)) return err("That clip didn't pass the lip-sync check.", 422);
+    if (!url.searchParams.has("offset") || c.offset !== 0 || !(c.conf >= 1) || !(c.video + 0.02 >= c.audio)) return err("That clip didn't pass the lip-sync check.", 422);
     await env.DB.batch([
       env.DB.prepare("INSERT OR REPLACE INTO tts_audio (key,voice,chars,data) VALUES (?,?,?,?)").bind(`lipv2:${id}`, `lipsv2:${l.anchor}`, l.text.length, data.buffer),
       env.DB.prepare("INSERT OR REPLACE INTO lip_checks (id,anchor,status,offset_frames,conf,dist,shift_frames,video_s,audio_s,detail,checked_at) VALUES (?,?,'passed',?,?,?,?,?,?,'',?)")

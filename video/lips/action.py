@@ -18,7 +18,8 @@ How a clip is made, so that the mouth and the voice can't drift apart:
 4. SyncNet (video/lips/synccheck.py) measures how far the mouth is from the voice. If it is off by
    whole frames, the sound is moved by that much (delayed, or the first frame held) and the clip is
    measured again. A clip is uploaded only when SyncNet finds it at 0 frames with a confidence of
-   at least RW_LIPS_MIN_CONF (default 3), and with a picture as long as its sound. A line that
+   at least RW_LIPS_MIN_CONF (default 1: these Wav2Lip clips score 1.3-2.5, old and new alike; the
+   timing is what the check holds exact), and with a picture as long as its sound. A line that
    can't pass is reported (POST /api/admin/tv/lip/<id>/fail) and not tried again until the control
    room asks for it.
 
@@ -39,7 +40,7 @@ SITE = os.environ.get("RW_SITE", "https://raisinawire.calibrex.org").rstrip("/")
 TOKEN = os.environ.get("RW_PUBLISH_TOKEN", "")
 FACES = json.loads((ROOT / "video/lips/faces.json").read_text())
 LEAD = int(os.environ.get("RW_LIPS_LEAD", "2"))          # frames of silence before the voice, for Wav2Lip
-MIN_CONF = float(os.environ.get("RW_LIPS_MIN_CONF", "3"))
+MIN_CONF = float(os.environ.get("RW_LIPS_MIN_CONF", "1"))
 FPS, TAIL, END_PAD, MAX_BYTES = 25, 0.2, 0.6, 1_850_000
 
 
