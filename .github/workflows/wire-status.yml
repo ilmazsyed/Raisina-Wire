@@ -1,0 +1,30 @@
+# Wire desk status: prints the wire desk's health (key set, quota, sources read, the queue and the
+# latest errors) from the control room's API. Run it by hand when the desk seems quiet. It prints no
+# secrets. Needs the repository secret RW_PUBLISH_TOKEN.
+name: Wire desk status
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report
+        env:
+          RW_PUBLISH_TOKEN: ${{ secrets.RW_PUBLISH_TOKEN }}
+        run: |
+          curl -s -H "authorization: Bearer $RW_PUBLISH_TOKEN" -H "user-agent: raisina-wire-status" https://raisinawire.calibrex.org/api/admin/wire > wire.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("wire.json"))
+          if "error" in d: print("API:", d["error"]); raise SystemExit
+          s, q = d["settings"], d["quota"]
+          print("Gemini key set:", s["ready"], "| model:", s["model"], "| paused:", s["paused"], "| publish at once:", s["autopublish"])
+          print("Quota today:", q["calls"], "/", q["limit"], "| resting until:", q["blockedUntil"])
+          print("Stories in the last 24 h by state:", d["counts"])
+          print("\nSources:")
+          for x in d["sources"]: print(f"  {'on ' if x['active'] else 'off'} {x['name'][:34]:34} last read {x['last_fetch_at']} ok={x['last_ok']} items={x['last_count']} {x['last_error'][:80]}")
+          print("\nLatest stories on the desk:")
+          for j in d["jobs"][:20]: print(f"  {j['status']:8} {j['kind']:7} {j['sources']} src | {j['title'][:70]} | {j['error'][:120]}")
+          PY
