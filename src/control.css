@@ -580,3 +580,5 @@ body.rec-on>header,body.rec-on>main,body.rec-on>nav,body.rec-on .cr-top{visibili
 .dg-head small{font-weight:600;opacity:.6}
 .dg-when{font-size:12px;opacity:.7}
 .dg-fresh{display:inline-block;padding:1px 6px;border-radius:4px;background:#c79a1c;color:#111;font:700 10px/1.5 inherit;letter-spacing:.06em}
+/* Raisina Wire has the daily magazine instead of the e-paper: no "send to the newsprint" buttons. */
+[data-np]{display:none!important}

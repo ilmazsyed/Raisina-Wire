@@ -163,11 +163,13 @@ export async function resolveChannel(env, ref) {
 export const channelPlaylist = (channelId, type) => `${type}${channelId.slice(2)}`;
 const isChannelId = id => /^UC[\w-]{22}$/.test(id);
 
-// Shorts and videos come only from the Raisina Wire YouTube channel (YOUTUBE_CHANNEL, default
-// @rashtrixnews). Lives may come from any channel. The channel's id is looked up once and kept.
-const OWN_HANDLE = env => String(env.YOUTUBE_CHANNEL || "@rashtrixnews").trim();
+// Shorts and videos come only from Raisina Wire's own YouTube channel (the Worker variable
+// YOUTUBE_CHANNEL, e.g. "@raisinawire"): the channel airs only its own work. Lives may come from any
+// channel. The channel's id is looked up once and kept.
+const OWN_HANDLE = env => String(env.YOUTUBE_CHANNEL || "").trim();
 export async function ownChannel(env) {
   const want = OWN_HANDLE(env);
+  if (!want) throw new Error("Set the Worker variable YOUTUBE_CHANNEL to Raisina Wire's YouTube channel (e.g. @raisinawire) first. Lives can come from any channel: tick Live.");
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key='tv_own_channel'").first();
   try { const c = JSON.parse(row?.value || "null"); if (c?.id && c.ref === want) return c; } catch { /* look it up */ }
   const ref = parseYouTubeRef(want);
