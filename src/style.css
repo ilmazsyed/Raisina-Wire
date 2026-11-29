@@ -1842,7 +1842,18 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .ta-frame{position:absolute;top:0;bottom:0;left:38%;aspect-ratio:var(--ta-aspect,1);max-width:66%;overflow:hidden;box-shadow:0 0 6cqw 2cqw rgba(0,0,0,.35);-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 .ta-v{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;transition:opacity .18s}
 
-.ta-talk,.ta-clip{opacity:0}.tv-anchor.talking .ta-talk{opacity:1}.tv-anchor.clipping .ta-talk{opacity:0}.tv-anchor.clipping .ta-clip{opacity:1}
+.ta-clip{opacity:0}.tv-anchor.clipping .ta-clip{opacity:1}
+/* The voice card: a line said without a checked lip-synced clip is heard over this, never over her face. */
+.ta-card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:30%;opacity:0;transition:opacity .2s;background:radial-gradient(circle at 64% 45%,rgba(224,38,47,.3),rgba(7,10,18,.94) 58%)}
+.tv-anchor.voiceonly .ta-card{opacity:1}
+.tv-anchor.voiceonly .ta-frame{visibility:hidden}
+.ta-bars{display:flex;align-items:center;gap:.9cqw;height:9cqw}
+.ta-bars i{width:1.1cqw;height:100%;border-radius:1cqw;background:#fff;transform:scaleY(.22);animation:ta-bar 1.1s ease-in-out infinite;animation-play-state:paused;will-change:transform}
+.ta-bars i:nth-child(2){animation-delay:-.25s}.ta-bars i:nth-child(3){animation-delay:-.6s}.ta-bars i:nth-child(4){animation-delay:-.4s}.ta-bars i:nth-child(5){animation-delay:-.8s}
+.tv-anchor.voiceonly .ta-bars i{animation-play-state:running}
+@keyframes ta-bar{50%{transform:scaleY(1)}}
+.tv-anchor[data-shot="pip"] .ta-card{padding-left:0}
+@media (prefers-reduced-motion:reduce){.ta-bars i{animation:none;transform:scaleY(.6)}}
 .ta-frame{animation:ta-push 30s linear both;will-change:transform}
 .ta-fill{will-change:transform}
 @keyframes ta-push{to{transform:scale(1.04)}}

@@ -112,5 +112,6 @@ blend in `src/anchors.js`). Then:
    anchor's lines are made).
 3. The voice-over pictures: `python video/anchor_vo_pics.py` (see its header).
 4. Publish. The intro plays at once as a voice-over on the pictures; for an on-camera intro the
-   GitHub Action "Raisina TV lip sync" renders the anchor's two on-camera clips (10–20 minutes)
-   and the intro switches to camera by itself. See `anchors/README.md`.
+   GitHub Action "Raisina TV lip sync" renders the anchor's two on-camera clips (10–20 minutes),
+   each with the line's own sound and checked with SyncNet, and the intro switches to camera by
+   itself once both have passed. See `anchors/README.md`.

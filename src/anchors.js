@@ -11,7 +11,6 @@
 // story, a live input's caption) are said in a fixed form, with the words themselves on screen.
 import { TV_INTROS } from "./tv-intros.js";
 import { VOICED } from "./anchor-voices.js";
-import { LIPPED } from "./anchor-lips.js";
 
 // Voices. `voice` names the anchor's voice and is part of every line's id, so a new voice means new
 // recordings: "cb:<key>" is Chatterbox (expressive) copying the anchor's reference clip
@@ -62,11 +61,12 @@ export const lineId = async (anchor, text, voice = ANCHORS[anchor].voice) => (aw
 // Intros recorded before the anchors moved to Chatterbox (`legacy` in src/tv-intros.js) keep their
 // recordings and lip sync in the voice they were made in; intros made since use the anchor's voice.
 const introVoice = (it, k) => (it.legacy ? ANCHORS[k].was || ANCHORS[k].kokoro || ANCHORS[k].voice : ANCHORS[k].voice);
-// A line's lip-synced clip: rendered offline into the site (LIPPED), or by the GitHub Action
-// "Raisina TV lip sync" into D1 (`lips`, ids the Worker found there).
+// A line's lip-synced clip: rendered by the GitHub Action "Raisina TV lip sync" into D1 with the
+// line's own sound, and passed by its SyncNet check (`lips`, ids the Worker found there). Without
+// one, the anchor never says the line on camera (src/tvanchor.js).
 // Its recording: in the anchor's voice (a file in the site, VOICED, or recorded by the Action into
 // D1, `lines`), else the anchor's previous voice (`was`) until the new one is in.
-const clipOf = (id, lips) => LIPPED.has(id) ? `/anchors/lips/${id}.mp4` : lips.has(id) ? `/api/tv/lip/${id}` : null;
+const clipOf = (id, lips) => (lips.has(id) ? `/api/tv/lip/${id}` : null);
 async function line(anchor, text, lips = new Set(), lines = new Set(), voice = ANCHORS[anchor].voice) {
   const t = String(text || "").replace(/\s+/g, " ").trim();
   if (!t) return null;
@@ -131,7 +131,8 @@ export async function lipLines() {
   for (const k of Object.keys(ANCHORS).filter(a => prepared(a) && ANCHORS[a].face)) {
     const pip = new Set([FIXED.news, FIXED.headlines, ...Array.from({ length: 24 }, (_, h) => FIXED.bulletin(h))]);
     for (const t of fixedLines(k)) out.push({ id: await lineId(k, t), anchor: k, text: t, pip: pip.has(t) });
-    for (const it of Object.values(TV_INTROS)) if (it.intro !== "voice" && !it.legacy && introAnchor(it) === k) for (const t of [camFor(k, it), it.out]) out.push({ id: await lineId(k, t), anchor: k, text: t, pip: false });
+    // Every on-camera intro, those made in the anchor's earlier voice too (with that recording's id).
+    for (const it of Object.values(TV_INTROS)) if (it.intro !== "voice" && introAnchor(it) === k) for (const t of [camFor(k, it), it.out]) out.push({ id: await lineId(k, t, introVoice(it, k)), anchor: k, text: t, pip: false });
   }
   return [...new Map(out.map(l => [l.id, l])).values()];
 }
