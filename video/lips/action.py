@@ -13,13 +13,17 @@ How a clip is made, so that the mouth and the voice can't drift apart:
    picture runs past the last word with the mouth closed (Wav2Lip's picture is otherwise 0.1-0.2 s
    shorter than the voice, and the face froze on the last word).
 2. Lines shown full screen get the lower face sharpened with GFPGAN (video/lips/sharpen.py).
-3. The line's own recording goes into the clip as its sound, so the browser plays voice and mouth
+3. Only the mouth is taken from Wav2Lip (video/lips/compose.py): it redraws the whole face softer
+   and darker, which made the eyes and eyebrows jump when the anchor began and stopped speaking.
+   Every pixel above the mouth is the resting loop's own.
+4. The line's own recording goes into the clip as its sound, so the browser plays voice and mouth
    from one file on one clock. The clip ends 0.2 s after the last word.
-4. SyncNet (video/lips/synccheck.py) measures how far the mouth is from the voice. If it is off by
+5. SyncNet (video/lips/synccheck.py) measures how far the mouth is from the voice. If it is off by
    whole frames, the sound is moved by that much (delayed, or the first frame held) and the clip is
-   measured again. A clip is uploaded only when SyncNet finds it at 0 frames with a confidence of
-   at least RW_LIPS_MIN_CONF (default 1: these Wav2Lip clips score 1.3-2.5, old and new alike; the
-   timing is what the check holds exact), and with a picture as long as its sound. A line that
+   measured again; then the sound is tried 20 and 10 ms either side and the closest match kept,
+   so voice and mouth agree to within 10 ms. A clip is uploaded only when SyncNet finds it at 0
+   frames with a confidence of at least RW_LIPS_MIN_CONF (default 4; the anchors' clips score 9 to
+   11, as real footage of a person speaking does) and with a picture as long as its sound. A line that
    can't pass is reported (POST /api/admin/tv/lip/<id>/fail) and not tried again until the control
    room asks for it.
 
@@ -33,15 +37,16 @@ import json, os, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import synccheck  # noqa: E402
+import compose, synccheck  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = os.environ.get("RW_SITE", "https://raisinawire.calibrex.org").rstrip("/")
 TOKEN = os.environ.get("RW_PUBLISH_TOKEN", "")
 FACES = json.loads((ROOT / "video/lips/faces.json").read_text())
 LEAD = int(os.environ.get("RW_LIPS_LEAD", "2"))          # frames of silence before the voice, for Wav2Lip
-MIN_CONF = float(os.environ.get("RW_LIPS_MIN_CONF", "1"))
+MIN_CONF = float(os.environ.get("RW_LIPS_MIN_CONF", "4"))
 FPS, TAIL, END_PAD, MAX_BYTES = 25, 0.2, 0.6, 1_850_000
+FINE = 20   # ms: how far either side of the best whole frame the sound is tried
 
 
 class Rejected(Exception):
@@ -86,13 +91,28 @@ def lips(job, voice, tmp, lead=LEAD):
     return lip
 
 
-def mux(lip, voice, out, shift, crf=24):
-    """The clip: the face with the line's recording as its sound. shift > 0 delays the sound by that
-    many frames; shift < 0 holds the first frame that long (the mouth is closed there)."""
-    length = seconds(voice) + max(shift, 0) / FPS + TAIL
-    v = ["-vf", f"tpad=start={-shift}:start_mode=clone"] if shift < 0 else []
-    a = ["-af", f"adelay={shift * 1000 // FPS}:all=1"] if shift > 0 else []
-    run(["ffmpeg", "-v", "error", "-y", "-i", str(lip), "-i", str(voice), "-map", "0:v:0", "-map", "1:a:0", *v, *a, "-t", f"{length:.3f}",
+def hold_for(ms):
+    """Frames the picture is held at the start for a sound shift of ms (negative: sound earlier)."""
+    return max(0, -(ms // (1000 // FPS)))
+
+
+def face_video(job, lip, tmp, hold, made={}):
+    """Wav2Lip's mouth on the anchor's untouched resting loop (video/lips/compose.py), the picture
+    starting `hold` frames late. Above the mouth every pixel is the resting loop's own."""
+    key = (str(lip), hold)
+    if key not in made:
+        made[key] = compose.compose(str(lip), str(ROOT / f"public/anchors/{job['anchor']}-idle.mp4"), str(tmp / f"face{hold}.mp4"), FACES[job["anchor"]]["box"], hold)
+    return made[key]
+
+
+def mux(job, lip, voice, out, ms, tmp, crf=22):
+    """The clip: the face with the line's recording as its sound. ms > 0 delays the sound by that
+    much; ms < 0 holds the first frames (mouth closed) so the sound comes that much earlier."""
+    hold = hold_for(ms)
+    delay = ms + hold * (1000 // FPS)
+    length = seconds(voice) + delay / 1000 + TAIL
+    a = ["-af", f"adelay={delay}:all=1"] if delay > 0 else []
+    run(["ffmpeg", "-v", "error", "-y", "-i", face_video(job, lip, tmp, hold), "-i", str(voice), "-map", "0:v:0", "-map", "1:a:0", *a, "-t", f"{length:.3f}",
          "-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-pix_fmt", "yuv420p", "-r", str(FPS),
          "-c:a", "aac", "-b:a", "96k", "-ac", "1", "-ar", "44100", "-movflags", "+faststart", str(out)])
     return out
@@ -103,19 +123,37 @@ def render(job, tmp):
     voice = voice_of(job, tmp)
     lip = lips(job, voice, tmp)
     box = FACES[job["anchor"]]["box"]
-    shift, tried = 0, []
-    for _ in range(3):
-        out = mux(lip, voice, tmp / "out.mp4", shift)
+    ms, tried = 0, []
+
+    def measure(ms, name):
+        out = mux(job, lip, voice, tmp / name, ms, tmp)
         r = synccheck.check(str(out), box)
-        r["shift"] = shift; tried.append(r)
+        r["ms"], r["shift"], r["hold"] = ms, round(ms / (1000 / FPS)), hold_for(ms); tried.append(r)
+        return out, r
+
+    # Whole frames first: SyncNet's offset says how many frames the mouth is from the voice.
+    for _ in range(3):
+        out, r = measure(ms, "out.mp4")
         if r["conf"] < MIN_CONF: raise Rejected(tried)              # the mouth isn't following the words
         if r["offset"] == 0: break
-        shift += r["offset"]                                          # offset > 0: the mouth comes after the sound
+        ms += r["offset"] * (1000 // FPS)                             # offset > 0: the mouth comes after the sound
     else: raise Rejected(tried)
     if r["offset"] != 0: raise Rejected(tried)
+    # Then within the frame: the sound is tried 20 ms either side, then 10 ms towards the better
+    # side, and the closest match (SyncNet's distance at offset 0) is kept.
+    best = (r["dist"], ms, out, r)
+    tries = [ms - FINE, ms + FINE]
+    for n, m in enumerate(tries):
+        o, x = measure(m, f"fine{n}.mp4")
+        if x["offset"] == 0 and x["conf"] >= MIN_CONF and x["dist"] < best[0]: best = (x["dist"], m, o, x)
+    if best[1] != ms:
+        m = (best[1] + ms) // 2                                       # halfway back towards the frame: 10 ms
+        o, x = measure(m, "fine2.mp4")
+        if x["offset"] == 0 and x["conf"] >= MIN_CONF and x["dist"] < best[0]: best = (x["dist"], m, o, x)
+    _, ms, out, r = best
     if r["video"] + 0.02 < r["audio"]: raise Rejected(tried + [{"error": "picture shorter than its sound"}])
     data = out.read_bytes()
-    if len(data) > MAX_BYTES: data = mux(lip, voice, tmp / "small.mp4", shift, crf=28).read_bytes()
+    if len(data) > MAX_BYTES: data = mux(job, lip, voice, tmp / "small.mp4", ms, tmp, crf=27).read_bytes()
     if len(data) > MAX_BYTES: raise RuntimeError(f"clip too big ({len(data) // 1024} KB)")
     return data, r
 
@@ -131,9 +169,9 @@ def main():
         t = time.time()
         try:
             with tempfile.TemporaryDirectory() as d: clip, r = render(job, Path(d))
-            q = urllib.parse.urlencode({k: r[k] for k in ("offset", "conf", "dist", "shift", "video", "audio")})
+            q = urllib.parse.urlencode({k: r[k] for k in ("offset", "conf", "dist", "shift", "ms", "hold", "video", "audio")})
             api("PUT", f"/api/admin/tv/lip/{job['id']}?{q}", clip, "video/mp4"); done += 1
-            print(f"done {job['id']} ({job['anchor']}, {len(clip) // 1024} KB, {time.time() - t:.0f} s, sync {r['offset']:+d} frames, conf {r['conf']:.1f}, moved {r['shift']:+d}): {job['text'][:60]}", flush=True)
+            print(f"done {job['id']} ({job['anchor']}, {len(clip) // 1024} KB, {time.time() - t:.0f} s, sync {r['offset']:+d} frames, conf {r['conf']:.1f}, sound moved {r['ms']:+d} ms): {job['text'][:60]}", flush=True)
         except Rejected as e:
             print(f"::warning::{job['id']} ({job['anchor']}) not uploaded, {e}", flush=True)
             try: api("POST", f"/api/admin/tv/lip/{job['id']}/fail", json.dumps({"tries": e.result}).encode(), "application/json")

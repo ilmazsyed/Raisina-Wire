@@ -36,6 +36,14 @@ export function createAnchor(screen, { isPaused, hearing, label, onBlocked, onSp
     el.querySelector(".ta-aston-1").textContent = `${a?.name || ""}, Raisina Wire`;
     el.querySelector(".ta-aston-2").textContent = label(a?.role || "News Anchor (AI)");
     idle.poster = `/anchors/${key}.jpg`; idle.src = file(key, "idle");
+    // Held in memory (about 400 KB) so it can be seeked to any frame: the hand-back after a clip
+    // needs that, and the site serves its files whole, without byte ranges.
+    fetch(file(key, "idle")).then(r => (r.ok ? r.blob() : null)).then(b => {
+      if (!b || who !== key) return;
+      const t = idle.currentTime, playing = !idle.paused;
+      idle.src = URL.createObjectURL(b);
+      idle.addEventListener("loadedmetadata", () => { try { idle.currentTime = t; } catch {} if (playing) idle.play().catch(() => {}); }, { once: true });
+    }).catch(() => {});
   }
   const offScreen = () => el.dataset.shot === "vo" || el.hidden;
   // The face: the line's clip while she says it (once its pictures are moving; until then the
@@ -164,7 +172,17 @@ export function createAnchor(screen, { isPaused, hearing, label, onBlocked, onSp
         // The clip: her face and her voice from one file. Muted when the viewer has the sound off.
         stopAudio(); mode = "clip"; covered = false; clipOn = true; clipLive = false; lastT = -1;
         clip.muted = !hearing(); clip.src = line.clip; clip.currentTime = 0;
-        clip.onended = () => finish(true);
+        // Third-version clips are the resting loop with her mouth speaking, frame for frame (`h`: frames
+        // the picture starts late), so when one ends the resting face carries on from that very frame.
+        const q = new URL(line.clip, location.href).searchParams, hold = q.get("v") === "3" ? Number(q.get("h")) || 0 : null;
+        if (hold !== null && offScreen()) { try { idle.currentTime = 0; } catch {} }
+        clip.onended = () => {
+          if (hold === null || !idle.duration) return finish(true);
+          const at = Math.max(0, Math.round(clip.currentTime * 25) - hold) / 25 % idle.duration;
+          let handed = false; const go = () => { if (!handed) { handed = true; finish(true); } };
+          idle.addEventListener("seeked", go, { once: true }); setTimeout(go, 200);
+          try { idle.currentTime = at; } catch { go(); }
+        };
         clip.onerror = () => { if (mode === "clip") voiceOnly(); };
         const go = () => clip.play().then(() => { if (mode === "clip" && !started) { started = true; face(true); caption(); onSpeak?.(!clip.muted); } })
           .catch(e => {
