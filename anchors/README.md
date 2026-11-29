@@ -20,8 +20,9 @@ anchor carries an on-screen "AI" label.
 
 ## On the channel
 
-- **Who is on:** the four AI anchors take turns on the hour (India time), in the order Tara, Kabir,
-  Bharti, Vikram (`src/anchors.js`). Explainers made from a story Ilmaz Syed wrote are his Editor's
+- **Who is on:** two AI anchors are on air, Tara and Kabir (one woman, one man). They take 3-hour
+  shifts in turn (`ROTA` in `src/anchors.js`). Bharti and Vikram are off air: their faces and old
+  recordings are kept, but nothing new is recorded for them until the editor adds them back. Explainers made from a story Ilmaz Syed wrote are his Editor's
   Pick, and he introduces them.
 - **Intros:** each explainer's 25–30 second intro (65–80 words: `cam` hook, `vo` voice-over, `out`
   hand-off) lives in `src/tv-intros.js`, keyed by the video file. Add one there whenever a new
@@ -45,7 +46,7 @@ anchor carries an on-screen "AI" label.
   recorded, Tara says the fixed line above. The blended voice the browser uses is
   `public/anchors/<key>-voice.bin` (the same blend as the recordings).
 - **Who is ready:** only anchors listed in `READY` in `src/anchors.js` go on air. For now that is
-  Tara, Kabir and Bharti. Live reads run in 3-hour shifts (`ROTA` and `onDuty` in `src/anchors.js`); a shift
+  Tara and Kabir. Live reads run in 3-hour shifts (`ROTA` and `onDuty` in `src/anchors.js`); a shift
   whose anchor isn't ready yet falls to the next ready anchor. Tara introduces Ilmaz's Editor's Picks
   as "Today's Editor's Pick". To add an anchor, render their faces (below), put the files in `public/anchors/`, and add
   their key to `READY`.

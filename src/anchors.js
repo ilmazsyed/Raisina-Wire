@@ -28,11 +28,13 @@ export const ANCHORS = {
 };
 export const engineOf = k => (String(ANCHORS[k]?.voice).startsWith("cb:") ? "chatterbox" : "kokoro");
 // Live duty: 3-hour shifts (India time: 12–3 AM, 3–6 AM, … 9 PM–12 AM) taken in ROTA order, the order
-// moving on by one each day, so over four days every anchor has every slot (mornings, primetime,
-// nights) equally. The anchor on shift says the channel's own lines (hello, bulletins, News Update,
+// moving on by one each day, so every anchor has every slot (mornings, primetime, nights) equally.
+// The channel has two anchors on air, one woman and one man: Tara and Kabir. Bharti and Vikram stay
+// in ANCHORS (faces and recordings are kept) but are off air and not recorded until the editor adds
+// them back. The anchor on shift says the channel's own lines (hello, bulletins, News Update,
 // breaking, live cuts) and reads the headlines. Explainer intros are not part of this: the editor
 // chooses their anchor for each explainer.
-export const ROTA = ["tara", "kabir", "bharti", "vikram"];
+export const ROTA = ["tara", "kabir"];
 export const SHIFT_HOURS = 3;
 export const shiftAnchor = (now = Date.now()) => {
   const ist = now + 5.5 * 3600e3, day = Math.floor(ist / 864e5), slot = Math.floor(new Date(ist).getUTCHours() / SHIFT_HOURS);
@@ -41,8 +43,8 @@ export const shiftAnchor = (now = Date.now()) => {
 // Anchors on air. Only these take shifts; a shift whose anchor isn't on air is covered by the next
 // anchor on air in ROTA order (Tara first). STAGING: anchors being prepared (voice recordings and
 // lip sync made in the background) who are not on air yet; they move to READY when complete.
-export const READY = ["tara", "kabir", "bharti"];
-export const STAGING = ["vikram"];
+export const READY = ["tara", "kabir"];
+export const STAGING = [];
 const istHour = (now = Date.now()) => new Date(now + 5.5 * 3600e3).getUTCHours();
 export const onDuty = (now = Date.now()) => {
   const k = shiftAnchor(now);

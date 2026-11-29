@@ -7,7 +7,10 @@
 // One press of OK on the start card starts the channel with sound (TV browsers need one press
 // before they allow sound). Built for weak TV processors: one video at a time, small pictures,
 // and only movement and fades (no blur, no colour animation).
-import { tr, lang, withLang } from "./i18n.js";
+// TV mode is in English only, like the channel. The "Watch on your TV" dialog (shown on the
+// site's pages) keeps the reader's language.
+import { tr as siteTr, withLang } from "./i18n.js";
+const tr = s => s;
 import { tvStatus, tvControl, tvStart, loadTV, tvFeed } from "./tv.js";
 import { qrSvg } from "./qr.js";
 import { markDome } from "./brand.js";
@@ -15,16 +18,13 @@ import * as music from "./tvaudio.js";
 
 const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const LANGS = [["en", "EN"], ["hi", "हिं"], ["bn", "বাং"]];
-const tvPath = l => (l === "en" ? "/t" : `/${l}/t`);
 const RESTART_AFTER = 12 * 3600e3;   // within this, a refreshed TV page starts again without the card
 const REFRESH_EVERY = 4 * 3600e3;    // quiet page refresh for TVs left on all day
 const IDLE_TO_LIVE = 60e3;           // a minute without a key press on the home screen: full-screen live
-const LANGQ = lang !== "en" ? `?lang=${lang}` : "";
 
 // Smart-TV browsers (Samsung, LG, Sony, Fire TV, Android TV, Hisense, Panasonic, Philips…).
 export const isSmartTV = () => /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|\bAFT[A-Z]|CrKey|GoogleTV|Android ?TV|VIDAA|Hisense|Viera|PhilipsTV|NETTV|Roku/i.test(navigator.userAgent) && !/Mobile|Watch/i.test(navigator.userAgent);
-export const shortAddress = () => `${location.host}${tvPath(lang)}`;
+export const shortAddress = () => `${location.host}/t`;
 
 // Pictures: the small WebP copies for cards, the medium ones for the hero (the .jpg is the fallback).
 const pic = (u, size) => (u && /^\/videos\/[\w.-]+\.jpg$/.test(u) ? u.replace(/\.jpg$/, `-${size}.webp`) : u || "");
@@ -32,14 +32,13 @@ const ago = at => { const m = Math.round((Date.now() - Date.parse(at)) / 6e4); i
 const dur = s => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "");
 
 export function tvModeHTML() {
-  return `<section class="tvm home" id="tvm">
+  return `<section class="tvm home" id="tvm" data-no-tr lang="en">
     <div class="tvh-hero">
       <div class="tvh-bg"><i class="tvh-bg-a"></i><i class="tvh-bg-b"></i></div>
       <div class="tvh-info" id="tvhInfo"></div>
       <div class="tvh-btns" id="tvhBtns">
         <button type="button" data-hb="live" class="tvh-btn primary"><span class="tvm-ic">▶</span>${esc(tr("Watch live"))}</button>
         <button type="button" data-hb="sound" class="tvh-btn"><span class="tvm-ic">🔊</span><span class="tvh-bt">${esc(tr("Sound"))}</span></button>
-        ${LANGS.map(([l, t]) => `<a href="${tvPath(l)}" data-lang="${l}" lang="${l}" data-hb="lang" class="tvh-btn lang${l === lang ? " on" : ""}">${t}</a>`).join("")}
       </div>
     </div>
     <div class="tvm-stage"><div id="tvSlot" class="tv-slot"></div><div class="tvm-qr" id="tvmQr" hidden></div></div>
@@ -48,7 +47,6 @@ export function tvModeHTML() {
       <button type="button" data-tvm="home"><span class="tvm-ic">⌂</span><span class="tvm-t">${esc(tr("Home"))}</span></button>
       <button type="button" data-tvm="pause"><span class="tvm-ic">❚❚</span><span class="tvm-t">${esc(tr("Pause"))}</span></button>
       <button type="button" data-tvm="sound"><span class="tvm-ic">🔊</span><span class="tvm-t">${esc(tr("Sound"))}</span></button>
-      <span class="tvm-langs">${LANGS.map(([l, t]) => `<a href="${tvPath(l)}" data-lang="${l}" lang="${l}"${l === lang ? ' class="on" aria-current="true"' : ""}>${t}</a>`).join("")}</span>
       <button type="button" data-tvm="exit"><span class="tvm-ic">✕</span><span class="tvm-t">${esc(tr("Exit"))}</span></button>
     </div>
     <div class="tvh-vod" id="tvhVod" hidden></div>
@@ -83,8 +81,8 @@ export function mountTVMode({ navigate }) {
   /* ---------- rows ---------- */
   async function loadData() {
     const [m, l, f] = await Promise.all([
-      fetch(`/api/media${LANGQ}`).then(r => r.json()).then(d => d.items || []).catch(() => media),
-      fetch(`/api/live${LANGQ}`).then(r => r.json()).then(d => d.items || []).catch(() => live),
+      fetch("/api/media").then(r => r.json()).then(d => d.items || []).catch(() => media),
+      fetch("/api/live").then(r => r.json()).then(d => d.items || []).catch(() => live),
       loadTV().catch(() => null)
     ]);
     media = m; live = l;
@@ -178,7 +176,6 @@ export function mountTVMode({ navigate }) {
       const b = heroBtns()[focus.c];
       if (b?.dataset.hb === "live") return goLive();
       if (b?.dataset.hb === "sound") { tvControl("sound"); soundLabel(); return; }
-      if (b?.dataset.hb === "lang") return b.click();
       return;
     }
     const it = rows[focus.r]?.items[focus.c]; if (!it) return;
@@ -246,7 +243,7 @@ export function mountTVMode({ navigate }) {
       <aside class="tvh-read-qr">${qrSvg(url, { label: tr("QR code") })}<span>${esc(tr("Scan to read on your phone"))}</span><small>${esc(tr("▲ ▼ to scroll · Back: home"))}</small></aside></div>`;
     if (it.kind === "live") {
       try {
-        const d = await (await fetch(`/api/live/${encodeURIComponent(it.slug)}${LANGQ}`)).json();
+        const d = await (await fetch(`/api/live/${encodeURIComponent(it.slug)}`)).json();
         const box = reader.querySelector(".tvh-ups"); if (!box) return;
         box.innerHTML = (d.updates || []).slice(0, 12).map(u => `<div class="tvh-up"><time>${esc(ago(String(u.createdAt).includes("T") ? u.createdAt : `${String(u.createdAt).replace(" ", "T")}Z`) || "")}</time><p>${esc(String(u.body || "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|__|`|^#+\s*/gm, "").trim())}</p></div>`).join("");
       } catch { /* the headline stays */ }
@@ -282,7 +279,7 @@ export function mountTVMode({ navigate }) {
     const st = tvStatus();
     qr.hidden = !started || !st.qr || view !== "live";
     if (qr.hidden) return;
-    const url = st.now ? `${location.origin}${withLang("/tv")}?v=${encodeURIComponent(st.now.id)}` : `${location.origin}${withLang("/")}`;
+    const url = st.now ? `${location.origin}/tv?v=${encodeURIComponent(st.now.id)}` : `${location.origin}${withLang("/")}`;
     if (url === lastQr) return;
     lastQr = url;
     qr.innerHTML = `${qrSvg(url, { label: tr("QR code") })}<span>${esc(tr(st.now ? "Scan to watch on your phone" : "Scan for the latest on Raisina Wire"))}</span>`;
@@ -336,7 +333,7 @@ export function mountTVMode({ navigate }) {
     const t = e.target.closest("[data-tvm], .tvh-card, .tvh-btn"); if (!t) return;
     if (t.dataset.tvm === "start") return start();
     if (t.classList.contains("tvh-card")) { focus = { r: +t.dataset.r, c: +t.dataset.c }; applyFocus(); return activate(); }
-    if (t.classList.contains("tvh-btn")) { if (t.dataset.hb === "lang") return; focus = { r: -1, c: heroBtns().indexOf(t) }; e.preventDefault(); return activate(); }
+    if (t.classList.contains("tvh-btn")) { focus = { r: -1, c: heroBtns().indexOf(t) }; e.preventDefault(); return activate(); }
     const k = t.dataset.tvm;
     if (k === "home") return goHome();
     if (k === "pause") tvControl("pause");
@@ -395,19 +392,19 @@ export function openWatchOnTV() {
   }
   const addr = shortAddress();
   d.innerHTML = `<div class="tvon-in">
-    <button type="button" class="tvon-x" data-close aria-label="${esc(tr("Close"))}">✕</button>
-    <span class="kicker">${esc(tr("Raisina TV"))} · LIVE</span>
-    <h2>${esc(tr("Watch Raisina TV on your TV"))}</h2>
-    <p class="tvon-k">${esc(tr("On your TV's web browser, go to"))}</p>
+    <button type="button" class="tvon-x" data-close aria-label="${esc(siteTr("Close"))}">✕</button>
+    <span class="kicker">${esc(siteTr("Raisina TV"))} · LIVE</span>
+    <h2>${esc(siteTr("Watch Raisina TV on your TV"))}</h2>
+    <p class="tvon-k">${esc(siteTr("On your TV's web browser, go to"))}</p>
     <p class="tvon-addr" data-no-tr>${esc(addr)}</p>
-    <p class="tvon-note">${esc(tr("It opens in TV mode: full screen, with the remote."))}</p>
+    <p class="tvon-note">${esc(siteTr("It opens in TV mode: full screen, with the remote."))}</p>
     <div class="tvon-grid">
       <ol class="tvon-ways">
-        <li><b>${esc(tr("Smart TV"))}</b><span>${esc(tr("Samsung, LG, Sony and most TVs: open the web browser and type the address above."))}</span></li>
-        <li><b>${esc(tr("Chromecast or Google TV"))}</b><span>${esc(tr("In Chrome on a computer, open Raisina TV, then menu → Cast → Cast tab."))}</span></li>
-        <li><b>${esc(tr("Apple TV or an AirPlay TV"))}</b><span>${esc(tr("On iPhone or Mac, turn on Screen Mirroring and open Raisina TV in Safari."))}</span></li>
+        <li><b>${esc(siteTr("Smart TV"))}</b><span>${esc(siteTr("Samsung, LG, Sony and most TVs: open the web browser and type the address above."))}</span></li>
+        <li><b>${esc(siteTr("Chromecast or Google TV"))}</b><span>${esc(siteTr("In Chrome on a computer, open Raisina TV, then menu → Cast → Cast tab."))}</span></li>
+        <li><b>${esc(siteTr("Apple TV or an AirPlay TV"))}</b><span>${esc(siteTr("On iPhone or Mac, turn on Screen Mirroring and open Raisina TV in Safari."))}</span></li>
       </ol>
-      <figure class="tvon-qr">${qrSvg(`${location.origin}${withLang("/tv")}`, { label: tr("QR code") })}<figcaption>${esc(tr("Scan to watch on a phone"))}</figcaption></figure>
+      <figure class="tvon-qr">${qrSvg(`${location.origin}/tv`, { label: siteTr("QR code") })}<figcaption>${esc(siteTr("Scan to watch on a phone"))}</figcaption></figure>
     </div>
   </div>`;
   d.showModal();
