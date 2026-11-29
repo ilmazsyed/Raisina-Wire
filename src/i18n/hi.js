@@ -61,6 +61,8 @@ export default {
   "Markets": "बाजार",
   "Community": "कम्युनिटी",
   "Events": "कार्यक्रम",
+  "Magazine": "पत्रिका",
+  "Correction": "सुधार",
   "Watch": "देखें",
   "Saved": "सहेजे गए",
   "Sections": "खंड",

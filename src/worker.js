@@ -23,6 +23,8 @@ import m0020 from "../migrations/0020_oauth.sql";
 import m0021 from "../migrations/0021_lip_checks.sql";
 import m0022 from "../migrations/0022_lip_hold.sql";
 import m0023 from "../migrations/0023_wire_desk.sql";
+import m0024 from "../migrations/0024_magazine.sql";
+import { magazineStep, readerIssue, issueList, handleMagazine } from "./magazine.js";
 import { runWireDesk, wireDeskReport, saveWireSettings, fetchSources, groupItems, writeJob, quota, wireReady } from "./wiredesk.js";
 import { handleCharter, charterCheck, getCharter } from "./charter.js";
 import { setGuestWriters, isBuiltIn } from "./writers.js";
@@ -86,7 +88,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -1243,6 +1245,19 @@ async function api(request, env, ctx) {
     return handleCharter(request, env, user, { json, err, audit: (...a) => audit(env, user, ...a), isOwner: user.role === "admin" });
   }
 
+  // ---- Raisina Wire, the daily magazine (src/magazine.js)
+  if (url.pathname === "/api/magazine/issues" && request.method === "GET") return json({ issues: await issueList(env, 60) }, 200, { "cache-control": "public, max-age=60" });
+  if (url.pathname === "/api/magazine" && request.method === "GET") {
+    const day = url.searchParams.get("day") || "", l = url.searchParams.get("lang");
+    const issue = await readerIssue(env, { day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "", lang: ["hi", "bn"].includes(l) ? l : "en" });
+    return issue ? json({ issue }, 200, { "cache-control": "public, max-age=60" }) : json({ issue: null }, 404, { "cache-control": "no-store" });
+  }
+  if (url.pathname === "/api/admin/magazine" || url.pathname.startsWith("/api/admin/magazine/")) {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    try { return await handleMagazine(request, env, url, user, { json, err, audit: (...a) => audit(env, user, ...a) }); }
+    catch (e) { return err(e.message || "The magazine desk failed."); }
+  }
   // ---- Raisina TV (src/channel.js): the channel, its ticker, ads and the break-in switch
   if (url.pathname === "/api/tv" && request.method === "GET") {
     const lang = reqLang(url);
@@ -1762,6 +1777,8 @@ async function scheduled(env) {
   await step("translations", () => mtWarm(env));
   await step("translation cache", () => env.DB.prepare("DELETE FROM mt_cache WHERE created_at < datetime('now','-45 days')").run());
   await step("Raisina TV actions", () => dispatchTv(env));
+  // Raisina Wire, the daily magazine: drafted four hours ahead, published at its time.
+  await step("magazine", () => magazineStep(env));
   // The wire desk: approved outlets → reports and briefs in English, Hindi and Bengali.
   await step("wire desk", () => runWireDesk(env, { onAlert: a => storyAlert(env, null, null, { ...a, status: "published", kind: "article", published_at: new Date().toISOString() }) }));
 }

@@ -4,6 +4,7 @@
 // a Google News sitemap, robots.txt and an RSS feed.
 import { ABOUT, LEGAL, LEGAL_ORDER, LEGAL_UPDATED } from "./legal.js";
 import { listPublished, getBySlug, textBlocks, storyPath, isPublic, tagSlug, WRITERS, writer } from "./store.js";
+import { readerIssue } from "./magazine.js";
 import { LANGS, localiseArticles, articleTranslations, localisePage } from "./translate.js";
 
 // Hindi and Bengali pages live under /hi/ and /bn/. Story and site pages are served in the
@@ -246,6 +247,17 @@ async function pageFor(path, url, env, o, lang = "en") {
         comment: replies.slice(0, 50).map(r => ({ "@type": "Comment", text: clip(r.body, 1000), datePublished: iso(r.createdAt), author: { "@type": "Person", name: r.author } })) }],
       body: `<article><p class="ssr-kicker">${esc(post.topic)}</p><h1>${esc(post.title)}</h1><p class="ssr-byline">${esc(post.author)}</p><p>${esc(post.body)}</p><h2>${replies.length} replies</h2>${replies.map(r => `<p><b>${esc(r.author)}</b>: ${esc(r.body)}</p>`).join("")}</article>` };
   }
+  if (section === "magazine") {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(arg || "") ? arg : "";
+    const is = await readerIssue(env, { day, lang }).catch(() => null);
+    if (!is?.cover) return day ? { status: 404, title: `Issue not found · ${SITE}`, description: "", noindex: true, body: `<h1>Issue not found</h1><p><a href="/magazine">The latest issue</a></p>` }
+      : { title: `Raisina Wire Magazine · ${SITE}`, description: "Raisina Wire, the daily magazine: one issue every morning in English, Hindi and Bengali.", body: "<h1>Raisina Wire Magazine</h1>" };
+    const c = is.cover, href = `/magazine/${is.day}`;
+    return { title: `${c.line} · Raisina Wire Magazine, ${is.day}`, ogTitle: c.line, description: clip(c.sub || c.story.dek || c.story.title, 160), image: abs(o, c.image), canonicalPath: href,
+      ld: [{ "@context": "https://schema.org", "@type": "PublicationIssue", issueNumber: String(is.number), datePublished: is.publishedAt, url: `${o}${href}`, name: c.line,
+        isPartOf: { "@type": "Periodical", name: "Raisina Wire", publisher: organization(o) }, hasPart: [c.story, ...is.sections.flatMap(x => x.items)].map(x => ({ "@type": "NewsArticle", headline: clip(x.title, 110), url: `${o}${x.href}` })) }],
+      body: `<h1>${esc(c.line)}</h1>${c.sub ? `<p>${esc(c.sub)}</p>` : ""}<p><a href="${c.story.href}">${esc(c.story.title)}</a></p>${is.sections.map(x => `<h2>${esc(x.title)}</h2><ul class="ssr-list">${x.items.map(i => `<li><a href="${i.href}">${esc(i.title)}</a></li>`).join("")}</ul>`).join("")}` };
+  }
   if (section === "events") {
     const { results } = await env.DB.prepare("SELECT id,title,description,event_type AS eventType,starts_at AS startsAt,access FROM events WHERE status='published' AND starts_at>=? ORDER BY starts_at LIMIT 30").bind(new Date().toISOString()).all();
     return { title: `Events and expert briefings · ${SITE}`, description: "Upcoming Raisina Wire briefings, debates and workshops on geopolitics, security and markets. Times in India Standard Time.",
@@ -334,6 +346,7 @@ export async function sitemap(request, env, ensureSchema) {
   await ensureSchema(env);
   const stories = await listPublished(env, { limit: 5000 });
   const { results: posts } = await env.DB.prepare("SELECT id,created_at FROM community_posts WHERE status='published' ORDER BY created_at DESC LIMIT 1000").all();
+  const { results: issues } = await env.DB.prepare("SELECT id,published_at FROM magazine_issues WHERE status='published' ORDER BY id DESC LIMIT 400").all().catch(() => ({ results: [] }));
   const { results: cover } = await env.DB.prepare("SELECT slug,updated_at FROM live_coverage WHERE status IN ('live','ended') ORDER BY updated_at DESC LIMIT 500").all();
   const { results: vids } = await env.DB.prepare("SELECT id,title,description,media_type AS mediaType,media_url AS mediaUrl,thumbnail_url AS thumb,published_at AS publishedAt FROM media_items WHERE status='published' AND media_type IN ('video','short') AND thumbnail_url<>'' ORDER BY published_at DESC LIMIT 200").all();
   // Explainers and shorts as a video sitemap on the Watch page.
@@ -353,6 +366,8 @@ export async function sitemap(request, env, ensureSchema) {
     ...LANGS.flatMap(l => [[`/${l}`, newest, "hourly", "0.9"], [`/${l}/editions`, newest, "daily", "0.7"]]),
     ...stories.flatMap(s => { const langs = ["en", ...LANGS.filter(l => tr[l].has(s.id))]; return langs.map(l => [prefixed(l, s.href), s.updatedAt || s.publishedAt, "monthly", "0.8", s, langs]); }),
     ...pages.map(([l, k]) => [`/${l}/${k}`, "", "yearly", "0.2", null, ["en", ...LANGS.filter(x => pages.some(([y, z]) => y === x && z === k))]]),
+    ["/magazine", issues[0]?.published_at || "", "daily", "0.8"],
+    ...issues.flatMap(i => ["en", ...LANGS].map(l => [prefixed(l, `/magazine/${i.id}`), i.published_at, "monthly", "0.6", null, ["en", ...LANGS]])),
     ...cover.map(c => [`/coverage/${encodeURIComponent(c.slug)}`, c.updated_at, "hourly", "0.6"]),
     ...posts.map(p => [`/discussion/${encodeURIComponent(p.id)}`, p.created_at, "weekly", "0.4"])
   ];
@@ -407,4 +422,4 @@ ${stories.map(s => `<item><title>${xml(s.title)}</title><link>${o}${s.href}</lin
 
 // Paths the Worker renders as HTML pages (the rest are app-only views or static files), tested
 // without the /hi or /bn prefix.
-export const PAGE_PATTERN = /^\/(?:$|install\/?$|editions\/?$|(?:edition|article|author|tag|discussion|coverage)\/[^/]+\/?$|live(?:\/[^/]+)?\/?$|markets\/?$|community\/?$|events\/?$|watch\/?$|tv\/?$|t\/?$|(?:about|terms|privacy|disclaimer|copyright|community-guidelines|grievance)\/?$)/;
+export const PAGE_PATTERN = /^\/(?:$|install\/?$|editions\/?$|(?:edition|article|author|tag|discussion|coverage)\/[^/]+\/?$|live(?:\/[^/]+)?\/?$|markets\/?$|community\/?$|events\/?$|magazine(?:\/\d{4}-\d{2}-\d{2})?\/?$|watch\/?$|tv\/?$|t\/?$|(?:about|terms|privacy|disclaimer|copyright|community-guidelines|grievance)\/?$)/;
