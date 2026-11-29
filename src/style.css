@@ -1842,7 +1842,7 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .ta-frame{position:absolute;top:0;bottom:0;left:38%;aspect-ratio:var(--ta-aspect,1);max-width:66%;overflow:hidden;box-shadow:0 0 6cqw 2cqw rgba(0,0,0,.35);-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 .ta-v{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;transition:opacity .18s}
 
-.ta-clip{opacity:0}.tv-anchor.clipping .ta-clip{opacity:1}
+.ta-clip{opacity:0;transition:opacity .12s linear}.tv-anchor.clipping .ta-clip{opacity:1}
 /* The voice card: a line said without a checked lip-synced clip is heard over this, never over her face. */
 .ta-card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:30%;opacity:0;transition:opacity .2s;background:radial-gradient(circle at 64% 45%,rgba(224,38,47,.3),rgba(7,10,18,.94) 58%)}
 .tv-anchor.voiceonly .ta-card{opacity:1}

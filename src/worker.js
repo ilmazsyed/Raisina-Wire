@@ -21,6 +21,7 @@ import { tvSettings, saveTvSettings, setForce, tvPlaylist, tvAds, tvBreaking, sa
 import m0019 from "../migrations/0019_tv_sequences.sql";
 import m0020 from "../migrations/0020_oauth.sql";
 import m0021 from "../migrations/0021_lip_checks.sql";
+import m0022 from "../migrations/0022_lip_hold.sql";
 import { setGuestWriters, isBuiltIn } from "./writers.js";
 import { recordEvent, audienceReport, countPush } from "./audience.js";
 import { liveResults } from "./results.js";
@@ -82,7 +83,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -377,12 +378,20 @@ async function mtLive(env, lang, item, updates) {
 const plainText = t => String(t || "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\*\*|__|`|^#+\s*/gm, "").replace(/\s+/g, " ").trim();
 // Raisina TV's feed: running order, ad settings, breaking lines, the ticker and the break-in switch.
 // Lip-synced clips the GitHub Action "Raisina TV lip sync" has rendered and SyncNet passed: each
-// carries its line's sound (kept in D1 as "lipv2:<id>"). Older silent clips ("lip:<id>") are never
-// used: their mouth ran ahead of the voice and stopped before it.
+// carries its line's sound. "lipv3:<id>": only the mouth is Wav2Lip's, on the seamless resting loop
+// (`hold`: frames the picture starts late, for the hand-back to the loop). A line without one yet
+// keeps its "lipv2:<id>" clip (whole face redrawn: the eyes jumped when she began) until it is
+// remade. Older silent clips ("lip:<id>") are never used.
 async function tvLips(env) {
-  const rows = (await env.DB.prepare("SELECT key FROM tts_audio WHERE voice LIKE 'lipsv2:%'").all().catch(() => ({ results: [] }))).results;
-  return new Set(rows.map(r => String(r.key).slice(6)));
+  const rows = (await env.DB.prepare("SELECT t.key, c.hold_frames FROM tts_audio t LEFT JOIN lip_checks c ON c.id = substr(t.key, 7) WHERE t.voice LIKE 'lipsv3:%' OR t.voice LIKE 'lipsv2:%'").all().catch(() => ({ results: [] }))).results;
+  const out = new Map();
+  for (const r of rows) {
+    const k = String(r.key), id = k.slice(6), v = k.startsWith("lipv3:") ? 3 : 2;
+    if (v === 3 || !out.has(id)) out.set(id, { v, hold: v === 3 ? Number(r.hold_frames) || 0 : 0 });
+  }
+  return out;
 }
+const lipUrl = (id, c) => (c ? `/api/tv/lip/${id}${c.v === 3 ? `?v=3&h=${c.hold}` : ""}` : null);
 // The live reads the channel is waiting for (recorded by the GitHub Action "Raisina TV live reads").
 async function tvVoiceTodo(env, ctx) {
   const settings = await tvSettings(env), f = await cached("tv", 5e3, () => tvFeed(env, ctx, ""));
@@ -397,7 +406,8 @@ async function lipFailed(env) {
 }
 // The lip-synced clips the channel is waiting for (rendered by the GitHub Action "Raisina TV lip sync").
 async function tvLipsTodo(env) {
-  const [all, have, lines, failed] = await Promise.all([lipLines(), tvLips(env), tvLines(env), lipFailed(env)]);
+  const [all, lips, lines, failed] = await Promise.all([lipLines(), tvLips(env), tvLines(env), lipFailed(env)]);
+  const have = new Set([...lips].filter(([, c]) => c.v === 3).map(([id]) => id));
   const todo = all.filter(l => !have.has(l.id) && !failed.has(l.id) && (VOICED.has(l.id) || lines.has(l.id)))
     .map(l => ({ ...l, audio: VOICED.has(l.id) ? `/anchors/voice/${l.id}.mp3` : `/api/tv/voice/${l.id}` }));
   return { all, todo };
@@ -1125,7 +1135,8 @@ async function api(request, env, ctx) {
   // Raisina TV lip-synced clips rendered by the GitHub Action (video/lips/action.py), kept in D1.
   // Served with byte ranges: iPhones only play a video whose server answers them.
   if (url.pathname.startsWith("/api/tv/lip/") && request.method === "GET") {
-    const row = await env.DB.prepare("SELECT data FROM tts_audio WHERE key=?").bind(`lipv2:${url.pathname.slice(12)}`).first();
+    const id = url.pathname.slice(12);
+    const row = await env.DB.prepare("SELECT data FROM tts_audio WHERE key=?").bind(`lipv${url.searchParams.get("v") === "3" ? 3 : 2}:${id}`).first();
     if (!row) return err("No such clip.", 404);
     const data = new Uint8Array(row.data), size = data.length, m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") || "");
     const head = { "content-type": "video/mp4", "accept-ranges": "bytes", "cache-control": "public, max-age=31536000, immutable" };
@@ -1162,12 +1173,13 @@ async function api(request, env, ctx) {
     if (!l) return err("That line doesn't need a clip.", 404);
     const data = new Uint8Array(await request.arrayBuffer());
     if (data.length < 2000 || data.length > 1.9e6 || String.fromCharCode(...data.slice(4, 8)) !== "ftyp") return err("Send an MP4 clip under 1.9 MB.");
-    const q = k => Number(url.searchParams.get(k)), c = { offset: q("offset"), conf: q("conf"), dist: q("dist"), shift: q("shift"), video: q("video"), audio: q("audio") };
-    if (!url.searchParams.has("offset") || c.offset !== 0 || !(c.conf >= 1) || !(c.video + 0.02 >= c.audio)) return err("That clip didn't pass the lip-sync check.", 422);
+    const q = k => Number(url.searchParams.get(k)), c = { offset: q("offset"), conf: q("conf"), dist: q("dist"), shift: q("shift"), ms: q("ms"), hold: q("hold"), video: q("video"), audio: q("audio") };
+    if (!url.searchParams.has("offset") || c.offset !== 0 || !(c.conf >= 4) || !(c.video + 0.02 >= c.audio) || !(Number.isInteger(c.hold) && c.hold >= 0 && c.hold < 25)) return err("That clip didn't pass the lip-sync check.", 422);
     await env.DB.batch([
-      env.DB.prepare("INSERT OR REPLACE INTO tts_audio (key,voice,chars,data) VALUES (?,?,?,?)").bind(`lipv2:${id}`, `lipsv2:${l.anchor}`, l.text.length, data.buffer),
-      env.DB.prepare("INSERT OR REPLACE INTO lip_checks (id,anchor,status,offset_frames,conf,dist,shift_frames,video_s,audio_s,detail,checked_at) VALUES (?,?,'passed',?,?,?,?,?,?,'',?)")
-        .bind(id, l.anchor, c.offset, c.conf, c.dist || null, c.shift || 0, c.video, c.audio, new Date().toISOString())
+      env.DB.prepare("INSERT OR REPLACE INTO tts_audio (key,voice,chars,data) VALUES (?,?,?,?)").bind(`lipv3:${id}`, `lipsv3:${l.anchor}`, l.text.length, data.buffer),
+      env.DB.prepare("DELETE FROM tts_audio WHERE key=?").bind(`lipv2:${id}`),
+      env.DB.prepare("INSERT OR REPLACE INTO lip_checks (id,anchor,status,offset_frames,conf,dist,shift_frames,shift_ms,hold_frames,video_s,audio_s,detail,checked_at) VALUES (?,?,'passed',?,?,?,?,?,?,?,?,'',?)")
+        .bind(id, l.anchor, c.offset, c.conf, c.dist || null, c.shift || 0, Number.isFinite(c.ms) ? c.ms : null, c.hold, c.video, c.audio, new Date().toISOString())
     ]);
     return json({ ok: true }, 200, { "cache-control": "no-store" });
   }
@@ -1187,13 +1199,14 @@ async function api(request, env, ctx) {
   if (url.pathname === "/api/admin/tv/lips" && request.method === "GET") {
     const user = await currentUser(request, env);
     if (!isStaff(user)) return err("Editor access required.", 403);
-    const [all, have, lines] = await Promise.all([lipLines(), tvLips(env), tvLines(env)]);
+    const [all, lips, lines] = await Promise.all([lipLines(), tvLips(env), tvLines(env)]);
     const checks = new Map((await env.DB.prepare("SELECT * FROM lip_checks").all()).results.map(r => [r.id, r]));
     const items = all.map(l => {
       const c = checks.get(l.id), voiced = VOICED.has(l.id) || lines.has(l.id);
-      const status = have.has(l.id) ? "on-air" : c?.status === "failed" ? "failed" : voiced ? "rendering" : "voice";
-      return { id: l.id, anchor: l.anchor, text: l.text, pip: l.pip, status, clip: have.has(l.id) ? `/api/tv/lip/${l.id}` : null,
-        check: c ? { offset: c.offset_frames, conf: c.conf, shift: c.shift_frames, video: c.video_s, audio: c.audio_s, at: c.checked_at } : null };
+      const lip = lips.get(l.id), v3 = lip?.v === 3;
+      const status = v3 ? "on-air" : c?.status === "failed" ? "failed" : voiced ? "rendering" : "voice";
+      return { id: l.id, anchor: l.anchor, text: l.text, pip: l.pip, status, clip: lipUrl(l.id, lip), older: !!lip && !v3,
+        check: c ? { offset: c.offset_frames, conf: c.conf, shift: c.shift_frames, ms: c.shift_ms, video: c.video_s, audio: c.audio_s, at: c.checked_at } : null };
     });
     return json({ items }, 200, { "cache-control": "no-store" });
   }

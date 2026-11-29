@@ -66,8 +66,9 @@ const introVoice = (it, k) => (it.legacy ? ANCHORS[k].was || ANCHORS[k].kokoro |
 // one, the anchor never says the line on camera (src/tvanchor.js).
 // Its recording: in the anchor's voice (a file in the site, VOICED, or recorded by the Action into
 // D1, `lines`), else the anchor's previous voice (`was`) until the new one is in.
-const clipOf = (id, lips) => (lips.has(id) ? `/api/tv/lip/${id}` : null);
-async function line(anchor, text, lips = new Set(), lines = new Set(), voice = ANCHORS[anchor].voice) {
+// `lips` maps a line's id to its clip ({v, hold}, see tvLips in src/worker.js).
+const clipOf = (id, lips) => { const c = lips.get?.(id); return c ? `/api/tv/lip/${id}${c.v === 3 ? `?v=3&h=${c.hold}` : ""}` : null; };
+async function line(anchor, text, lips = new Map(), lines = new Set(), voice = ANCHORS[anchor].voice) {
   const t = String(text || "").replace(/\s+/g, " ").trim();
   if (!t) return null;
   const id = await lineId(anchor, t, voice);
@@ -139,7 +140,7 @@ export async function lipLines() {
 
 // Everything the anchors say on the channel right now (English channel only).
 // playlist: [{ id, src, editorPick }]; input: the live input on air; breaking: the editor's lines.
-export async function anchorLines({ playlist, input, breaking, force, voiced = new Set(), lips = new Set(), lines = new Set(), now = Date.now() }) {
+export async function anchorLines({ playlist, input, breaking, force, voiced = new Set(), lips = new Map(), lines = new Set(), now = Date.now() }) {
   const duty = onDuty(now), h = istHour(now);
   const intros = {};
   for (const v of playlist) {

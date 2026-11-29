@@ -94,11 +94,16 @@ and for each one (`video/lips/action.py`):
    recording, given two frames of silence in front (Wav2Lip's audio window otherwise puts the mouth
    80 ms ahead of the sound) and 0.6 s after (so the picture runs past the last word, mouth closed);
 2. the lower face sharpened by `video/lips/sharpen.py` (full-screen lines only);
-3. the line's recording put into the clip as its sound, the clip ending 0.2 s after the last word;
-4. SyncNet (`video/lips/synccheck.py`, the authors' model) measures the offset between mouth and
-   voice; whole frames off are corrected by moving the sound, then it is measured again.
-A clip is uploaded (`PUT /api/admin/tv/lip/<id>` with its check, kept in D1 as "lipv2:<id>") only at
-offset 0 with a SyncNet confidence of 1 or more (these clips score 1.3-2.5) and a picture as long as its sound; the Worker refuses any
+3. only the mouth and jaw taken from Wav2Lip and laid on the resting loop's own frames
+   (`video/lips/compose.py`, colour-matched to the skin around them): Wav2Lip redraws the whole face
+   softer and darker, which made her eyes and eyebrows jump when she began and stopped speaking.
+   Above the mouth every pixel is the resting loop's;
+4. the line's recording put into the clip as its sound, the clip ending 0.2 s after the last word;
+5. SyncNet (`video/lips/synccheck.py`, the authors' model) measures the offset between mouth and
+   voice; whole frames off are corrected by moving the sound, then it is measured again, and then
+   the sound is tried 20 and 10 ms either side and the closest match kept (within 10 ms).
+A clip is uploaded (`PUT /api/admin/tv/lip/<id>` with its check, kept in D1 as "lipv3:<id>"; a line's older "lipv2" clip plays until its new one is in) only at
+offset 0 with a SyncNet confidence of 4 or more (the clips score 9 to 11) and a picture as long as its sound; the Worker refuses any
 other. A line that can't pass is reported and waits in the control room (Raisina TV → Anchor lip
 sync: every line's check, Play, Try again). Clips are served at `/api/tv/lip/<id>` with byte ranges
 for iPhones. Needs the repository secret `RW_PUBLISH_TOKEN`. A new anchor's face goes in
@@ -123,3 +128,8 @@ while its Raisina TV page is open. A headline not yet recorded is shown on its u
 The anchor says it before her first line when TV starts, when a new anchor takes over, and when
 she's back on screen after half an hour (`hello` in `src/tv.js`, `FIXED.hello` in `src/anchors.js`).
 Names are recorded as they're said ("Raisina" as "Rayseena"): `SAY` in `src/anchors.js`.
+
+**The resting loop has no seam.** `tara-idle.mp4` and `kabir-idle.mp4` play their 5.6 seconds forward
+and then backward (11.1 s), so the loop never jumps back to its first frame. Clips are made on that
+same loop frame for frame, so when a clip ends the player carries the resting face on from the frame
+the clip stopped at (`src/tvanchor.js`); when she starts speaking the clip blends in over 0.12 s.
