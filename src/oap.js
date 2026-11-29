@@ -6,11 +6,11 @@
 
 // The styles the desk offers, each inside the channel's look.
 export const STYLES = {
-  red: { name: "Raisina Wire red", bg: ["#2a0405", "#5a0a10", "#120203"], acc: "#c8100f", gold: "#D4A017", hi: "#f2c14e", ink: "#ffffff", sub: "rgba(255,255,255,.78)", card: "rgba(0,0,0,.34)", line: "rgba(242,193,78,.55)", dots: "rgba(242,193,78,.16)" },
-  gold: { name: "Royal gold", bg: ["#17110a", "#2b1d08", "#0b0703"], acc: "#AA0404", gold: "#f2c14e", hi: "#ffe08a", ink: "#fff7e3", sub: "rgba(255,240,205,.8)", card: "rgba(242,193,78,.08)", line: "rgba(242,193,78,.7)", dots: "rgba(242,193,78,.2)" },
-  night: { name: "Night blue", bg: ["#071226", "#0d2a4a", "#040a16"], acc: "#c8100f", gold: "#D4A017", hi: "#f2c14e", ink: "#ffffff", sub: "rgba(220,232,255,.8)", card: "rgba(255,255,255,.06)", line: "rgba(242,193,78,.5)", dots: "rgba(160,200,255,.16)" },
-  paper: { name: "Paper white", bg: ["#fbf7ef", "#f1e9da", "#e9dfcb"], acc: "#c4121a", gold: "#AA7A04", hi: "#c4121a", ink: "#1a0405", sub: "rgba(26,4,5,.72)", card: "rgba(196,18,26,.06)", line: "rgba(170,122,4,.55)", dots: "rgba(170,4,4,.12)" },
-  breaking: { name: "Breaking red", bg: ["#c8100f", "#8e0a0a", "#5a0606"], acc: "#1a0405", gold: "#ffd76a", hi: "#ffe08a", ink: "#ffffff", sub: "rgba(255,255,255,.88)", card: "rgba(0,0,0,.24)", line: "rgba(255,215,106,.7)", dots: "rgba(255,255,255,.12)" }
+  red: { name: "Raisina Wire red", bg: ["#1b2334", "#5c0b13", "#0a0e18"], acc: "#b8141f", gold: "#e9bd78", hi: "#f0c987", ink: "#ffffff", sub: "rgba(255,255,255,.78)", card: "rgba(0,0,0,.34)", line: "rgba(242,193,78,.55)", dots: "rgba(242,193,78,.16)" },
+  gold: { name: "Royal gold", bg: ["#17110a", "#2b1d08", "#0b0703"], acc: "#b8141f", gold: "#f0c987", hi: "#f6dcae", ink: "#fff7e3", sub: "rgba(255,240,205,.8)", card: "rgba(242,193,78,.08)", line: "rgba(242,193,78,.7)", dots: "rgba(242,193,78,.2)" },
+  night: { name: "Night blue", bg: ["#071226", "#0d2a4a", "#040a16"], acc: "#b8141f", gold: "#e9bd78", hi: "#f0c987", ink: "#ffffff", sub: "rgba(220,232,255,.8)", card: "rgba(255,255,255,.06)", line: "rgba(242,193,78,.5)", dots: "rgba(160,200,255,.16)" },
+  paper: { name: "Paper white", bg: ["#fbf7ef", "#f1e9da", "#e9dfcb"], acc: "#b8141f", gold: "#AA7A04", hi: "#b8141f", ink: "#0f1422", sub: "rgba(26,4,5,.72)", card: "rgba(196,18,26,.06)", line: "rgba(170,122,4,.55)", dots: "rgba(170,4,4,.12)" },
+  breaking: { name: "Breaking red", bg: ["#b8141f", "#8e0a0a", "#5a0606"], acc: "#0f1422", gold: "#f3d08f", hi: "#f6dcae", ink: "#ffffff", sub: "rgba(255,255,255,.88)", card: "rgba(0,0,0,.24)", line: "rgba(255,215,106,.7)", dots: "rgba(255,255,255,.12)" }
 };
 // The music under each kind (src/engine.js newsBed styles).
 export const MUSIC = { promo: "upnext", info: "headlines", market: "market", commodity: "market", weather: "weather", tile: "avo" };
@@ -195,7 +195,7 @@ function promo(ctx, s, A, W, H, u, V, t, D) {
   if (s.when) {
     font(ctx, 800, 46 * u); const w = ctx.measureText(s.when).width + 60 * u, p = eb(pr(t, 2.2, 2.9));
     ctx.save(); ctx.globalAlpha = clamp(p); ctx.translate(x, y); ctx.scale(clamp(p, 0, 1.2), 1); ctx.fillStyle = S.gold; rrect(ctx, 0, 0, w, 76 * u, 10 * u); ctx.fill();
-    ctx.fillStyle = S === STYLES.gold ? "#1a0405" : "#1a0405"; ctx.textBaseline = "middle"; ctx.fillText(s.when, 30 * u, 40 * u); ctx.restore(); y += 100 * u;
+    ctx.fillStyle = S === STYLES.gold ? "#0f1422" : "#0f1422"; ctx.textBaseline = "middle"; ctx.fillText(s.when, 30 * u, 40 * u); ctx.restore(); y += 100 * u;
   }
   if (s.host) { font(ctx, 600, 36 * u); ctx.save(); ctx.globalAlpha = eo(pr(t, 2.8, 3.4)); ctx.fillStyle = S.sub; ctx.textBaseline = "top"; ctx.fillText(s.host, x, y); ctx.restore(); }
 }

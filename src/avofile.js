@@ -16,7 +16,7 @@ import { newsBed, stingerSound } from "./engine.js";
 const fixMeta = m => { if (m?.decoderConfig && !m.decoderConfig.colorSpace?.primaries) m = { ...m, decoderConfig: { ...m.decoderConfig, colorSpace: { primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false } } }; return m; };
 const FPS = 30, SR = 48000, INTRO = 3, WIPE = 0.8, OUTRO = 2.8;
 const BN = "'Manrope', sans-serif", SERIF = "'Newsreader', Georgia, serif", LAT = "Montserrat, 'Manrope', sans-serif";
-const RED = "#c8100f", GOLD = "#D4A017", HI = "#f2c14e";
+const RED = "#b8141f", GOLD = "#e9bd78", HI = "#f0c987";
 const REGION = { bengal: "India", kolkata: "India", india: "India", world: "World", bangladesh: "Neighbourhood", sports: "Sports", entertainment: "Entertainment", lifestyle: "Lifestyle", diaspora: "World" };
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), pr = (t, a, b) => clamp((t - a) / Math.max(1e-6, b - a));
 const eo = x => 1 - Math.pow(1 - x, 3), eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -63,7 +63,7 @@ function cover(c, el, x, y, w, h, k = 0, zoom = .1) {
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.drawImage(el, x + (w - dw) / 2 + (k - .5) * w * .03, y + (h - dh) / 2, dw, dh); c.restore();
 }
 function backdrop(c, W, H, t, map) {
-  const g = c.createLinearGradient(0, 0, W * .4, H); g.addColorStop(0, "#5a0a10"); g.addColorStop(.55, "#2a0405"); g.addColorStop(1, "#120203");
+  const g = c.createLinearGradient(0, 0, W * .4, H); g.addColorStop(0, "#5c0b13"); g.addColorStop(.55, "#1b2334"); g.addColorStop(1, "#0a0e18");
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   if (map) { const s = Math.max(W / map.naturalWidth, H / map.naturalHeight) * 1.15, dw = map.naturalWidth * s, dh = map.naturalHeight * s; c.save(); c.globalAlpha = .15; c.drawImage(map, (W - dw) / 2 - (t * 6) % 60, (H - dh) / 2, dw, dh); c.restore(); }
   const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .75); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.5)"); c.fillStyle = v; c.fillRect(0, 0, W, H);
@@ -106,7 +106,7 @@ function build(x, A, V) {
     font(c, 800, V ? 34 : 32); const w1 = c.measureText("NEWS").width, w2 = kick ? c.measureText(kick).width + 34 : 0, h = V ? 62 : 58, y = V ? 150 : 56;
     c.save(); c.globalAlpha = a; c.fillStyle = RED; rr(c, pad, y, w1 + 48 + w2 + (kick ? 14 : 0), h, h / 2); c.fill();
     c.fillStyle = "#fff"; c.textBaseline = "middle"; c.fillText("NEWS", pad + 24, y + h / 2 + 2);
-    if (kick) { c.fillStyle = HI; rr(c, pad + w1 + 40, y + 9, w2, h - 18, (h - 18) / 2); c.fill(); c.fillStyle = "#1a0405"; font(c, 800, V ? 28 : 26); c.fillText(kick, pad + w1 + 57, y + h / 2 + 2); }
+    if (kick) { c.fillStyle = HI; rr(c, pad + w1 + 40, y + 9, w2, h - 18, (h - 18) / 2); c.fill(); c.fillStyle = "#0f1422"; font(c, 800, V ? 28 : 26); c.fillText(kick, pad + w1 + 57, y + h / 2 + 2); }
     c.restore();
   }
 

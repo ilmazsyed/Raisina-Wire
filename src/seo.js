@@ -27,7 +27,7 @@ const OG_ALT = {
   bn: "Raisina Wire — ভারতের কৌশলগত ব্রিফিং, ইংরেজি, হিন্দি আর বাংলায়"
 };
 const NEWSLETTER = "https://www.linkedin.com/newsletters/raisina-wire-7418787153549238272";
-const LIVE_CATS = ["India", "Security", "Diplomacy", "Markets", "Energy", "World"];
+const LIVE_CATS = ["Geopolitics", "India", "World", "Markets", "Security"];
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const xml = esc;

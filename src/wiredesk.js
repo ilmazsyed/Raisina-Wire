@@ -27,7 +27,7 @@ const setting = async (env, key, fallback) => (await env.DB.prepare("SELECT valu
 const putSetting = (env, k, v) => env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(k, String(v)).run();
 
 // Raisina Wire's desks (the story's category).
-export const DESKS = ["India", "Security", "Diplomacy", "Geopolitics", "Markets", "Energy", "World"];
+export const DESKS = ["Geopolitics", "India", "World", "Markets", "Security"];
 
 export const wireReady = env => Boolean(env.GEMINI_API_KEY);
 // The free tier counts each model's requests separately (Flash-Lite models about 500 a day, Flash
@@ -166,7 +166,7 @@ const LANG_SCHEMA = { type: "OBJECT", properties: { title: { type: "STRING" }, d
 const SCHEMA = { type: "OBJECT", properties: { desk: { type: "STRING", enum: DESKS }, tags: { type: "ARRAY", items: { type: "STRING" } }, en: LANG_SCHEMA, hi: LANG_SCHEMA, bn: LANG_SCHEMA, unusable: { type: "BOOLEAN" }, reason: { type: "STRING" } },
   required: ["desk", "en", "hi", "bn"], propertyOrdering: ["desk", "tags", "en", "hi", "bn", "unusable", "reason"] };
 
-const RULES = `You are a senior sub-editor at Raisina Wire, an English-language Indian news site on India, security, diplomacy, geopolitics, markets and energy. You write original news reports from the source reports you are given.
+const RULES = `You are a senior sub-editor at Raisina Wire, an English-language Indian news organisation: geopolitics, India's national news, world news, markets, and crisis and security news, always from an Indian perspective. You write original news reports from the source reports you are given. Where the sources say how a development affects India or Indians, lead with that; never invent an India angle the sources do not give.
 Rules, in order of importance:
 1. Use only facts that appear in the sources. Never add facts, numbers, names, places, quotes or background that the sources do not contain. Do not guess or speculate.
 2. Where there are several sources, combine them, and prefer facts that more than one source reports. If the sources disagree on a fact, either leave it out or say plainly that the accounts differ.
@@ -175,7 +175,7 @@ Rules, in order of importance:
 5. Neutral, factual tone. No opinion, no adjectives of judgement, no clickbait, no exclamation marks. Respect the presumption of innocence: say "accused" or "arrested", never call anyone guilty unless convicted. Do not name victims of sexual offences or minors.
 6. English: plain, precise Indian English (Indian spellings and units: lakh, crore, ₹). Hindi: plain standard Hindi in Devanagari, with Devanagari or international numerals as Hindi newspapers use them. Bengali: standard colloquial Bengali (চলিত ভাষা) as Anandabazar Patrika writes it, with Bengali digits.
 7. If the sources are not news (an advertisement, an opinion column, a horoscope, a quiz, a list of offers, celebrity gossip, a sports score with no wider significance), are a purely local civic or crime item with no national or international significance (a town's water connections, a local festival, a single local arrest), or are too thin to report safely, set "unusable": true and explain in "reason".
-File the story on one desk: "India" (Indian politics, government, courts, society, states), "Security" (defence, the armed forces, terrorism, insurgency, borders, internal security), "Diplomacy" (India's foreign relations, summits, treaties, visits), "Geopolitics" (great-power rivalry and regions, with or without India), "Markets" (markets, the economy, business, trade, the rupee), "Energy" (oil, gas, power, coal, renewables, climate policy), "World" (other international news).
+File the story on one desk: "Geopolitics" (India's foreign relations, diplomacy, summits, treaties, great-power rivalry, regions and alliances), "India" (India's national politics, government, Parliament, courts, policy and states, when of national significance), "World" (other international news), "Markets" (markets, the economy, business, trade, the rupee, energy, oil and commodities), "Security" (defence, the armed forces, terrorism, insurgency, borders, internal security, wars, and crises: disasters, emergencies, evacuations).
 Give up to five short topic tags in English.`;
 
 function prompt(kind, items) {

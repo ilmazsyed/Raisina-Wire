@@ -239,9 +239,10 @@ export function scheduleAt(loop, epoch, t = Date.now(), ahead = 5400, opts = {})
       if (at + len > t) out.push({ type: "bulletin", start: at, dur: len / 1000, sting: true });
       // The weather briefing straight after it (horizontal channel).
       if (wx && at + len + wx > t) out.push({ type: "weather", start: at + len, dur: wx / 1000, sting: true });
-      // Then the 20-second market update.
-      const mk = wx ? 20e3 : 0;
-      if (mk && at + len + wx + mk > t) out.push({ type: "market", start: at + len + wx, dur: mk / 1000, sting: true });
+      // Then the market update, after every bulletin (Raisina TV keeps the markets in view: the
+      // :15 and :45 ones too).
+      const mk = opts.weather ? 22e3 : 0;
+      if (mk && at + len + wx + mk > t) out.push({ type: "market", start: at + len + wx, dur: mk / 1000, sting: !wx });
       due = nextHalf(at); at += len + wx + mk; continue;
     }
     const x = loop[i], next = at + x.dur * 1000;

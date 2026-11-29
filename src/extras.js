@@ -39,13 +39,13 @@ export function bangabda(t = Date.now()) {
   return { day, month: m, year, text: `${bn(day)} ${MONTHS[m]} ${bn(year)}` };
 }
 
-/* ---------- Kolkata weather (Open-Meteo: free, no key), every 30 minutes ---------- */
+/* ---------- New Delhi weather (Open-Meteo: free, no key), every 30 minutes ---------- */
 const WMO = c => c === 0 ? "Clear sky" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Rain showers" : c <= 86 ? "Snow showers" : "Thunderstorm";
 export async function weather(env) {
   const w = await getSetting(env, "weather_kolkata");
   if (w && Date.now() - w.at < 30 * 60e3) return w;
   try {
-    const r = await fetch(env.WEATHER_ENDPOINT || "https://api.open-meteo.com/v1/forecast?latitude=22.5726&longitude=88.3639&current=temperature_2m,relative_humidity_2m,weather_code&timezone=Asia%2FKolkata", { signal: AbortSignal.timeout(6000) });
+    const r = await fetch(env.WEATHER_ENDPOINT || "https://api.open-meteo.com/v1/forecast?latitude=28.6139&longitude=77.209&current=temperature_2m,relative_humidity_2m,weather_code&timezone=Asia%2FKolkata", { signal: AbortSignal.timeout(6000) });
     const d = (await r.json()).current;
     const out = { at: Date.now(), temp: Math.round(d.temperature_2m), humidity: Math.round(d.relative_humidity_2m), text: WMO(d.weather_code) };
     out.line = `New Delhi weather: ${out.temp}°C, ${out.text}, humidity ${out.humidity}%`;
@@ -57,7 +57,7 @@ export async function weather(env) {
   }
 }
 
-/* ---------- The weather briefing: West Bengal and India (Open-Meteo, one request), every 30 min ---------- */
+/* ---------- The weather briefing: North India and the big cities (Open-Meteo, one request), every 30 min ---------- */
 // The channel's full-screen weather briefing after each bulletin, and the two-place weather row
 // under the clock, read this: each place's temperature (now, today's high and low), humidity,
 // wind and the kind of weather, which picks the animation (sun, cloud, rain, storm, wind, heat,
