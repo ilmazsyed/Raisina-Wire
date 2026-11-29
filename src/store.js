@@ -1,7 +1,7 @@
 // Articles and editions as stored in D1, shared by the API (worker.js) and the HTML pages (seo.js).
 import { WRITERS, DEFAULT_WRITER, writer } from "./writers.js";
 
-export const ARTICLE_COLS = "id,slug,kind,title,dek,topic,category,status,image_url,hero_url,hero_caption,video_url,source_url,published_at,updated_at,writer,tags,alert_state,text_hash,length(body) AS body_length";
+export const ARTICLE_COLS = "id,slug,kind,title,dek,topic,category,status,image_url,hero_url,hero_caption,video_url,source_url,published_at,updated_at,writer,tags,alert_state,text_hash,origin,corrected_at,correction_note,length(body) AS body_length";
 export const storyPath = row => `/${row.kind === "edition" ? "edition" : "article"}/${encodeURIComponent(row.slug)}`;
 export const readMinutes = chars => Math.max(2, Math.round((chars || 0) / 1300));
 
@@ -18,6 +18,7 @@ export function toArticle(row, { body = false } = {}) {
     image: row.image_url || row.hero_url || genericImage(row.category),
     sourceUrl: row.source_url || "", publishedAt: row.published_at, updatedAt: row.updated_at,
     writer: w.key, author: w.name, status: row.status, tags: splitTags(row.tags), alertState: row.alert_state || "", textHash: row.text_hash || "",
+    origin: row.origin || "desk", correctedAt: row.corrected_at || "", correctionNote: row.correction_note || "",
     scheduled: row.status === "published" && !!row.published_at && row.published_at > new Date().toISOString(),
     bodyLength: row.body_length ?? (row.body || "").length, readMinutes: readMinutes(row.body_length ?? (row.body || "").length)
   };

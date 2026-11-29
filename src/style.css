@@ -2138,3 +2138,4 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .tvh-up p{margin:.8vh 0 0;font:400 2.4vh/1.5 var(--serif)}
 .tvh-read-qr{align-self:start;display:flex;flex-direction:column;gap:1.4vh;padding:2vh;border-radius:1.6vh;background:#fff;color:#0b0f1e;text-align:center}
 .tvh-read-qr .qr{width:100%;height:auto}.tvh-read-qr span{font:700 1.8vh/1.3 var(--sans)}.tvh-read-qr small{font:600 1.4vh var(--sans);opacity:.6}
+.correction-note{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent,#b3261e);background:rgba(179,38,30,.06);border-radius:6px;font-size:14px}.correction-note b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}.correction-note p{margin:4px 0}.correction-note time{opacity:.7;font-size:12px;margin-left:6px}

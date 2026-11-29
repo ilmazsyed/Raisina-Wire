@@ -67,6 +67,40 @@ The whole site is available in English, हिन्दी and বাংলা. 
 - **Live wire**: Hindi and Bengali readers also get BBC News हिन्दी and BBC News বাংলা.
 - **Everything else in the news is machine-translated** for Hindi and Bengali readers: the live wire and briefing headlines and summaries, reader excerpts, live coverage and its updates, events, and any story that has no editor's translation yet (marked "translated automatically", with a link to the English). Market names come from the hand-made dictionary. Videos are left as they are. This uses **Cloudflare Workers AI** (`@cf/ai4bharat/indictrans2-en-indic-1B`, AI4Bharat's English to Indian-languages model) through the `[ai]` binding in `wrangler.toml`: no API key and no separate account. Each sentence is translated once and kept in D1 (`mt_cache`, cleared after 45 days); the cron translates new headlines, live updates and stories every five minutes so readers get them from the cache. Workers AI's free allowance is 10,000 neurons a day (about 300,000 words' worth of tokens for this model); `MT_DAILY_CHARS` (default 300,000 characters a day) keeps use inside it, and when it is spent, or the model can't be reached, the English is shown. Machine translation of other publishers' headlines and excerpts is a derivative of their work: keep it to the short excerpts the reader already shows, and add any publisher who objects to `PUBLISHER_OPT_OUT`. Local `wrangler dev` can't reach Workers AI without a Cloudflare login; set `MT_ENDPOINT` in `.dev.vars` to a stand-in that answers like the model.
 
+## The wire desk (automatic news)
+
+Control room → **Wire desk** (`src/wiredesk.js`). Every minute the Worker's cron does the following:
+- It reads only the outlets the editor approved. These are RSS feeds, each read at most every 10 minutes. Nine starter outlets are in, and any can be switched off or removed.
+- It skips anything on the **blocklist**: a domain, or a word or phrase in the headline.
+- It groups items about the same story. A story waits (default 30 minutes) for a **second outlet**, then is written from all of them, or from one if no second outlet appears.
+- **English sources become an English report** of 180–350 words. **Hindi or Bengali sources become a 100-word English brief.** Each also gets **Hindi and Bengali versions** in the same call.
+- It writes with **Gemini (Google AI Studio free tier)**, through a chain of free models:
+  - Only facts in the sources are used: their RSS summary and the short excerpt publishers allow.
+  - The outlets are never named.
+  - **Any text that copies eight words in a row** from a source is rejected.
+- It publishes under "Raisina Wire", or keeps drafts if the editor unticks "publish at once". Stories use the category's artwork, never a source's photo.
+- **Sources are never shown to readers.** The control room keeps every item each story came from.
+- It spreads the free quota round the clock. When the quota runs out, the queue waits for the reset (midnight Pacific, 13:30 IST) and carries on.
+
+The desk needs the Worker secret `GEMINI_API_KEY` (aistudio.google.com → Get API key). `GEMINI_MODELS`
+(comma-separated) changes the model chain.
+
+**Editorial Charter** (control room → Editorial Charter, `src/charter.js`). It sets:
+- the tone;
+- the stance, subject by subject;
+- facts that must never be wrong;
+- automatic corrections;
+- words to avoid and words to prefer.
+
+The charter is in every writing instruction, and every text written passes through its corrections. Administrators, and the editors they choose, can change it.
+
+**Corrections** (control room → Stories):
+- **Pull** takes a story off the site at once.
+- **Restore** puts it back.
+- **Correction note** adds a note readers see at the top of the story.
+
+Every action is logged in control room → Corrections, with the headline as it was before.
+
 ## Control room (`/admin`) and who can do what
 
 Sections: **Overview** (stories, drafts, members, discussions, alert subscribers, most read), **Audience** (below), **Stories & editions** (write, edit, schedule, publish, unpublish, preview, autosave, images, tags, writers, alerts), **Writers** (add guest writers with a photo, title and one-line bio; edit or remove them; the founder and the desk are fixed in `src/writers.js`), **Multimedia** (videos, shorts, audio, images, embeds), **Live publishing** (live coverage, timestamped updates, hero and social images, results counter; Edit changes the headline and summary and corrects or deletes posted updates, which readers see marked "Updated"), **Alerts** (automatic story/live/briefing alerts, the 9 am and 9 pm briefs, manual major alerts), **Translations** (Hindi and Bengali versions of stories and site pages), **Members & roles**, **Community moderation** (hide, remove, edit discussions and replies), **Events & briefings**, **Sales & leads**, **Social metrics**.
