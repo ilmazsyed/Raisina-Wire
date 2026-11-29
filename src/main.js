@@ -453,7 +453,7 @@ function watchScroll() {
 
 /* ---------- Shared pieces ---------- */
 const edHref = e => e.href || `/edition/${e.slug}`;
-const wireHref = i => `/read?u=${encodeURIComponent(i.url)}`;
+const wireHref = i => i.href || i.url || "/";   // (Raisina Wire's own stories)
 function edCard(e, { dek = false } = {}) {
   return `<a class="ed-card glass" href="${edHref(e)}"><div class="thumb">${img(e.image)}</div><span class="body"><span class="kicker">${newTag(e)}${esc(e.topic)}</span><h3>${esc(e.title)}</h3>${dek ? `<p>${esc(e.dek)}</p>` : ""}<span class="meta">${esc(e.author || AUTHOR.name)} · ${shortDate(e.date)} · ${e.readMinutes} min</span></span></a>`;
 }
@@ -462,7 +462,7 @@ function marketRow(q) {
   return `<div class="mrow"><span><b>${esc(q.label)}</b><small>${esc(q.symbol)}${q.currency ? ` · ${esc(q.currency)}` : ""}</small></span><span class="num">${quoteValue(q)}</span><span class="num ${ch.cls}">${ch.text}</span><span class="spark-cell">${sparkline(q.spark, ch.cls, 64, 22)}</span></div>`;
 }
 function wireLink(i) {
-  return `<a class="wire-link" href="${wireHref(i)}"><b>${esc(i.title)}</b><span class="when">${clock(i.publishedAt)} · ${esc(i.source)}</span></a>`;
+  return `<a class="wire-link" href="${wireHref(i)}"><b>${esc(i.title)}</b><span class="when">${clock(i.publishedAt)} · ${esc(i.category || "")}</span></a>`;
 }
 const wireItems = () => state.wire?.items || [];
 function wireEmpty() {
@@ -536,7 +536,7 @@ function renderBriefing() {
     if (item) { used.add(item.url); picks.push(item); }
     if (picks.length === 5) break;
   }
-  host.innerHTML = picks.length ? picks.map(i => `<li><a href="${wireHref(i)}"><span class="kicker">${esc(i.category)}</span><b>${esc(i.title)}</b><span class="meta">${clock(i.publishedAt)} · ${esc(i.source)}</span></a></li>`).join("")
+  host.innerHTML = picks.length ? picks.map(i => `<li><a href="${wireHref(i)}"><span class="kicker">${esc(i.category)}</span><b>${esc(i.title)}</b><span class="meta">${clock(i.publishedAt)} · ${esc(i.category || "")}</span></a></li>`).join("")
     : Array.from({ length: 5 }, () => `<li><div class="skeleton" style="height:96px"></div></li>`).join("");
 }
 
@@ -549,7 +549,7 @@ function renderDock() {
 function renderRail() {
   const host = $("#rail"); if (!host) return;
   const items = wireItems().slice(0, 7);
-  host.innerHTML = items.length ? `<div class="timeline">${items.map(i => `<a href="${wireHref(i)}"><span class="when">${clock(i.publishedAt)} · ${esc(i.source)}</span><b>${esc(i.title)}</b></a>`).join("")}</div>` : wireEmpty();
+  host.innerHTML = items.length ? `<div class="timeline">${items.map(i => `<a href="${wireHref(i)}"><span class="when">${clock(i.publishedAt)} · ${esc(i.category || "")}</span><b>${esc(i.title)}</b></a>`).join("")}</div>` : wireEmpty();
   if ($("#railUpdated")) $("#railUpdated").textContent = state.wire ? `Updated ${clock(state.wire.updatedAt)}` : "";
 }
 function renderHomeMarkets() {
@@ -985,7 +985,7 @@ async function viewMy() {
   $("#view").innerHTML = `<div class="wrap"><div class="page-head"><div><div class="kicker">My Raisina</div><h1>${esc(state.user.displayName.split(" ")[0])}’s front page</h1><p>Stories on the topics you follow, newest first, and your saved stories. Synced to your account.</p></div><button class="btn btn-light" type="button" data-action="alerts">${ICON_BELL} Alerts</button></div>
     <section class="my-topics glass"><div class="kicker">Topics you follow</div><div class="chips">${suggest.map(x => `<button type="button" class="chip" data-action="follow" data-topic="${esc(x.name)}" aria-pressed="${fl.has(x.name.toLowerCase())}">${fl.has(x.name.toLowerCase()) ? "✓ " : "+ "}${esc(x.name)}</button>`).join("")}</div></section>
     ${followed.length ? `<section class="band"><div class="section-head"><h2>For you</h2></div><div class="archive-grid">${mine.slice(0, 12).map(e => edCard(e, { dek: true })).join("") || `<div class="empty">Nothing new on your topics yet.</div>`}</div></section>
-      ${wire.length ? `<section class="band"><div class="section-head"><h2>On the wire for you</h2><a class="link-gold" href="/live">Live wire →</a></div><div class="live-list">${wire.map(i => `<a class="live-item glass" href="${wireHref(i)}" style="grid-template-columns:88px minmax(0,1fr)"><span class="when">${clock(i.publishedAt)}</span><span><b>${esc(i.title)}</b><span class="src"><span class="tag">${esc(i.category)}</span>${esc(i.source)}</span></span></a>`).join("")}</div></section>` : ""}`
+      ${wire.length ? `<section class="band"><div class="section-head"><h2>On the wire for you</h2><a class="link-gold" href="/live">Live wire →</a></div><div class="live-list">${wire.map(i => `<a class="live-item glass" href="${wireHref(i)}" style="grid-template-columns:88px minmax(0,1fr)"><span class="when">${clock(i.publishedAt)}</span><span><b>${esc(i.title)}</b><span class="src"><span class="tag">${esc(i.category)}</span>${esc(i.category || "")}</span></span></a>`).join("")}</div></section>` : ""}`
       : `<div class="empty" style="margin-top:22px">Pick a few topics above and your stories will appear here.</div>`}
     <section class="band"><div class="section-head"><h2>Saved stories</h2><a class="link-gold" href="/saved">All saved →</a></div><div class="live-list">${saved.slice(0, 6).map(x => `<a class="live-item glass" href="${esc(x.href)}" style="grid-template-columns:88px minmax(0,1fr)"><span class="when">${ago(x.savedAt)}</span><span><b>${esc(x.title)}</b><span class="src">${esc(x.source)}</span></span></a>`).join("") || `<div class="empty">Nothing saved yet.</div>`}</div></section></div>`;
 }
@@ -1168,6 +1168,7 @@ function viewAuthor(r) {
 
 /* ---------- External reader ---------- */
 async function viewExternal(r) {
+  return navigate("/", { replace: true });   // (other outlets' pages are no longer shown)
   const url = r.params.get("u") || "";
   const known = wireIndex.get(url) || {};
   const host = (() => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } })();
@@ -1229,11 +1230,10 @@ function renderLiveList() {
   const host = $("#liveList"); if (!host) return;
   const cat = host.dataset.cat;
   const items = wireItems().filter(i => cat === "All" || i.category === cat).slice(0, 60);
-  host.innerHTML = items.length ? items.map(i => `<a class="live-item glass" href="${wireHref(i)}"><span class="when">${clock(i.publishedAt)}<br><span style="font-size:11px">${ago(i.publishedAt)}</span></span><span><b>${esc(i.title)}</b>${i.summary ? `<p>${esc(i.summary)}</p>` : ""}<span class="src"><span class="tag">${esc(i.category)}</span>${esc(i.source)} · Opens in reader</span></span>${i.image ? `<span class="thumb">${img(i.image)}</span>` : "<span></span>"}</a>`).join("") : (state.wire ? `<div class="empty">No ${cat === "All" ? "" : cat.toLowerCase() + " "}stories on the wire in the last few hours.</div>` : wireEmpty());
+  host.innerHTML = items.length ? items.map(i => `<a class="live-item glass" href="${wireHref(i)}"><span class="when">${clock(i.publishedAt)}<br><span style="font-size:11px">${ago(i.publishedAt)}</span></span><span><b>${esc(i.title)}</b>${i.summary ? `<p>${esc(i.summary)}</p>` : ""}<span class="src"><span class="tag">${esc(i.category)}</span></span></span>${i.image ? `<span class="thumb">${img(i.image)}</span>` : "<span></span>"}</a>`).join("") : (state.wire ? `<div class="empty">No ${cat === "All" ? "" : cat.toLowerCase() + " "}stories on the wire in the last few hours.</div>` : wireEmpty());
   if (state.wire) {
     $("#liveUpdated").textContent = `Updated ${clock(state.wire.updatedAt)} IST · refreshes every 2 minutes`;
-    const ok = state.wire.sources.filter(s => s.ok).map(s => s.name), down = state.wire.sources.filter(s => !s.ok).map(s => s.name);
-    $("#liveSources").textContent = `Sources: ${[...new Set(ok)].join(", ") || "none reachable"}.${down.length ? ` Temporarily unavailable: ${[...new Set(down)].join(", ")}.` : ""}`;
+    $("#liveSources").textContent = "";
   }
 }
 
@@ -1280,10 +1280,10 @@ function mergeLocalSaves() {
 function viewSearch(r) {
   const q = (r.params.get("q") || "").trim(), ql = q.toLowerCase();
   const eds = stories().filter(e => `${e.title} ${e.dek} ${e.topic}`.toLowerCase().includes(ql));
-  const wire = wireItems().filter(i => `${i.title} ${i.summary} ${i.source}`.toLowerCase().includes(ql)).slice(0, 30);
+  const wire = wireItems().filter(i => `${i.title} ${i.summary} ${i.category}`.toLowerCase().includes(ql)).slice(0, 30);
   $("#view").innerHTML = `<div class="wrap"><div class="page-head"><div><div class="kicker">Search</div><h1>“${esc(q)}”</h1><p>${eds.length} Raisina Wire edition${eds.length === 1 ? "" : "s"} · ${wire.length} live stor${wire.length === 1 ? "y" : "ies"}</p></div></div>
   ${eds.length ? `<div class="archive-grid">${eds.map(e => edCard(e, { dek: true })).join("")}</div>` : ""}
-  <div class="live-list">${wire.map(i => `<a class="live-item glass" href="${wireHref(i)}" style="grid-template-columns:88px minmax(0,1fr)"><span class="when">${clock(i.publishedAt)}</span><span><b>${esc(i.title)}</b><span class="src">${esc(i.source)}</span></span></a>`).join("")}</div>
+  <div class="live-list">${wire.map(i => `<a class="live-item glass" href="${wireHref(i)}" style="grid-template-columns:88px minmax(0,1fr)"><span class="when">${clock(i.publishedAt)}</span><span><b>${esc(i.title)}</b><span class="src">${esc(i.category || "")}</span></span></a>`).join("")}</div>
   ${!eds.length && !wire.length ? `<div class="empty" style="margin-top:22px">Nothing matched. Try a country, a topic or a name.</div>` : ""}</div>`;
 }
 
@@ -1354,7 +1354,7 @@ function renderClocks() {
 function renderTicker() {
   const host = $("#tickerMove"); if (!host) return;
   const live = state.coverage.slice(0, 2).map(c => `<a class="ticker-item is-live" href="/coverage/${encodeURIComponent(c.slug)}"><b>Live</b>${esc(c.title)}</a>`);
-  const wire = wireItems().slice(0, 12).map(i => `<a class="ticker-item" href="${wireHref(i)}"><time>${clock(i.publishedAt)}</time>${esc(i.title)}<span class="src">${esc(i.source)}</span></a>`);
+  const wire = wireItems().slice(0, 12).map(i => `<a class="ticker-item" href="${wireHref(i)}"><time>${clock(i.publishedAt)}</time>${esc(i.title)}<span class="src">${esc(i.category || "")}</span></a>`);
   const items = [...live, ...wire];
   if (!items.length) { host.innerHTML = `<span class="ticker-item muted">${state.wireError ? "Live wire unavailable · retrying" : "Connecting to the live wire…"}</span>`; host.classList.remove("moving"); return; }
   // Two copies make the loop seamless; the second is hidden from assistive tech.
@@ -2095,9 +2095,9 @@ function renderSearchResults() {
   const q = $("#searchInput").value.trim().toLowerCase(), host = $("#searchResults");
   if (q.length < 2) { host.innerHTML = `<p class="muted">Try a country, a topic or a name. Press Enter for all results.</p>`; return; }
   const eds = stories().filter(e => `${e.title} ${e.dek} ${e.topic}`.toLowerCase().includes(q)).slice(0, 5);
-  const wire = wireItems().filter(i => `${i.title} ${i.summary} ${i.source}`.toLowerCase().includes(q)).slice(0, 6);
+  const wire = wireItems().filter(i => `${i.title} ${i.summary} ${i.category}`.toLowerCase().includes(q)).slice(0, 6);
   host.innerHTML = (eds.length ? `<div class="kicker">Raisina Wire</div>${eds.map(e => `<a href="${edHref(e)}" data-close-dialog><b>${esc(e.title)}</b><span class="meta">${esc(e.topic)} · ${shortDate(e.date)}</span></a>`).join("")}` : "")
-    + (wire.length ? `<div class="kicker">Live wire</div>${wire.map(i => `<a href="${wireHref(i)}" data-close-dialog><b>${esc(i.title)}</b><span class="meta">${esc(i.source)} · ${clock(i.publishedAt)}</span></a>`).join("")}` : "")
+    + (wire.length ? `<div class="kicker">Live wire</div>${wire.map(i => `<a href="${wireHref(i)}" data-close-dialog><b>${esc(i.title)}</b><span class="meta">${esc(i.category || "")} · ${clock(i.publishedAt)}</span></a>`).join("")}` : "")
     || `<p class="muted">Nothing matched “${esc(q)}”.</p>`;
 }
 
@@ -2109,7 +2109,7 @@ async function loadWire() {
     state.wire.items.forEach(i => wireIndex.set(i.url, i));
     $("#wireStatus").innerHTML = r.headers.get("x-rw-offline")
       ? `<span class="dot-live"></span>Offline copy · live wire as of ${clock(state.wire.updatedAt)} IST`
-      : `<span class="dot-ok"></span>Live wire · ${state.wire.items.length} stories · updated ${clock(state.wire.updatedAt)} IST`;
+      : `<span class="dot-ok"></span>Latest · ${state.wire.items.length} stories · updated ${clock(state.wire.updatedAt)} IST`;
   } catch {
     state.wireError = true;
     $("#wireStatus").innerHTML = `<span class="dot-live"></span>Live wire unavailable · retrying`;

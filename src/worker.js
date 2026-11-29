@@ -414,16 +414,12 @@ const reqLang = url => { const l = url.searchParams.get("lang"); return isLang(l
 // The live wire in Hindi or Bengali: the language's own publishers, plus the English headlines
 // and summaries translated. Readers get what is already translated at once; new headlines are
 // translated in the background (and by the cron) and appear on the next refresh.
+// The live feed (the home page's "Latest", the Live page, the ticker): Raisina Wire's own stories,
+// newest first: the wire desk's reports and briefs and the desk's own. No other outlet is named.
 async function wireIn(env, ctx, lang) {
-  const w = await liveWire(lang);
-  if (!lang || !mtReady(env)) return w;
-  const own = new Set((LANG_FEEDS[lang] || []).map(f => f.name));
-  const fresh = () => w.items.filter(i => !own.has(i.source)).map(i => ({ ...i, titleEn: i.title }));
-  const job = translateFields(env, lang, fresh(), ["title", "summary"]);
-  if (ctx?.waitUntil) ctx.waitUntil(job.catch(() => {})); else await job;
-  const items = await translateFields(env, lang, fresh(), ["title", "summary"], { cacheOnly: true });
-  const byUrl = new Map(items.map(i => [i.url, i]));
-  return { ...w, items: w.items.map(i => byUrl.get(i.url) || i), mt: items.some(i => i.mt) };
+  const list = await localiseArticles(env, lang, await listPublished(env, { limit: 80 }));
+  const items = list.map(a => ({ title: a.title, url: a.href, href: a.href, summary: a.dek || "", publishedAt: a.publishedAt, category: a.category, image: a.imageUrl || a.heroUrl || "", own: true }));
+  return { updatedAt: new Date().toISOString(), sources: [], items };
 }
 async function mtLive(env, lang, item, updates) {
   await translateFields(env, lang, [item], ["title", "summary"]);
@@ -693,7 +689,8 @@ async function api(request, env, ctx) {
     const lang = reqLang(url);
     return json(await cached(`wire${lang}`, 90e3, () => wireIn(env, ctx, lang)), 200, { "cache-control":"public, max-age=60, s-maxage=90" });
   }
-  if (url.pathname === "/api/read") {
+  if (url.pathname === "/api/read") return err("Not available.", 404);   // (other outlets' pages are no longer shown)
+  if (url.pathname === "/api/read-retired") {
     const target = url.searchParams.get("url") || "";
     const optOut = String(env.PUBLISHER_OPT_OUT || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
     const lang = reqLang(url);
