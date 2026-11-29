@@ -701,7 +701,7 @@ async function viewStory(r) {
   document.title = `${a.title} · Raisina Wire`;
   $("#view").innerHTML = `<div class="wrap">${readerBar({ badge: a.status === "published" ? (edition ? "Raisina Wire · Edition" : `Raisina Wire · ${a.category}`) : `Preview · ${a.status}`, saveItem: { href: a.href, title: a.title, source: "Raisina Wire" } })}
   <div class="reader-layout"><article class="reader-article" data-lang="${a.lang || "en"}"${lang !== "en" && (a.lang || "en") === "en" ? ' lang="en"' : ""}>
-    <div class="kicker">${esc(a.topic || a.category)}</div><h1>${esc(a.title)}</h1>${a.dek ? `<p class="dek">${esc(a.dek)}</p>` : ""}${translationNote(a, original)}
+    <div class="kicker">${esc(a.topic || a.category)}</div><h1>${esc(a.title)}</h1>${a.dek ? `<p class="dek">${esc(a.dek)}</p>` : ""}${translationNote(a, original)}${correctionNote(a)}
     <div class="reader-byline"><a href="/author/${w.key}" class="byline-link"><img src="${w.photo}" alt="" class="${w.isDesk ? "desk" : ""}"><span><b>${esc(w.name)}</b><span class="muted" style="display:block;font-size:13px">${esc(w.role)}</span></span></a><span class="grow"></span><span class="meta">${a.publishedAt ? editionDate(a.publishedAt) : "Not yet published"} · ${Math.max(1, Math.round(words / 220))} min read</span></div>
     ${a.videoUrl ? `<figure class="reader-hero reader-video"><video controls playsinline preload="metadata" src="${esc(a.videoUrl)}" poster="${esc(hero)}"></video>${a.heroCaption ? `<figcaption>${esc(a.heroCaption)}</figcaption>` : ""}</figure>` : `<figure class="reader-hero">${img(hero, a.heroCaption || "")}${a.heroCaption ? `<figcaption>${esc(a.heroCaption)}</figcaption>` : ""}</figure>`}
     <div class="prose dropcap">${blocks.length ? proseHTML(blocks, { pull: pullQuote(blocks) }) : `<p>This story could not be loaded.</p>`}</div>
@@ -721,6 +721,12 @@ async function viewStory(r) {
     ${list.filter(x => x.slug !== a.slug).slice(0, 5).map(x => `<a class="aside-link" href="${edHref(x)}"><span class="thumb">${img(x.image)}</span><span><b>${esc(x.title)}</b><span class="meta" style="display:block;margin-top:5px;font-size:10px">${shortDate(x.date)}</span></span></a>`).join("")}
   </div></aside></div></div>`;
   countView(a);
+}
+// Public corrections, newest first (control room → Stories → Correction note; policy at /corrections).
+function correctionNote(a) {
+  const list = Array.isArray(a.corrections) ? a.corrections : [];
+  if (!list.length) return "";
+  return `<aside class="correction-note" role="note"><b>${tr("Correction")}</b>${list.map(c => `<p>${esc(c.note)} <time>${shortDate(String(c.at).replace(" ", "T") + (/[zZ+]/.test(String(c.at)) ? "" : "Z"))}</time></p>`).join("")}</aside>`;
 }
 // In Hindi or Bengali: says whether the story is translated, with a link to the other version.
 function translationNote(a, original) {

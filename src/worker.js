@@ -22,6 +22,9 @@ import m0019 from "../migrations/0019_tv_sequences.sql";
 import m0020 from "../migrations/0020_oauth.sql";
 import m0021 from "../migrations/0021_lip_checks.sql";
 import m0022 from "../migrations/0022_lip_hold.sql";
+import m0023 from "../migrations/0023_wire_desk.sql";
+import { runWireDesk, wireDeskReport, saveWireSettings, fetchSources, groupItems, writeJob, quota, wireReady } from "./wiredesk.js";
+import { handleCharter, charterCheck, getCharter } from "./charter.js";
 import { setGuestWriters, isBuiltIn } from "./writers.js";
 import { recordEvent, audienceReport, countPush } from "./audience.js";
 import { liveResults } from "./results.js";
@@ -83,7 +86,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -948,6 +951,9 @@ async function api(request, env, ctx) {
       ctx.waitUntil(job.catch(() => {}));
       article = await Promise.race([job.then(() => copy, () => localised), new Promise(r => setTimeout(() => r(null), 4000))]) || { ...localised, translating: true };
     }
+    // Its public corrections, newest first.
+    const { results: fixes } = await env.DB.prepare("SELECT note,created_at AS at FROM corrections WHERE article_id=? AND action='correct' AND public=1 AND note<>'' ORDER BY created_at DESC LIMIT 10").bind(a.id).all().catch(() => ({ results: [] }));
+    article = { ...article, corrections: fixes };
     return json({ article: hideSource(article) }, 200, { "cache-control": isPublic(a) ? "no-cache" : "no-store" });
   }
 
@@ -1125,6 +1131,116 @@ async function api(request, env, ctx) {
     if (!isStaff(user)) return err("Editor access required.", 403);
     const { results } = await env.DB.prepare("SELECT id,mime,width,height,bytes,alt,created_at AS createdAt FROM images ORDER BY created_at DESC LIMIT 60").all();
     return json({ images: results.map(r => ({ ...r, url: `/media/${r.id}.${r.mime.split("/")[1].replace("jpeg", "jpg")}` })) }, 200, { "cache-control": "no-store" });
+  }
+
+  // ---- Corrections: pull a story in one tap, put it back, or correct it with a public note.
+  // Every action is logged with the text as it was before (corrections table).
+  const fixMatch = url.pathname.match(/^\/api\/admin\/articles\/([^/]+)\/(pull|restore|correct)$/);
+  if (fixMatch && request.method === "POST") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const [, id, action] = fixMatch.map(decodeURIComponent);
+    const c = await env.DB.prepare("SELECT * FROM articles WHERE id=?").bind(id).first();
+    if (!c) return err("Story not found.", 404);
+    const b = await request.json().catch(() => ({})), at = new Date().toISOString(), note = String(b.note || "").trim().slice(0, 500);
+    const log = (pub = 1) => env.DB.prepare("INSERT INTO corrections (id,article_id,action,note,public,before_title,before_body,actor_id) VALUES (?,?,?,?,?,?,?,?)").bind(randomId(), id, action, note, pub, c.title, c.body, user.id);
+    if (action === "pull") {
+      await env.DB.batch([env.DB.prepare("UPDATE articles SET status='archived', pulled_at=?, updated_at=? WHERE id=?").bind(at, at, id), log(0)]);
+    } else if (action === "restore") {
+      await env.DB.batch([env.DB.prepare("UPDATE articles SET status='published', pulled_at=NULL, published_at=COALESCE(published_at,?), updated_at=? WHERE id=?").bind(at, at, id), log(0)]);
+    } else {
+      const title = b.title !== undefined ? String(b.title).trim().slice(0, 180) : c.title, body = b.body !== undefined ? String(b.body).slice(0, 100000) : c.body;
+      const dek = b.dek !== undefined ? String(b.dek).trim().slice(0, 400) : c.dek;
+      if (title.length < 8 || !body.trim()) return err("The corrected story needs a headline and text.");
+      const pub = b.public === false ? 0 : 1;
+      if (pub && !note) return err("Write the correction note readers will see, or untick “Show a correction note”.");
+      const text = { title, dek, topic: c.topic, tags: c.tags, body, hero_caption: c.hero_caption };
+      // Machine-written versions in other languages no longer match: they go, and are written again.
+      await env.DB.batch([
+        env.DB.prepare("UPDATE articles SET title=?,dek=?,body=?,text_hash=?,updated_at=?,corrected_at=CASE WHEN ?=1 THEN ? ELSE corrected_at END,correction_note=CASE WHEN ?=1 THEN ? ELSE correction_note END WHERE id=?").bind(title, dek, body, await textHash(text), at, pub, at, pub, note, id),
+        ...(title !== c.title || dek !== c.dek || body !== c.body ? [env.DB.prepare("DELETE FROM translations WHERE kind='article' AND ref=? AND status<>'manual'").bind(id)] : []),
+        log(pub)
+      ]);
+    }
+    await audit(env, user, `article.${action}`, "article", id, { note });
+    return json({ ok: true }, 200, { "cache-control": "no-store" });
+  }
+  if (url.pathname === "/api/admin/corrections" && request.method === "GET") {
+    if (!isStaff(await currentUser(request, env))) return err("Editor access required.", 403);
+    const { results } = await env.DB.prepare(`SELECT c.id,c.article_id AS articleId,c.action,c.note,c.public,c.before_title AS beforeTitle,c.created_at AS createdAt,u.display_name AS actor,a.title,a.slug,a.kind,a.status
+      FROM corrections c LEFT JOIN users u ON u.id=c.actor_id LEFT JOIN articles a ON a.id=c.article_id ORDER BY c.created_at DESC LIMIT 300`).all();
+    return json({ corrections: results }, 200, { "cache-control": "no-store" });
+  }
+
+  // ---- Wire desk (src/wiredesk.js): approved sources, blocklist, settings, queue and log.
+  if (url.pathname.startsWith("/api/admin/wire")) {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const b = ["GET", "DELETE"].includes(request.method) ? {} : await request.json().catch(() => ({}));
+    const sid = decodeURIComponent(url.pathname.split("/")[5] || "");
+    try {
+      if (url.pathname === "/api/admin/wire" && request.method === "GET") return json(await wireDeskReport(env), 200, { "cache-control": "no-store" });
+      if (url.pathname === "/api/admin/wire/settings" && request.method === "PUT") { await saveWireSettings(env, b); await audit(env, user, "wire.settings", "settings", "wire", b); }
+      else if (url.pathname === "/api/admin/wire/run" && request.method === "POST") {
+        const out = await runWireDesk(env, { budget: 3, onAlert: a => storyAlert(env, ctx, user, { ...a, status: "published", kind: "article", published_at: new Date().toISOString() }) });
+        return json({ ok: true, ...out }, 200, { "cache-control": "no-store" });
+      }
+      else if (url.pathname === "/api/admin/wire/fetch" && request.method === "POST") return json({ ok: true, ...(await fetchSources(env, { force: true })), grouped: await groupItems(env) }, 200, { "cache-control": "no-store" });
+      else if (url.pathname.startsWith("/api/admin/wire/jobs/") && request.method === "POST") {
+        // Write this story now (or again), whatever its state.
+        const job = await env.DB.prepare("SELECT * FROM wire_jobs WHERE id=?").bind(sid).first();
+        if (!job) return err("Not found.", 404);
+        if (job.status === "done" && job.article_id) return err("This story has already been written. Correct or pull it instead.");
+        if (!wireReady(env)) return err("Add the GEMINI_API_KEY secret first.");
+        if (!(await quota(env)).left) return err("The free Gemini quota for today is used up. The queue carries on after it resets.");
+        await env.DB.prepare("UPDATE wire_jobs SET status='working', attempts=attempts+1, updated_at=? WHERE id=?").bind(new Date().toISOString(), sid).run();
+        try { await writeJob(env, job); }
+        catch (e) { await env.DB.prepare("UPDATE wire_jobs SET status='failed', error=? WHERE id=?").bind(String(e.message || e).slice(0, 300), sid).run(); return err(e.message || "Writing failed."); }
+      }
+      else if (url.pathname.startsWith("/api/admin/wire/jobs/") && request.method === "DELETE") await env.DB.prepare("UPDATE wire_jobs SET status='skipped', error='skipped by an editor' WHERE id=? AND status<>'done'").bind(sid).run();
+      else if (url.pathname.startsWith("/api/admin/wire/sources")) {
+        if (request.method === "DELETE") await env.DB.prepare("DELETE FROM wire_sources WHERE id=?").bind(sid).run();
+        else {
+          const name = String(b.name || "").trim().slice(0, 80), feed = httpsUrl(b.feedUrl || "") || (/^http:\/\//.test(b.feedUrl || "") ? String(b.feedUrl).trim().slice(0, 1500) : "");
+          const lang = ["en", "hi", "bn"].includes(b.lang) ? b.lang : "en", active = b.active === false ? 0 : 1;
+          if (request.method === "POST") {
+            if (name.length < 2 || !feed) return err("Give the outlet’s name and its RSS feed address.");
+            await env.DB.prepare("INSERT INTO wire_sources (id,name,feed_url,lang,active,notes) VALUES (?,?,?,?,?,?)").bind(randomId(), name, feed, lang, active, String(b.notes || "").slice(0, 300)).run();
+          } else {
+            const cur = await env.DB.prepare("SELECT * FROM wire_sources WHERE id=?").bind(sid).first();
+            if (!cur) return err("Not found.", 404);
+            await env.DB.prepare("UPDATE wire_sources SET name=?,feed_url=?,lang=?,active=?,notes=? WHERE id=?").bind(name || cur.name, feed || cur.feed_url, b.lang ? lang : cur.lang, b.active === undefined ? cur.active : active, b.notes !== undefined ? String(b.notes).slice(0, 300) : cur.notes, sid).run();
+          }
+        }
+        await audit(env, user, `wire.source.${request.method.toLowerCase()}`, "wire_source", sid, { name: b.name });
+      }
+      else if (url.pathname.startsWith("/api/admin/wire/blocklist")) {
+        if (request.method === "DELETE") await env.DB.prepare("DELETE FROM wire_blocklist WHERE id=?").bind(sid).run();
+        else {
+          let pattern = String(b.pattern || "").trim().toLowerCase().slice(0, 120);
+          const kind = b.kind === "domain" || (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(pattern.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "")) && b.kind !== "word") ? "domain" : "word";
+          if (kind === "domain") pattern = pattern.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
+          if (pattern.length < 2) return err("Write a domain or a word to block.");
+          await env.DB.prepare("INSERT OR IGNORE INTO wire_blocklist (id,pattern,kind,note) VALUES (?,?,?,?)").bind(randomId(), pattern, kind, String(b.note || "").slice(0, 200)).run();
+          // Items already read that match are kept out of every story still to be written.
+          if (kind === "domain") await env.DB.prepare("UPDATE wire_items SET status='blocked' WHERE (url LIKE ? OR url LIKE ?) AND job_id IN (SELECT id FROM wire_jobs WHERE status IN ('waiting','queued'))").bind(`%://${pattern}/%`, `%.${pattern}/%`).run();
+        }
+        await audit(env, user, `wire.block.${request.method.toLowerCase()}`, "wire_blocklist", sid, { pattern: b.pattern });
+      }
+      else return err("Not found.", 404);
+    } catch (e) { return err(e.message); }
+    return json({ ok: true }, 200, { "cache-control": "no-store" });
+  }
+  // ---- The Editorial Charter (src/charter.js): administrators, and the editors they choose.
+  if (url.pathname === "/api/admin/charter/check" && request.method === "POST") {
+    if (!isStaff(await currentUser(request, env))) return err("Editor access required.", 403);
+    const b = await request.json().catch(() => ({}));
+    return json({ warnings: charterCheck(await getCharter(env), String(b.text || "").slice(0, 60000)) }, 200, { "cache-control": "no-store" });
+  }
+  if (url.pathname === "/api/admin/charter") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    return handleCharter(request, env, user, { json, err, audit: (...a) => audit(env, user, ...a), isOwner: user.role === "admin" });
   }
 
   // ---- Raisina TV (src/channel.js): the channel, its ticker, ads and the break-in switch
@@ -1646,6 +1762,8 @@ async function scheduled(env) {
   await step("translations", () => mtWarm(env));
   await step("translation cache", () => env.DB.prepare("DELETE FROM mt_cache WHERE created_at < datetime('now','-45 days')").run());
   await step("Raisina TV actions", () => dispatchTv(env));
+  // The wire desk: approved outlets → reports and briefs in English, Hindi and Bengali.
+  await step("wire desk", () => runWireDesk(env, { onAlert: a => storyAlert(env, null, null, { ...a, status: "published", kind: "article", published_at: new Date().toISOString() }) }));
 }
 // 9 am and 9 pm India time, every day (unless switched off in the control room).
 // The settings row makes each one send exactly once, even if two cron runs overlap.

@@ -151,6 +151,9 @@ export const LEGAL = {
 
 <h2>Corrections</h2>
 <p>If you believe something we published is inaccurate, write to ${mail} with the story link and the correction you propose. We review every request and correct errors of fact openly.</p>
+<p>When we correct a story, a note at the top of the story says what was wrong and when it was fixed. A story with a serious error may be taken down while it is checked.</p>
+<h2>Reports from the Raisina Wire desk</h2>
+<p>Some short reports and briefs are prepared by the Raisina Wire desk with the help of an AI language model, from what several established news organisations have reported. They use only facts those reports contain, are written in our own words, and follow our Editorial Charter. They are marked as by the Raisina Wire desk. Their Hindi and Bengali versions are produced the same way. If you find an error in one, tell us at ${mail}.</p>
 
 <h2>Third-party content and links</h2>
 <p>Headlines, summaries, excerpts, images and links from other publishers belong to those publishers, are shown with credit and a link to the original, and do not imply endorsement. Their accuracy and legality are the responsibility of their publishers. External websites are not under our control and we are not responsible for their content, availability, policies or practices. See our <a href="/copyright">Copyright and Content Policy</a>.</p>
