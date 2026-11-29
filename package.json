@@ -17,6 +17,10 @@
     "wrangler": "^4.40.0"
   },
   "dependencies": {
-    "qrcode-generator": "^1.4.4"
+    "@cloudflare/puppeteer": "^1.4.0",
+    "hls.js": "^1.7.4",
+    "mp4-muxer": "^5.2.2",
+    "qrcode-generator": "^1.4.4",
+    "webm-muxer": "^5.1.4"
   }
 }

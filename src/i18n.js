@@ -11,8 +11,10 @@ export const LANGUAGES = {
 };
 const PREFIX = /^\/(hi|bn)(?=\/|$)/;
 export const langOf = path => path.match(PREFIX)?.[1] || "en";
-export const lang = langOf(location.pathname);
-export const LOCALE = LANGUAGES[lang].locale;
+export let lang = langOf(location.pathname);
+export let LOCALE = LANGUAGES[lang].locale;
+// The control room's screens are in English whatever the address (src/crshell.js).
+export function setLang(l) { if (LANGUAGES[l]) { lang = l; LOCALE = LANGUAGES[l].locale; } }
 export const stripLang = path => path.replace(PREFIX, "") || "/";
 // Raisina TV is in English only: its addresses (/tv, TV mode /t) have no Hindi or Bengali version.
 export const englishOnly = href => typeof href === "string" && /^\/(?:tv|t|watch)(?=[/?#]|$)/.test(href);

@@ -312,3 +312,11 @@ export async function marketBoard() {
     groups: MARKET_GROUPS.map(g => ({ id: g.id, name: g.name, items: g.items.map(([, s]) => bySymbol[s]) }))
   };
 }
+
+// Which script a headline is written in (bn, hi or en).
+export const scriptLang = t => /[\u0980-\u09FF]/.test(t) ? "bn" : /[\u0900-\u097F]/.test(t) ? "hi" : "en";
+// A source's text for the desks that write from reports (AVO, explainers): only the excerpt the
+// publisher's robots rules allow (readArticle), never the full article.
+export async function sourceText(raw, { maxChars = 2500 } = {}) {
+  try { const r = await readArticle(raw); return r.ok ? { text: r.blocks.map(b => b.x).join("\n").slice(0, maxChars), title: r.title, site: r.site, image: r.image } : null; } catch { return null; }
+}
