@@ -147,3 +147,8 @@ export const TV_INTROS = {
     out: "Can the parks fix India's import problem? Here's the explainer."
   }
 };
+
+// Intros of explainers made on the Explainer Desk (src/explainers.js), kept in the database and
+// loaded by the Worker (loadDeskIntros), keyed the same way. They are treated exactly like those above.
+export const DESK_INTROS = {};
+export const allIntros = () => ({ ...TV_INTROS, ...DESK_INTROS });

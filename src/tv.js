@@ -337,7 +337,7 @@ async function introStory(i) {
   const who = { key: it.anchor, roster: feed.anchors.roster, pick: it.pick ? tr("EDITOR’S PICK") : "" };
   // Voice over: the explainer's pictures one after another with a Raisina Wire wipe (the film
   // itself waits at its first frame, so it starts cleanly afterwards).
-  const pics = TV_INTRO_PICS[String(v.src || "").split("?")[0]] || [v.thumb].filter(Boolean);
+  const pics = TV_INTRO_PICS[String(v.src || "").split("?")[0]] || (it.pics?.length ? it.pics : [v.thumb].filter(Boolean));
   // A voice-only intro (chosen for this explainer, or until the anchor's lip-synced clips for it are
   // ready): all three parts over the pictures, no anchor on screen, no self-introduction.
   if (it.mode === "voice") {

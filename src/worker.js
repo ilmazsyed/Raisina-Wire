@@ -24,6 +24,8 @@ import m0021 from "../migrations/0021_lip_checks.sql";
 import m0022 from "../migrations/0022_lip_hold.sql";
 import m0023 from "../migrations/0023_wire_desk.sql";
 import m0024 from "../migrations/0024_magazine.sql";
+import m0025 from "../migrations/0025_explainers.sql";
+import { handleExplainers, loadDeskIntros } from "./explainers.js";
 import { magazineStep, readerIssue, issueList, handleMagazine } from "./magazine.js";
 import { runWireDesk, wireDeskReport, saveWireSettings, fetchSources, groupItems, writeJob, quota, wireReady } from "./wiredesk.js";
 import { handleCharter, charterCheck, getCharter } from "./charter.js";
@@ -88,7 +90,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -411,6 +413,7 @@ async function lipFailed(env) {
 }
 // The lip-synced clips the channel is waiting for (rendered by the GitHub Action "Raisina TV lip sync").
 async function tvLipsTodo(env) {
+  await loadDeskIntros(env);
   const [all, lips, lines, failed] = await Promise.all([lipLines(), tvLips(env), tvLines(env), lipFailed(env)]);
   const have = new Set([...lips].filter(([, c]) => c.v === 3).map(([id]) => id));
   const todo = all.filter(l => !have.has(l.id) && !failed.has(l.id) && (VOICED.has(l.id) || lines.has(l.id)))
@@ -424,6 +427,7 @@ async function tvLines(env) {
   return new Set(rows.map(r => r.key));
 }
 async function tvLinesTodo(env) {
+  await loadDeskIntros(env);
   const have = await tvLines(env), todo = [];
   for (const k of Object.keys(ANCHORS)) {
     if (engineOf(k) !== "chatterbox") continue;
@@ -434,6 +438,12 @@ async function tvLinesTodo(env) {
 // GitHub's own schedule runs these Actions only now and then, so the Worker's cron starts them
 // whenever there is work waiting (needs the Worker secret GITHUB_DISPATCH_TOKEN: a fine-grained
 // GitHub token for this repository with "Actions: read and write").
+// The Explainer Desk sends a film to be made at once (the cron also checks every ten minutes).
+async function dispatchExplainer(env) {
+  if (!env.GITHUB_DISPATCH_TOKEN) return;
+  const repo = env.GITHUB_REPO || "ilmazsyed/Raisina-Wire";
+  await fetch(`https://api.github.com/repos/${repo}/actions/workflows/explainer-render.yml/dispatches`, { method: "POST", headers: { authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "raisina-wire", "content-type": "application/json" }, body: JSON.stringify({ ref: "main" }) });
+}
 async function dispatchTv(env) {
   if (!env.GITHUB_DISPATCH_TOKEN) return;
   const m = new Date().getUTCMinutes(), repo = env.GITHUB_REPO || "ilmazsyed/Raisina-Wire";
@@ -444,8 +454,10 @@ async function dispatchTv(env) {
   if (m % 10 === 3 && (await tvVoiceTodo(env, null)).todo.length) await run("live-reads.yml");
   if (m % 15 === 4 && (await tvLipsTodo(env)).todo.length) await run("anchor-lips.yml");
   if (m % 15 === 9 && (await tvLinesTodo(env)).length) await run("anchor-voices.yml");
+  if (m % 10 === 6 && (await env.DB.prepare("SELECT 1 FROM explainers WHERE status='queued' LIMIT 1").first().catch(() => null))) await run("explainer-render.yml");
 }
 async function tvFeed(env, ctx, lang) {
+  await loadDeskIntros(env);
   const settings = await tvSettings(env);
   const [playlist, ads, breaking, stories, live, inputs, music, liveUps] = await Promise.all([
     tvPlaylist(env, settings), tvAds(env), tvBreaking(env),
@@ -1258,6 +1270,19 @@ async function api(request, env, ctx) {
     try { return await handleMagazine(request, env, url, user, { json, err, audit: (...a) => audit(env, user, ...a) }); }
     catch (e) { return err(e.message || "The magazine desk failed."); }
   }
+  // ---- The Explainer Desk (src/explainers.js): explainers made in the app
+  if (url.pathname === "/api/admin/explainers" || url.pathname.startsWith("/api/admin/explainers/")) {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const publishMedia = async m => {
+      const mid = randomId();
+      await env.DB.prepare("INSERT INTO media_items (id,title,description,media_type,media_url,thumbnail_url,category,status,author_id,published_at,full_id) VALUES (?,?,?,'video',?,?,'Explainer','published',?,?,'')")
+        .bind(mid, String(m.title).slice(0, 180), String(m.description || "").slice(0, 2000), m.mediaUrl, m.thumbnailUrl || "", user.id, new Date().toISOString()).run();
+      return mid;
+    };
+    try { return await handleExplainers(request, env, url, user, { json, err, audit: (...a) => audit(env, user, ...a), publishMedia, dispatch: () => dispatchExplainer(env) }); }
+    catch (e) { return err(e.message || "The Explainer Desk failed."); }
+  }
   // ---- Raisina TV (src/channel.js): the channel, its ticker, ads and the break-in switch
   if (url.pathname === "/api/tv" && request.method === "GET") {
     const lang = reqLang(url);
@@ -1330,6 +1355,7 @@ async function api(request, env, ctx) {
   if (url.pathname === "/api/admin/tv/lips" && request.method === "GET") {
     const user = await currentUser(request, env);
     if (!isStaff(user)) return err("Editor access required.", 403);
+    await loadDeskIntros(env);
     const [all, lips, lines] = await Promise.all([lipLines(), tvLips(env), tvLines(env)]);
     const checks = new Map((await env.DB.prepare("SELECT * FROM lip_checks").all()).results.map(r => [r.id, r]));
     const items = all.map(l => {

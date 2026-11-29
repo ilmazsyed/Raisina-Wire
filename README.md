@@ -119,6 +119,32 @@ Every action is logged in control room → Corrections, with the headline as it 
 - Hindi and Bengali readers see the stories' Hindi and Bengali versions.
 - Issues are in the sitemap, as a `PublicationIssue`.
 
+## Explainer Desk (explainers made in the app)
+
+Control room → **Explainer Desk** (`src/explainers.js`).
+
+**What the editor gives.** The material to work from:
+- their own script (optionally "word for word", only cut into shots);
+- text, and up to five links;
+- pictures, uploaded with captions;
+- video links.
+
+The editor also answers the three anchor questions each time, with nothing preselected:
+- who reads the Raisina TV intro;
+- whether it is on camera or voice only;
+- who narrates.
+
+**How it becomes a film.**
+1. **Storyboard.** Gemini (free tier, bound by the Editorial Charter) writes the video engine's script, in Vox style with one sentence per shot. It also writes the anchor's 25–30 second intro (cam, vo, out). It uses only what the editor gave.
+2. **Editing.** The editor checks and edits every shot and the intro, then presses **Make the film**.
+3. **Rendering.** The GitHub Action **Raisina explainer render** (`.github/workflows/explainer-render.yml`, `video/desk-render.mjs`) does the following:
+   - voices the film in the narrator's Kokoro voice and draws it with the video engine (16:9);
+   - takes four stills for the intro's voice-over;
+   - commits the film to the site and waits until it is live.
+4. **Publishing.** The film is published in Multimedia and on Raisina TV. Its intro joins the channel's intros (`DESK_INTROS`). The anchor's lines are recorded by "Raisina TV anchor voices" and, for on-camera intros, lip-synced by "Raisina TV lip sync", like every intro.
+
+The site starts the render Action itself, using `GITHUB_DISPATCH_TOKEN`. It also runs every 30 minutes. It needs `RW_PUBLISH_TOKEN`, and permission for Actions to push to `main`.
+
 ## Control room (`/admin`) and who can do what
 
 Sections: **Overview** (stories, drafts, members, discussions, alert subscribers, most read), **Audience** (below), **Stories & editions** (write, edit, schedule, publish, unpublish, preview, autosave, images, tags, writers, alerts), **Writers** (add guest writers with a photo, title and one-line bio; edit or remove them; the founder and the desk are fixed in `src/writers.js`), **Multimedia** (videos, shorts, audio, images, embeds), **Live publishing** (live coverage, timestamped updates, hero and social images, results counter; Edit changes the headline and summary and corrects or deletes posted updates, which readers see marked "Updated"), **Alerts** (automatic story/live/briefing alerts, the 9 am and 9 pm briefs, manual major alerts), **Translations** (Hindi and Bengali versions of stories and site pages), **Members & roles**, **Community moderation** (hide, remove, edit discussions and replies), **Events & briefings**, **Sales & leads**, **Social metrics**.

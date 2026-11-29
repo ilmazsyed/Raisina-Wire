@@ -9,7 +9,7 @@
 // `node video/anchor-voices.mjs`, which also writes the list of recorded lines (anchor-voices.js).
 // A line without a recording is shown as a caption instead. Lines whose words change (a breaking
 // story, a live input's caption) are said in a fixed form, with the words themselves on screen.
-import { TV_INTROS } from "./tv-intros.js";
+import { allIntros } from "./tv-intros.js";
 import { VOICED } from "./anchor-voices.js";
 
 // Voices. `voice` names the anchor's voice and is part of every line's id, so a new voice means new
@@ -121,7 +121,7 @@ const fixedLines = anchor => [FIXED.hello(ANCHORS[anchor].name), FIXED.news, FIX
 // and the intros of the explainers the editor gave this anchor. Nothing is made for other anchors.
 export function allLines(anchor) {
   const out = prepared(anchor) ? fixedLines(anchor) : [];
-  for (const it of Object.values(TV_INTROS)) if (introAnchor(it) === anchor && !it.legacy) out.push(camFor(anchor, it), it.vo, it.out);
+  for (const it of Object.values(allIntros())) if (introAnchor(it) === anchor && !it.legacy) out.push(camFor(anchor, it), it.vo, it.out);
   return [...new Set(out)];
 }
 // The lines that need a lip-synced clip (for the GitHub Action): every line an on-air anchor says
@@ -133,7 +133,7 @@ export async function lipLines() {
     const pip = new Set([FIXED.news, FIXED.headlines, ...Array.from({ length: 24 }, (_, h) => FIXED.bulletin(h))]);
     for (const t of fixedLines(k)) out.push({ id: await lineId(k, t), anchor: k, text: t, pip: pip.has(t) });
     // Every on-camera intro, those made in the anchor's earlier voice too (with that recording's id).
-    for (const it of Object.values(TV_INTROS)) if (it.intro !== "voice" && introAnchor(it) === k) for (const t of [camFor(k, it), it.out]) out.push({ id: await lineId(k, t, introVoice(it, k)), anchor: k, text: t, pip: false });
+    for (const it of Object.values(allIntros())) if (it.intro !== "voice" && introAnchor(it) === k) for (const t of [camFor(k, it), it.out]) out.push({ id: await lineId(k, t, introVoice(it, k)), anchor: k, text: t, pip: false });
   }
   return [...new Map(out.map(l => [l.id, l])).values()];
 }
@@ -144,7 +144,7 @@ export async function anchorLines({ playlist, input, breaking, force, voiced = n
   const duty = onDuty(now), h = istHour(now);
   const intros = {};
   for (const v of playlist) {
-    const it = TV_INTROS[String(v.src || "").split("?")[0]];
+    const it = allIntros()[String(v.src || "").split("?")[0]];
     if (!it) continue;
     const who = introAnchor(it);
     // His own picks are written in the first person; another anchor introduces them as his pick.
@@ -153,7 +153,7 @@ export async function anchorLines({ playlist, input, breaking, force, voiced = n
     // On camera once the anchor's face and both lip-synced clips are ready; until then (and for
     // intros set to "voice") all three parts are read over the explainer's pictures.
     const mode = it.intro !== "voice" && READY.includes(who) && cam.clip && out.clip ? "cam" : "voice";
-    intros[v.id] = { anchor: who, mode, pick: Boolean(v.editorPick), cam, vo, out };
+    intros[v.id] = { anchor: who, mode, pick: Boolean(v.editorPick), cam, vo, out, ...(it.pics?.length ? { pics: it.pics } : {}) };
   }
   const brk = force?.breaking ? (force.text || breaking[0] || "") : (breaking[0] || "");
   // The breaking story and the live caption: read in full once recorded (live reads), otherwise
