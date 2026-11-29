@@ -16,7 +16,8 @@
 //   - each item is written once; when the day's free quota is spent the queue simply waits (the
 //     free tier resets at midnight Pacific time, 13:30 India time) and carries on.
 import { getCharter, charterPrompt, fixFacts } from "./charter.js";
-import { parseFeed, readArticle, categorize } from "./feeds.js";
+import { parseFeed, readArticle, categorize, scriptLang } from "./feeds.js";
+export { scriptLang };
 import { textHash, splitTags } from "./store.js";
 
 const UA = "Mozilla/5.0 (compatible; RaisinaWire/1.0; +https://raisinawire.calibrex.org)";
@@ -27,7 +28,6 @@ const putSetting = (env, k, v) => env.DB.prepare("INSERT INTO settings (key,valu
 
 // Raisina Wire's desks (the story's category).
 export const DESKS = ["India", "Security", "Diplomacy", "Geopolitics", "Markets", "Energy", "World"];
-export const scriptLang = t => /[ঀ-৿]/.test(t) ? "bn" : /[ऀ-ॿ]/.test(t) ? "hi" : "en";
 
 export const wireReady = env => Boolean(env.GEMINI_API_KEY);
 // The free tier counts each model's requests separately (Flash-Lite models about 500 a day, Flash
@@ -356,4 +356,43 @@ export async function wireDeskReport(env) {
     counts: Object.fromEntries(counts.results.map(r => [r.status, r.n])),
     jobs: jobs.results.map(j => ({ ...j, items: items.filter(i => i.job_id === j.id) }))
   };
+}
+
+// Raisina Wire's English house style, for every desk that writes for the channel (AVO scripts,
+// headlines, segments, explainers). Kept under the name the ported desks use.
+export const ENGLISH_STYLE = `Raisina Wire house style (follow strictly): plain, precise Indian English; short, clear sentences, one idea each; active voice; the most important fact first; Indian spellings and units (lakh, crore, ₹); attribution to who said it; no exclamation marks, no rhetorical questions, no clickbait or judgement words; numerals for numbers.`;
+export const BENGALI_STYLE = ENGLISH_STYLE;
+
+// English search terms for a photo of each story (the TV bulletin's pictures come from Wikimedia
+// Commons). Specific first; nothing when the story names nothing that could be pictured.
+const TERMS_SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, terms: { type: "ARRAY", items: { type: "STRING" } } }, required: ["id", "terms"] } } }, required: ["items"] };
+export async function imageTerms(env, stories) {
+  if (!wireReady(env) || !stories.length) return {};
+  const q = await quota(env);
+  if (!q || q.blockedUntil || q.left < 150) return {};
+  const text = `For each news story below, give up to three short English search queries (two to five words each) for finding a real photograph of what the story is about on Wikimedia Commons. Most specific first: a named person (full name), a named place, building, institution or event. Then one broader query for the place or subject (for example "Indian Navy", "South Block", "Supreme Court of India"). No query that would only find generic stock pictures, no dates. If nothing in the story can be pictured, give an empty list.\n\n${stories.map(r => `id: ${r.id}\ntitle: ${r.title}\nsummary: ${String(r.dek || "").slice(0, 300)}`).join("\n\n")}`;
+  const out = await callGemini(env, text, false, 0, { system: "You find photographs for news stories. Reply in JSON only.", schema: TERMS_SCHEMA });
+  const map = {};
+  for (const x of out.items || []) map[x.id] = (x.terms || []).map(t => String(t).trim()).filter(Boolean).slice(0, 3);
+  return map;
+}
+
+// The "up next" card on Raisina TV names the coming video in one short English line, written from
+// its YouTube title and description (fifteen to a call, only while the quota has room); until then
+// the title itself, tidied.
+const LINE_SCHEMA = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, line: { type: "STRING" } }, required: ["id", "line"] } } }, required: ["items"] };
+export const tidyTitle = t => String(t || "").replace(/#\S+/g, "").replace(/\s*[|｜•·-]\s*[^|｜•·-]*$/, "").replace(/\b(shorts?|live|breaking)\b:?/gi, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").replace(/\s+/g, " ").trim().slice(0, 90);
+export async function videoHeadlines(env, n = 15) {
+  const { results } = await env.DB.prepare("SELECT yt_id AS id, MAX(title) AS title, MAX(description) AS description FROM tv_items WHERE headline='' AND playable=1 AND excluded=0 GROUP BY yt_id ORDER BY MAX(published_at) DESC LIMIT ?").bind(n).all();
+  if (!results.length) return { done: 0 };
+  const lines = {};
+  const q = wireReady(env) ? await quota(env) : null;
+  if (q && !q.blockedUntil && q.left > 150) {
+    const text = `For each YouTube video below, write ONE short English headline (at most ten words) that says what the video is about, using its title and description. Leave out the channel's name, "Shorts", "Breaking", "Live", hashtags, emoji, links, dates and every prefix or suffix. No quotation marks and no full stop.\n\n${results.map(r => `id: ${r.id}\ntitle: ${r.title}\ndescription: ${String(r.description || "").slice(0, 600)}`).join("\n\n")}`;
+    try { const out = await callGemini(env, text, false, 0, { system: ENGLISH_STYLE, schema: LINE_SCHEMA }); for (const x of out.items || []) lines[x.id] = tidyTitle(x.line); }
+    catch (e) { if (!e.retry) console.error("video headlines:", e?.message || e); else return { done: 0, waiting: true }; }
+  }
+  const stmts = results.map(r => env.DB.prepare("UPDATE tv_items SET headline=? WHERE yt_id=?").bind(lines[r.id] || tidyTitle(r.title) || " ", r.id));
+  await env.DB.batch(stmts);
+  return { done: stmts.length, written: Object.keys(lines).length };
 }

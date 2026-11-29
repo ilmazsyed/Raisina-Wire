@@ -145,6 +145,41 @@ The editor also answers the three anchor questions each time, with nothing prese
 
 The site starts the render Action itself, using `GITHUB_DISPATCH_TOKEN`. It also runs every 30 minutes. It needs `RW_PUBLISH_TOKEN`, and permission for Actions to push to `main`.
 
+## The broadcast control room (Calibrex)
+
+The broadcast control room is ported from the Rashtrix app, in English and branded Calibrex. It has these desks:
+
+- **Producer** (`/producer.html`): rundowns, autopilot and the AVO engine.
+- **PCR** (`/pcr.html`): live switching.
+- **Prompter** (`/prompter.html`).
+- **Studio** (`/studio.html`) and the **guest page** (`/guest.html`).
+- **On-air** (`/onair.html`): polls, results boards and comments.
+- **Breaking desk** (`/breaking.html`).
+- **LiveFeed** (`/livefeed.html`).
+- **Headlines** (`/headlines.html`).
+- **Live Rundown** (`/liverundown.html`).
+- **AVO desk** (`/avodesk.html`, and `/avorec.html` for recording).
+- **Explainer desk** (`/explainer.html`): live-drawn explainers.
+- **Segment & bulletin desk** (`/progdesk.html`).
+- **Content Library** (`/library.html`).
+- **Ad library** (`/adsdesk.html`).
+- **OAP desk** (`/oapdesk.html`).
+- **Editorial Charter** (`/charter.html`).
+
+**Two playout channels.** The horizontal channel is Raisina TV (1920×1080), and the vertical one is Raisina Shorts (1080×1920). Both are drawn by `src/engine.js`. Each channel has a secret output address for OBS or vMix, `/output.html?ch=h|v&key=…`; to manage the address, go to control room → TV channels (`/api/admin/channels`).
+
+**Realtime control.** The channels are controlled in real time by a Durable Object per channel (`TvControl`, `src/control.js`).
+
+**Everything on air is in English.** That covers bulletins, headlines, the AVO engine, segments, markets, weather, the story of the hour and "On This Day" (from English Wikipedia).
+
+**The newsreader's voice.** It reads in English (India) with Google Chirp 3 HD. It needs the `GOOGLE_TTS_API_KEY` secret; without it, bulletins run with music only. Choose the voices under AVO desk → Newsreader voice.
+
+**YouTube sources.** These need `YOUTUBE_API_KEY`.
+
+**Video clips.** Clips for the PCR, AVO bytes and the ad library need a Cloudflare R2 bucket called `raisina-clips`. Uncomment the `[[r2_buckets]]` block in `wrangler.toml` once the bucket exists.
+
+**Brand art.** The art (`public/brand/`) is drawn by `node tools/brand/make-tv-brand.cjs` and shows only the anchors on air (Tara and Kabir).
+
 ## Control room (`/admin`) and who can do what
 
 Sections: **Overview** (stories, drafts, members, discussions, alert subscribers, most read), **Audience** (below), **Stories & editions** (write, edit, schedule, publish, unpublish, preview, autosave, images, tags, writers, alerts), **Writers** (add guest writers with a photo, title and one-line bio; edit or remove them; the founder and the desk are fixed in `src/writers.js`), **Multimedia** (videos, shorts, audio, images, embeds), **Live publishing** (live coverage, timestamped updates, hero and social images, results counter; Edit changes the headline and summary and corrects or deletes posted updates, which readers see marked "Updated"), **Alerts** (automatic story/live/briefing alerts, the 9 am and 9 pm briefs, manual major alerts), **Translations** (Hindi and Bengali versions of stories and site pages), **Members & roles**, **Community moderation** (hide, remove, edit discussions and replies), **Events & briefings**, **Sales & leads**, **Social metrics**.

@@ -17,7 +17,7 @@ function precacheServiceWorker() {
         return statSync(path).isDirectory() ? walk(path) : [path];
       });
       const files = walk(outDir).map(f => "/" + relative(outDir, f).split("\\").join("/"))
-        .filter(f => !/^\/(sw\.js|_headers|og-image\.jpg|admin|screenshots\/|videos\/|anchors\/)/.test(f) && !f.includes("/admin-"))
+        .filter(f => !/^\/(sw\.js|_headers|og-image[\w-]*\.jpg|admin|screenshots\/|videos\/|anchors\/|output\.html|producer|pcr|studio|prompter|guest|onair|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk)/.test(f) && !/\/(admin|tv|producer|pcr|studio|prompter|guest|onair|studiodesk|rtc|crshell|control|uilang|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk)-/.test(f))
         .map(f => (f === "/index.html" ? "/" : f))
         .sort();
       const hash = createHash("sha256");
@@ -38,7 +38,26 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, "index.html"),
-        admin: resolve(import.meta.dirname, "admin.html")
+        admin: resolve(import.meta.dirname, "admin.html"),
+        output: resolve(import.meta.dirname, "output.html"),
+        producer: resolve(import.meta.dirname, "producer.html"),
+        pcr: resolve(import.meta.dirname, "pcr.html"),
+        studio: resolve(import.meta.dirname, "studio.html"),
+        guest: resolve(import.meta.dirname, "guest.html"),
+        onair: resolve(import.meta.dirname, "onair.html"),
+        prompter: resolve(import.meta.dirname, "prompter.html"),
+        avodesk: resolve(import.meta.dirname, "avodesk.html"),
+        breaking: resolve(import.meta.dirname, "breaking.html"),
+        livefeed: resolve(import.meta.dirname, "livefeed.html"),
+        progdesk: resolve(import.meta.dirname, "progdesk.html"),
+        adsdesk: resolve(import.meta.dirname, "adsdesk.html"),
+        library: resolve(import.meta.dirname, "library.html"),
+        explainer: resolve(import.meta.dirname, "explainer.html"),
+        charter: resolve(import.meta.dirname, "charter.html"),
+        headlines: resolve(import.meta.dirname, "headlines.html"),
+        liverundown: resolve(import.meta.dirname, "liverundown.html"),
+        oapdesk: resolve(import.meta.dirname, "oapdesk.html"),
+        avorec: resolve(import.meta.dirname, "avorec.html")
       }
     }
   }

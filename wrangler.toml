@@ -1,6 +1,11 @@
 name = "raisina-wire"
 main = "src/worker.js"
 compatibility_date = "2026-10-16"
+compatibility_flags = ["nodejs_compat"]
+
+# Headless Chromium (Browser Rendering, free tier): share cards (src/ogcard.js).
+[browser]
+binding = "BROWSER"
 
 [assets]
 directory = "./dist"
@@ -10,7 +15,7 @@ not_found_handling = "single-page-application"
 # search engines), uploaded images, sitemaps, robots.txt and the RSS feed. Everything else
 # is served straight from the built files.
 run_worker_first = [
-  "/api/*", "/mcp", "/oauth/*", "/.well-known/*", "/media/*", "/", "/editions", "/edition/*", "/article/*", "/author/*", "/tag/*",
+  "/api/*", "/mcp", "/oauth/*", "/.well-known/*", "/media/*", "/clips/*", "/", "/editions", "/edition/*", "/article/*", "/author/*", "/tag/*",
   "/live", "/live/*", "/markets", "/community", "/discussion/*", "/events", "/magazine", "/magazine/*", "/coverage/*", "/watch", "/tv", "/t",
   "/about", "/terms", "/privacy", "/disclaimer", "/copyright", "/community-guidelines", "/grievance", "/privacy.html", "/terms.html",
   "/hi", "/hi/*", "/bn", "/bn/*",
@@ -29,6 +34,9 @@ database_id = "edf1ed45-d413-404e-bd96-a15707bbdec3"
 migrations_dir = "migrations"
 
 [vars]
+YOUTUBE_DAILY_UNITS = "8000"
+ARCHIVE_DAYS = "90"
+CLIP_RETENTION_DAYS = "30"
 APP_NAME = "Raisina Wire"
 # Built-in admin account. Its password is the ADMIN_PASSWORD secret, set in the
 # Cloudflare dashboard (Worker → Settings → Variables and Secrets), never here.
@@ -47,3 +55,19 @@ PUBLISHER_OPT_OUT = ""
 
 [ai]
 binding = "AI"
+
+# The broadcast control room's realtime control: one Durable Object per playout channel
+# (src/control.js TvControl): the PCR, the outputs and the desks share its state over WebSockets.
+[[durable_objects.bindings]]
+name = "CONTROL"
+class_name = "TvControl"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TvControl"]
+
+# Video clips for the PCR, AVO bytes and the ad library (src/clips.js) live in Cloudflare R2.
+# To switch them on: Cloudflare dashboard → R2 → Create bucket "raisina-clips", then uncomment:
+# [[r2_buckets]]
+# binding = "CLIPS"
+# bucket_name = "raisina-clips"

@@ -25,10 +25,59 @@ import m0022 from "../migrations/0022_lip_hold.sql";
 import m0023 from "../migrations/0023_wire_desk.sql";
 import m0024 from "../migrations/0024_magazine.sql";
 import m0025 from "../migrations/0025_explainers.sql";
+import m0026 from "../migrations/0026_rx_tv.sql";
+import m0027 from "../migrations/0027_rx_studio.sql";
+import m0028 from "../migrations/0028_rx_tv_channels.sql";
+import m0029 from "../migrations/0029_rx_tv_likes.sql";
+import m0030 from "../migrations/0030_rx_tv_headline.sql";
+import m0031 from "../migrations/0031_rx_og_cards.sql";
+import m0032 from "../migrations/0032_rx_tv_vertical.sql";
+import m0033 from "../migrations/0033_rx_bulletin_images.sql";
+import m0034 from "../migrations/0034_rx_tv_keep.sql";
+import m0035 from "../migrations/0035_rx_tv_cutins.sql";
+import m0036 from "../migrations/0036_rx_avo.sql";
+import m0037 from "../migrations/0037_rx_avo_manual.sql";
+import m0038 from "../migrations/0038_rx_avo_pictures.sql";
+import m0039 from "../migrations/0039_rx_tv_evergreen.sql";
+import m0040 from "../migrations/0040_rx_avo_updates.sql";
+import m0041 from "../migrations/0041_rx_hidden_langs.sql";
+import m0042 from "../migrations/0042_rx_photo_checks.sql";
+import m0043 from "../migrations/0043_rx_rundown_pcr.sql";
+import m0044 from "../migrations/0044_rx_avo_bytes.sql";
+import m0045 from "../migrations/0045_rx_programmes.sql";
+import m0046 from "../migrations/0046_rx_ads.sql";
+import m0047 from "../migrations/0047_rx_avo_extra.sql";
+import m0048 from "../migrations/0048_rx_library.sql";
+import m0049 from "../migrations/0049_rx_explainers.sql";
+import m0050 from "../migrations/0050_rx_explainer_rotation.sql";
+import m0051 from "../migrations/0051_rx_story_lang.sql";
 import { handleExplainers, loadDeskIntros } from "./explainers.js";
 import { magazineStep, readerIssue, issueList, handleMagazine } from "./magazine.js";
 import { runWireDesk, wireDeskReport, saveWireSettings, fetchSources, groupItems, writeJob, quota, wireReady } from "./wiredesk.js";
 import { handleCharter, charterCheck, getCharter } from "./charter.js";
+import { itemScene } from "./scenes.js";
+import { handleExplainers as handleXpl, explainerForScreens } from "./explainer.js";
+import { libraryData, libraryPurge, libraryAvoKeep } from "./library.js";
+import { bulletinImages, bulletinImageRoute } from "./bulletinimg.js";
+import { prepareBulletinVoices, prepareLinks, voiceRoute } from "./bulletinvoice.js";
+import { avoStep, avoImageRoute, avoPlayed, avoLog, avoFromBreaking, avoManualAdd, avoManualEdit, avoManualDelete, avoFromArticle, screenStory } from "./avo.js";
+import { marketBrief } from "./markets.js";
+import { handleControlRoom, control as ctlCommand } from "./controlroom.js";
+import { serveClip, clipHousekeeping } from "./clips.js";
+import { progPlayed, progHousekeeping } from "./progs.js";
+import { adPlayed, seedBrandFilm } from "./ads.js";
+import { handleHeads, prepareHeadVoices, headVoiceAgain } from "./headlines.js";
+import { handleLrd, asrunPost } from "./liverundown.js";
+import { applyVoice, handleVoice } from "./voicelab.js";
+import { handleStudio } from "./studioapi.js";
+import { handleExtras, tvExtras } from "./extras.js";
+import { rundownHousekeeping, rundownCues } from "./rundown.js";
+import { shortsList, CHANNELS, tvSettings as chSettings, saveTvSettings as saveChSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins } from "./tvchannel.js";
+import { parseYouTubeRef, refreshSources, refreshSource, playlistTitle, ytUsage, ytReady, addChannelSource, ownChannel, ownerOf, NOT_OWN } from "./youtube.js";
+import { videoHeadlines } from "./wiredesk.js";
+import { categorize } from "./feeds.js";
+export { TvControl } from "./control.js";
+
 import { setGuestWriters, isBuiltIn } from "./writers.js";
 import { recordEvent, audienceReport, countPush } from "./audience.js";
 import { liveResults } from "./results.js";
@@ -90,7 +139,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -1283,6 +1332,335 @@ async function api(request, env, ctx) {
     try { return await handleExplainers(request, env, url, user, { json, err, audit: (...a) => audit(env, user, ...a), publishMedia, dispatch: () => dispatchExplainer(env) }); }
     catch (e) { return err(e.message || "The Explainer Desk failed."); }
   }
+  // ======== The broadcast control room (ported from the Rashtrix app): playout channels h and v,
+  // the desks, the PCR, the studio. Its admin API is /api/admin/channels. ========
+  // ---- The Watch page's videos: the channels' YouTube videos, each filed under a desk from its
+  // title (long videos from the horizontal channel, Shorts from the vertical one).
+  // The bulletin's pictures and the newsreader's lines.
+  { const m = url.pathname.match(/^\/api\/tv\/bimg\/([^/]+)$/); if (m && request.method === "GET") return bulletinImageRoute(env, decodeURIComponent(m[1]), request); }
+  { const m = url.pathname.match(/^\/api\/tv\/nvoice\/([0-9a-f]{20,64})\.mp3$/); if (m && request.method === "GET") return voiceRoute(env, m[1]); }
+  // An explainer, as the screens draw it (src/xpl.js).
+  { const m = url.pathname.match(/^\/api\/tv\/explainer\/([\w-]{8,64})$/); if (m && request.method === "GET") { const x = await explainerForScreens(env, m[1]); return x ? json({ explainer: x }, 200, { "cache-control": "public, max-age=30" }) : err("Not found.", 404); } }
+  // The AVO engine (src/avo.js): a story's pictures, and each time a story goes out.
+  { const m = url.pathname.match(/^\/api\/tv\/aimg\/([^/]+)\/(\d{1,2})$/); if (m && request.method === "GET") return avoImageRoute(env, decodeURIComponent(m[1]), m[2], request); }
+  // Video-start diagnostics: each screen reports how long a video took to start after its turn
+  // (whether it was loaded in advance, the player's states with their timings, the kind of device).
+  // No personal data; the last 60 are kept, to find what holds a video back on real phones.
+  if (url.pathname === "/api/tv/diag") {
+    const KEY = "tv:diag";
+    if (request.method === "POST") {
+      const b = await request.json().catch(() => null);
+      if (b && typeof b === "object") {
+        const clean = { at: new Date().toISOString(), plat: String(b.plat || "").slice(0, 12), ch: b.ch === "v" ? "v" : "h", pre: !!b.pre, preState: Number(b.preState) || 0, preAgo: Math.round(Number(b.preAgo) || 0), rolled: !!b.rolled, muted: !!b.muted, card: Math.round(Number(b.card) || 0), timeout: !!b.timeout,
+          seq: (Array.isArray(b.seq) ? b.seq : []).slice(0, 40).map(x => [Math.round(Number(x?.[0]) || 0), Number(x?.[1]) || 0]) };
+        const row = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(KEY).first().catch(() => null);
+        let list = []; try { list = JSON.parse(row?.value || "[]"); } catch { /* fresh */ }
+        list = [clean, ...list].slice(0, 60);
+        await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(KEY, JSON.stringify(list)).run().catch(() => {});
+      }
+      return json({ ok: true }, 200, { "cache-control": "no-store" });
+    }
+    if (request.method === "GET") { const row = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(KEY).first().catch(() => null); let starts = []; try { starts = JSON.parse(row?.value || "[]"); } catch { /* none */ } return json({ starts }, 200, { "cache-control": "no-store" }); }
+  }
+  // A bulletin or segment aired by the broadcast output (the Segment & bulletin desk).
+  if (url.pathname === "/api/tv/prog/played" && request.method === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const outputOk = !!b.key && CHANNELS.includes(b.ch) && await checkKey(env, b.ch, String(b.key));
+    return json(await progPlayed(env, b, outputOk).catch(() => ({ ok: false })), 200, { "cache-control": "no-store" });
+  }
+  // An ad aired by the broadcast output (the Ad library desk counts its plays).
+  if (url.pathname === "/api/tv/ad/played" && request.method === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const outputOk = !!b.key && CHANNELS.includes(b.ch) && await checkKey(env, b.ch, String(b.key));
+    return json(await adPlayed(env, b, outputOk).catch(() => ({ ok: false })), 200, { "cache-control": "no-store" });
+  }
+  // An autopilot item the broadcast output put on air: the as-run log (src/liverundown.js).
+  if (url.pathname === "/api/tv/asrun" && request.method === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const outputOk = !!b.key && CHANNELS.includes(b.ch) && await checkKey(env, b.ch, String(b.key));
+    return json(await asrunPost(env, b, outputOk), 200, { "cache-control": "no-store" });
+  }
+  if (url.pathname === "/api/tv/avo/played" && request.method === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const outputOk = !!b.key && CHANNELS.includes(b.ch) && await checkKey(env, b.ch, String(b.key));
+    return json(await avoPlayed(env, b, outputOk), 200, { "cache-control": "no-store" });
+  }
+  if (url.pathname === "/api/tv/videos" && request.method === "GET") {
+    const { results } = await env.DB.prepare(`SELECT i.channel, i.yt_id AS id, i.title, i.thumb, i.duration, i.published_at AS publishedAt FROM tv_items i JOIN tv_sources s ON s.id=i.source_id
+      WHERE i.excluded=0 AND i.playable=1 AND s.active=1 AND i.duration>0 ORDER BY i.published_at DESC LIMIT 240`).all();
+    const seen = new Set(), videos = [];
+    for (const v of results) { if (seen.has(v.id)) continue; seen.add(v.id); videos.push({ ...v, short: v.channel === "v" && v.duration <= 180, category: categorize(v.title) }); }
+    return json({ videos }, 200, { "cache-control": "public, max-age=120" });
+  }
+  // ---- The Shorts tab: YouTube Shorts from the vertical channel's sources.
+  if (url.pathname === "/api/shorts" && request.method === "GET") return json({ shorts: await shortsList(env) }, 200, { "cache-control": "public, max-age=60" });
+  // ---- Likes for the video on air (the app player's like button). One per device, kept on the
+  // device; the server keeps the count.
+  if (url.pathname === "/api/tv/like") {
+    const id = (request.method === "GET" ? url.searchParams.get("id") : (await request.clone().json().catch(() => ({}))).id) || "";
+    if (!/^[\w-]{11}$/.test(id)) return err("Unknown video.");
+    if (request.method === "POST") {
+      const b = await request.json().catch(() => ({}));
+      await env.DB.prepare("INSERT INTO tv_likes (yt_id,n) VALUES (?,?) ON CONFLICT(yt_id) DO UPDATE SET n=MAX(0,n+excluded.n), updated_at=CURRENT_TIMESTAMP").bind(id, b.undo ? -1 : 1).run();
+    }
+    const row = await env.DB.prepare("SELECT n FROM tv_likes WHERE yt_id=?").bind(id).first();
+    return json({ id, likes: row?.n || 0 }, 200, { "cache-control": "no-store" });
+  }
+  // ---- Raisina TV (src/tvchannel.js, src/youtube.js): two channels, sources, promos, controls.
+  const tvMatch = url.pathname.match(/^\/api\/tv\/(h|v)(\/key)?$/);
+  if (tvMatch && request.method === "GET") {
+    if (tvMatch[2]) return json({ ok: await checkKey(env, tvMatch[1], url.searchParams.get("key")) }, 200, { "cache-control": "no-store" });
+    const [tvs, extras] = await Promise.all([tvState(env, tvMatch[1]), tvExtras(env).catch(() => ({}))]);
+    return json({ ...tvs, ...extras }, 200, { "cache-control": "no-cache" });
+  }
+  // ---- Polls, results boards, comments, sponsors, reports, Command Centre (src/extras.js).
+  if (/^\/api\/(polls|comments|admin\/(polls|boards|comments|sponsors|audit|nrcs))(\/|$)/.test(url.pathname)) {
+    const out = await handleExtras(request, env, url, { json, err, currentUser, isStaff, auditFn: (u, ...a) => audit(env, u, ...a) });
+    if (out) return out;
+  }
+  // ---- The live studio (src/studioapi.js): guests, rooms, the media relay.
+  if (/^\/api\/(rtc|ws\/room|studio\/guest|admin\/studio)(\/|$)/.test(url.pathname)) {
+    const out = await handleStudio(request, env, url, { json, err, currentUser, isStaff, auditFn: (u, ...a) => audit(env, u, ...a) });
+    if (out) return out;
+  }
+  // ---- The control room (src/controlroom.js): realtime control, PCR commands, Companion, rundowns, clips.
+  if (/^\/api\/(ws\/ctl|ctl|companion|admin\/(rundowns|templates|asrun|proof|clips|progs|ads|macros|companion|copy-image|inputs))(\/|$)/.test(url.pathname)) {
+    const out = await handleControlRoom(request, env, url, { json, err, currentUser, isStaff, auditFn: (u, ...a) => audit(env, u, ...a) });
+    if (out) return out;
+  }
+  // ---- The Live Rundown (src/liverundown.js): the day's 48 half-hours, the desk's changes, as-run.
+  if (url.pathname === "/api/admin/lrd" || url.pathname === "/api/admin/lrd/report") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const res = await handleLrd(request, env, url, user, { json, err, audit: (...a) => audit(env, user, ...a), settingsOf: ch => chSettings(env, ch) });
+    if (request.method === "PUT") clearTvCache();
+    return res;
+  }
+  // ---- The Headlines desk (src/headlines.js): HEADLINES at :58 and :28.
+  if (url.pathname === "/api/admin/heads/voice" && request.method === "POST") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const b = await request.json().catch(() => ({}));
+    try { const r = await headVoiceAgain(env, b.text); clearTvCache(); return json(r, 200, { "cache-control": "no-store" }); } catch (e) { return err(e.message || "Could not record it.", 400); }
+  }
+  if (url.pathname === "/api/admin/heads") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    return handleHeads(request, env, user, { json, err, audit: (...a) => audit(env, user, ...a), state: async () => { clearTvCache(); return tvState(env, "h"); } });
+  }
+  // A story the desk wrote, checked against the Editorial Charter before it is saved (any editor).
+  // ---- The Explainer desk (src/explainer.js)
+  if (url.pathname.startsWith("/api/admin/xpl")) {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    return handleXpl(request, env, url, user, { json, err, audit, ctlCommand, CHANNELS });
+  }
+  // ---- The Content Library desk (src/library.js): the last 36 hours of everything the channels can air
+  if (url.pathname.startsWith("/api/admin/library")) {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const parts = url.pathname.split("/").slice(4).map(decodeURIComponent);
+    try {
+      if (!parts.length && request.method === "GET") return json(await libraryData(env), 200, { "cache-control": "no-store" });
+      if (parts[0] === "avo" && parts[1] && request.method === "PUT") {
+        const b = await request.json().catch(() => ({}));
+        await libraryAvoKeep(env, parts[1], !!b.keep); await audit(env, user, b.keep ? "library.keep" : "library.unkeep", "avo", parts[1], {}); clearTvCache();
+        return json({ ok: true });
+      }
+      return err("Not found.", 404);
+    } catch (e) { return err(e.message); }
+  }
+  if (url.pathname.startsWith("/api/admin/channels")) {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const parts = url.pathname.split("/").slice(4).map(decodeURIComponent);   // after /api/admin/channels
+    const b = ["GET", "DELETE"].includes(request.method) ? {} : await request.json().catch(() => ({}));
+    const done = async (out = { ok: true }) => { clearTvCache(); return json(out, 200, { "cache-control": "no-store" }); };
+    try {
+      // The newsreader's voice: listen to any voice, choose the ones on air (now or from midnight).
+      if (parts[0] === "voice") { const out = await handleVoice(request, env, parts[1], b, { json, err, audit: (...a) => audit(env, user, ...a) }); if (request.method === "PUT") clearTvCache(); return out; }
+      if (!parts.length && request.method === "GET") {
+        const [h, v, sources, counts, cards, usage] = await Promise.all([chSettings(env, "h"), chSettings(env, "v"),
+          env.DB.prepare("SELECT * FROM tv_sources ORDER BY channel, kind, created_at").all().then(r => r.results),
+          env.DB.prepare("SELECT channel, COUNT(*) AS n, SUM(excluded) AS off FROM tv_items GROUP BY channel").all().then(r => r.results),
+          tvPromos(env, true), ytUsage(env)]);
+        return json({ channels: { h, v }, sources, counts, promos: cards, usage, ready: ytReady(env) }, 200, { "cache-control": "no-store" });
+      }
+      const [first, second, third] = parts;
+      // The AVO engine's log for the producer: stories, their state and every airing.
+      // The stories that can be sent to the AVO engine: the newest published ones (a search finds older).
+      if (first === "avo" && second === "stories" && request.method === "GET") {
+        const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+        const { results } = await env.DB.prepare(`SELECT a.id, a.title, a.category, a.kind, a.published_at, v.status AS avo FROM articles a LEFT JOIN avo_stories v ON v.article_id=a.id
+          WHERE a.status='published' AND a.pulled_at IS NULL AND a.lang='en' ${q ? "AND (a.title LIKE ? OR a.dek LIKE ?)" : ""} ORDER BY a.published_at DESC LIMIT 60`).bind(...(q ? [`%${q}%`, `%${q}%`] : [])).all();
+        return json({ stories: results.map(r => ({ id: r.id, title: r.title, desk: r.category, kind: r.kind, at: r.published_at, avo: r.avo || "" })) }, 200, { "cache-control": "no-store" });
+      }
+      if (first === "avo" && request.method === "GET") return json(await avoLog(env), 200, { "cache-control": "no-store" });
+      // ---- The Breaking desk (breaking.html): every breaking goes out from here, and the live split.
+      if (first === "desk" && request.method === "GET") return json(await breakingDesk(env), 200, { "cache-control": "no-store" });
+      if (first === "desk" && second === "breaking" && request.method === "POST") {
+        const chs = (Array.isArray(b.channels) ? b.channels : CHANNELS).filter(c => CHANNELS.includes(c));
+        if (!chs.length) return err("Choose a channel.");
+        let br = null;
+        try { for (const ch of chs) { br = await setBreaking(env, ch, b); await ctlCommand(env, ch, "breaking", br ? br : { clear: true }, user.display_name || user.email, "breaking").catch(() => {}); } }
+        catch (e) { return err(e.message); }
+        // One AVO story for the breaking (not one per channel), and the desk's log.
+        // (a breaking played again from the log is not made into a second AVO story)
+        const avoId = br && !b.replay ? await avoFromBreaking(env, br).catch(() => "") : "";
+        await deskLog(env, { act: br ? "breaking" : "clear", replay: !!b.replay, lines: br?.lines || [], mediaObj: br?.media || null, music: b.music !== false, text: br ? br.lines.join(" · ") : "", media: br?.media?.kind || "", channels: chs, seconds: br?.seconds || 0, by: user.display_name || user.email, at: new Date().toISOString(), avoId: avoId || "" });
+        await audit(env, user, br ? "tv.breaking" : "tv.breaking.clear", "tv", chs.join(","), br || {});
+        return done({ ok: true, breaking: br });
+      }
+      // A breaking's AVO story deleted from the desk's log.
+      if (first === "desk" && second === "avo" && third && request.method === "DELETE") {
+        await avoManualDelete(env, third);
+        const log = await deskSettings(env, "tv:breaklog", []); log.forEach(x => { if (x.avoId === third) x.avoDeleted = true; }); await putDeskSettings(env, "tv:breaklog", log);
+        await audit(env, user, "avo.delete", "avo", third, { from: "breaking desk" });
+        return done({ ok: true });
+      }
+      // BIG BREAKING over the ticker: 1 to 7 lines, on TV and/or Shorts, every 30 seconds or continuous.
+      if (first === "desk" && second === "bigbreak" && request.method === "PUT") {
+        const lines = (Array.isArray(b.lines) ? b.lines : []).map(t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 160)).filter(Boolean).slice(0, 7);
+        const on = { h: !!b.channels?.h, v: !!b.channels?.v };
+        if (b.on && !lines.length) return err("Write at least one line.");
+        if (b.on && !on.h && !on.v) return err("Choose a channel.");
+        const bb = { on: !!b.on, lines, channels: on, continuous: !!b.continuous, at: new Date().toISOString() };
+        await putDeskSettings(env, "tv:bigbreak", bb);
+        const by = user.display_name || user.email;
+        for (const ch of CHANNELS) await ctlCommand(env, ch, "bigbreak", bb.on && on[ch] ? { on: true, lines, continuous: bb.continuous, at: bb.at } : { on: false }, by, "bigbreak").catch(() => {});
+        await audit(env, user, bb.on ? "tv.bigbreak" : "tv.bigbreak.off", "tv", "", { lines: lines.length, channels: on, continuous: bb.continuous });
+        clearTvCache();
+        return done({ ok: true, bigBreak: bb });
+      }
+      if (first === "desk" && second === "live" && request.method === "PUT") {
+        try { return done(await saveLiveDesk(env, b, user)); } catch (e) { return err(e.message); }
+      }
+      // The AVO Story Desk: write, edit, take out of rotation, delete.
+      // Play an AVO story now: on the channels chosen it goes on air at once (the NEWS NOW sting,
+      // the story, its bytes), then the channel goes back to autopilot.
+      if (first === "avo" && second && third === "play" && request.method === "POST") {
+        const row = await env.DB.prepare("SELECT * FROM avo_stories WHERE article_id=?").bind(second).first();
+        if (!row || !["ready", "off"].includes(row.status)) return err("This AVO story is not ready yet.");
+        const story = screenStory(row), chs = (Array.isArray(b.channels) ? b.channels : CHANNELS).filter(c => CHANNELS.includes(c));
+        if (!chs.length) return err("Choose a channel.");
+        const dur = Math.ceil((story.secs > 0 ? Math.max(8, story.secs + 2) : 20) + 4 + (story.bytes || []).reduce((n, x) => n + 1.2 + (Number(x.secs) || 30) + 4, 0));
+        const item = { id: `avo-now:${second}`, type: "avo", title: story.title, dur, scene: itemScene({ type: "avo", title: story.title, duration: dur, data: { story, avoId: second } }) };
+        for (const ch of chs) await ctlCommand(env, ch, "rundown.load", { rundown: { id: `avo-now:${second}:${Date.now()}`, title: `AVO: ${story.title}`.slice(0, 120), items: [item] }, index: 0, auto: true }, user.display_name || user.email, "avo-now");
+        await audit(env, user, "avo.playnow", "avo", second, { channels: chs });
+        return done({ ok: true, seconds: dur });
+      }
+      if (first === "avo" && second === "send" && request.method === "POST") { try { const out = await avoFromArticle(env, String(b.id || ""), user.display_name || user.email); await audit(env, user, "avo.send", "avo", out.id, {}); clearTvCache(); return json(out); } catch (e) { return err(e.message); } }
+      if (first === "avo" && !second && request.method === "POST") { try { const out = await avoManualAdd(env, b, user.display_name || user.email); await audit(env, user, "avo.add", "avo", out.id, { title: b.title }); return json(out); } catch (e) { return err(e.message); } }
+      if (first === "avo" && second && request.method === "PUT") { try { await avoManualEdit(env, second, b); await audit(env, user, "avo.edit", "avo", second, { off: b.off }); clearTvCache(); return json({ ok: true }); } catch (e) { return err(e.message); } }
+      if (first === "avo" && second && request.method === "DELETE") { try { await avoManualDelete(env, second); await audit(env, user, "avo.delete", "avo", second, {}); clearTvCache(); return json({ ok: true }); } catch (e) { return err(e.message); } }
+      if (CHANNELS.includes(first)) {
+        if (!second && request.method === "PUT") { await saveChSettings(env, first, b); await audit(env, user, "tv.settings", "tv", first, { keys: Object.keys(b) }); return done(); }
+        // The Scheduler: cut-ins of one video or a set of videos at set times (India time).
+        if (second === "cutins" && request.method === "GET") {
+          // The cut-ins, and the videos one can schedule: this channel's shape, newest first (any age).
+          const videos = (await env.DB.prepare(`SELECT yt_id AS ytId, MAX(title) AS title, MAX(headline) AS line, MAX(duration) AS dur, MAX(published_at) AS publishedAt FROM tv_items WHERE vertical=? AND playable=1 AND excluded=0 AND duration>0 GROUP BY yt_id ORDER BY MAX(published_at) DESC LIMIT 200`).bind(first === "v" ? 1 : 0).all()).results;
+          return json({ cutins: await tvCutins(env, first, true), videos }, 200, { "cache-control": "no-store" });
+        }
+        if (second === "cutins" && !third && request.method === "POST") {
+          const ids = [...new Set((Array.isArray(b.videos) ? b.videos : []).map(x => String(x || "").trim()).filter(x => /^[\w-]{11}$/.test(x)))].slice(0, 30);
+          if (!ids.length) return err("Choose at least one video.");
+          const times = [...new Set((Array.isArray(b.times) ? b.times : String(b.times || "").split(/[\s,]+/)).map(x => String(x).trim()).filter(Boolean).map(x => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(x); return m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, "0")}:${m[2]}` : null; }))];
+          if (!times.length || times.includes(null)) return err("Give the time(s) as HH:MM, India time, e.g. 18:00, 21:30.");
+          const day = /^\d{4}-\d{2}-\d{2}$/.test(String(b.day || "")) ? b.day : "";
+          // Only videos of this channel's shape: portrait on vertical, landscape on horizontal.
+          const rows = (await env.DB.prepare(`SELECT yt_id, MAX(title) AS title, MAX(headline) AS headline, MAX(duration) AS duration, MAX(vertical) AS vertical FROM tv_items WHERE yt_id IN (${ids.map(() => "?").join(",")}) AND playable=1 GROUP BY yt_id`).bind(...ids).all()).results;
+          const byId = new Map(rows.map(r => [r.yt_id, r]));
+          const videos = [], wrong = [];
+          for (const id of ids) { const r = byId.get(id); if (!r) continue; if (!!r.vertical !== (first === "v")) { wrong.push(r.title || id); continue; } videos.push({ ytId: id, title: String(r.title || "").slice(0, 300), line: String(r.headline || "").slice(0, 300), dur: Number(r.duration) || 0 }); }
+          if (!videos.length) return err(wrong.length ? `Those videos are ${first === "v" ? "landscape; the vertical channel plays only portrait videos" : "portrait; the horizontal channel plays only landscape videos"}.` : "Those videos are not on the channel yet. Add their link under Sources first.");
+          const id = randomId();
+          await env.DB.prepare("INSERT INTO tv_cutins (id,channel,title,videos,times,day,active) VALUES (?,?,?,?,?,?,1)").bind(id, first, clean(b.title, 120) || videos[0].title.slice(0, 120), JSON.stringify(videos), JSON.stringify(times), day).run();
+          await audit(env, user, "tv.cutin.add", "tv", first, { id, times, day, n: videos.length });
+          return done({ ok: true, id, skipped: wrong.length });
+        }
+        if (second === "cutins" && third && request.method === "PUT") { await env.DB.prepare("UPDATE tv_cutins SET active=? WHERE id=? AND channel=?").bind(b.active ? 1 : 0, third, first).run(); await audit(env, user, "tv.cutin.active", "tv", first, { id: third, active: !!b.active }); return done(); }
+        if (second === "cutins" && third && request.method === "DELETE") { await env.DB.prepare("DELETE FROM tv_cutins WHERE id=? AND channel=?").bind(third, first).run(); await audit(env, user, "tv.cutin.delete", "tv", first, { id: third }); return done(); }
+        if (second === "key" && request.method === "POST") { const key = await newOutputKey(env, first); await audit(env, user, "tv.key", "tv", first, {}); return done({ ok: true, key }); }
+        if (second === "breaking" && request.method === "POST") { const br = await setBreaking(env, first, b); if (br) await avoFromBreaking(env, br).catch(() => {}); await ctlCommand(env, first, "breaking", br ? br : { clear: true }, user.display_name || user.email, "breaking").catch(() => {}); await audit(env, user, br ? "tv.breaking" : "tv.breaking.clear", "tv", first, br || {}); return done({ ok: true, breaking: br }); }
+        if (second === "items" && request.method === "GET") {
+          const { results } = await env.DB.prepare("SELECT i.yt_id AS ytId,i.title,i.duration,i.thumb,i.published_at AS publishedAt,i.excluded,i.keep,i.evergreen,i.playable,s.title AS source FROM tv_items i LEFT JOIN tv_sources s ON s.id=i.source_id WHERE i.channel=? ORDER BY i.published_at DESC LIMIT 400").bind(first).all();
+          return json({ items: results }, 200, { "cache-control": "no-store" });
+        }
+        if (second === "items" && third && request.method === "PUT") {
+          if ("excluded" in b) await env.DB.prepare("UPDATE tv_items SET excluded=? WHERE channel=? AND yt_id=?").bind(b.excluded ? 1 : 0, first, third).run();
+          if ("keep" in b) await env.DB.prepare("UPDATE tv_items SET keep=? WHERE channel=? AND yt_id=?").bind(b.keep ? 1 : 0, first, third).run();
+          if ("evergreen" in b) await env.DB.prepare("UPDATE tv_items SET evergreen=? WHERE channel=? AND yt_id=?").bind(b.evergreen ? 1 : 0, first, third).run();
+          return done(); }
+      }
+      if (first === "refresh" && request.method === "POST") return done({ ok: true, ...(await refreshSources(env, { force: true, channel: CHANNELS.includes(b.channel) ? b.channel : null })) });
+      if (first === "sources") {
+        if (request.method === "POST") {
+          // A Facebook live video: kept as given (fb:<link>), on screen through Facebook's player.
+          // Facebook does not say when a live starts or ends, so it counts as broadcasting while
+          // it is on air.
+          const fb = String(b.ref || "").trim().match(/^https:\/\/(?:www\.|m\.|web\.)?(?:facebook\.com|fb\.watch)\/\S+$/i);
+          if (fb) {
+            const ch = CHANNELS.includes(b.channel) ? b.channel : null; if (!ch) return err("Choose the horizontal or the vertical channel.");
+            const fid = randomId();
+            await env.DB.prepare("INSERT INTO tv_sources (id,channel,kind,yt_id,title,live_now) VALUES (?,?,?,?,?,1)").bind(fid, ch, "live", `fb:${fb[0].slice(0, 600)}`, clean(b.title, 200) || "Facebook live").run()
+              .catch(e => { throw new Error(/UNIQUE/.test(e.message) ? "That live is already on this channel." : e.message); });
+            await audit(env, user, "tv.source.add", "tv_source", fid, { ch, kind: "live", fb: true });
+            return done({ ok: true, id: fid });
+          }
+          const ch = CHANNELS.includes(b.channel) ? b.channel : null, ref = parseYouTubeRef(b.ref);
+          if (!ch) return err("Choose the horizontal or the vertical channel.");
+          if (!ref) return err("Paste a YouTube channel, playlist, video, Short or live address.");
+          // A playlist is never a live, even with Live ticked.
+          let kind = ref.kind === "playlist" ? "playlist" : b.kind === "live" || ref.kind === "live" ? "live" : ref.kind, id = randomId();
+          // Shorts and videos only from the Raisina Wire channel; lives from any channel.
+          if (kind !== "live") {
+            if (!ytReady(env)) return err("Add the YouTube key first: it is needed to check the channel.");
+            if (await ownerOf(env, ref) !== (await ownChannel(env)).id) return err(NOT_OWN);
+          }
+          if (ref.kind === "channel") {
+            // A whole channel: its Shorts (vertical), its long videos (horizontal), or its live.
+            if (!ytReady(env)) return err("Add the YouTube key first: a channel address needs it.");
+            const added = await addChannelSource(env, ch, ref, { title: clean(b.title, 200), live: kind === "live" || ref.tab === "live" || ref.tab === "streams" });
+            id = added.id; kind = added.kind;
+          } else await env.DB.prepare("INSERT INTO tv_sources (id,channel,kind,yt_id,title) VALUES (?,?,?,?,?)").bind(id, ch, kind, ref.id, clean(b.title, 200) || (kind === "playlist" && ytReady(env) ? await playlistTitle(env, ref.id) : "")).run()
+            .catch(e => { throw new Error(/UNIQUE/.test(e.message) ? "That source is already on this channel." : e.message); });
+          await audit(env, user, "tv.source.add", "tv_source", id, { ch, kind, yt: ref.id });
+          if (ytReady(env)) { const src = await env.DB.prepare("SELECT * FROM tv_sources WHERE id=?").bind(id).first(); await refreshSource(env, src).catch(e => env.DB.prepare("UPDATE tv_sources SET last_error=? WHERE id=?").bind(String(e.message).slice(0, 200), id).run()); }
+          return done({ ok: true, id });
+        }
+        if (second && request.method === "DELETE") { await env.DB.batch([env.DB.prepare("DELETE FROM tv_items WHERE source_id=?").bind(second), env.DB.prepare("DELETE FROM tv_sources WHERE id=?").bind(second)]); await audit(env, user, "tv.source.delete", "tv_source", second, {}); return done(); }
+        if (second && request.method === "PUT") {
+          const src = await env.DB.prepare("SELECT * FROM tv_sources WHERE id=?").bind(second).first();
+          if (!src) return err("Not found.", 404);
+          // One live on air per channel.
+          if (b.onAir) await env.DB.prepare("UPDATE tv_sources SET on_air=0 WHERE channel=?").bind(src.channel).run();
+          // Straight to air: read the live's state now rather than at the next ten-minute refresh.
+          if (b.onAir && src.kind === "live" && ytReady(env) && !String(src.yt_id).startsWith("fb:")) await refreshSource(env, src).catch(() => {});
+          await env.DB.prepare("UPDATE tv_sources SET active=?, on_air=?, title=?, keep_all=? WHERE id=?").bind(b.active === undefined ? src.active : b.active ? 1 : 0, b.onAir === undefined ? src.on_air : b.onAir ? 1 : 0, b.title !== undefined ? clean(b.title, 200) : src.title, b.keepAll === undefined ? src.keep_all || 0 : b.keepAll ? 1 : 0, second).run();
+          await audit(env, user, b.onAir !== undefined ? (b.onAir ? "tv.live.on" : "tv.live.off") : "tv.source.edit", "tv_source", second, b);
+          return done();
+        }
+      }
+      if (first === "promos") {
+        if (request.method === "POST") {
+          let image = String(b.image || "").trim();
+          if (!/^\/media\/[\w.-]+$/.test(image)) image = await copyImage(env, image, user.id);
+          const { n } = await env.DB.prepare("SELECT COALESCE(MAX(sort),0)+1 AS n FROM tv_promos").first();
+          await env.DB.prepare("INSERT INTO tv_promos (id,title,image_url,seconds,sort) VALUES (?,?,?,?,?)").bind(randomId(), clean(b.title, 120), image, Math.max(3, Math.min(30, parseInt(b.seconds, 10) || 8)), n).run();
+          return done();
+        }
+        if (second && request.method === "DELETE") { await env.DB.prepare("DELETE FROM tv_promos WHERE id=?").bind(second).run(); return done(); }
+        if (second && request.method === "PUT") {
+          const p = await env.DB.prepare("SELECT * FROM tv_promos WHERE id=?").bind(second).first();
+          if (!p) return err("Not found.", 404);
+          await env.DB.prepare("UPDATE tv_promos SET active=?, seconds=?, sort=? WHERE id=?").bind(b.active === undefined ? p.active : b.active ? 1 : 0, b.seconds ? Math.max(3, Math.min(30, parseInt(b.seconds, 10) || p.seconds)) : p.seconds, b.sort ?? p.sort, second).run();
+          return done();
+        }
+      }
+      return err("Not found.", 404);
+    } catch (e) { return err(e.message); }
+  }
+
   // ---- Raisina TV (src/channel.js): the channel, its ticker, ads and the break-in switch
   if (url.pathname === "/api/tv" && request.method === "GET") {
     const lang = reqLang(url);
@@ -1805,6 +2183,22 @@ async function scheduled(env) {
   await step("Raisina TV actions", () => dispatchTv(env));
   // Raisina Wire, the daily magazine: drafted four hours ahead, published at its time.
   await step("magazine", () => magazineStep(env));
+  // ---- The broadcast control room (src/tvchannel.js and the desks), each step on its own.
+  await step("newsreader voice", () => applyVoice(env));
+  await step("tv sources", () => refreshSources(env));               // YouTube sources, each at most every ten minutes
+  await step("tv headlines", () => videoHeadlines(env));              // one line per new video for "up next"
+  await step("bulletin pictures", () => bulletinImages(env));         // free-licence photos for the bulletin
+  await step("market brief", () => marketBrief(env));
+  await step("bulletin voices", async () => prepareBulletinVoices(env, (await tvState(env, "h")).bulletin));
+  await step("brand film", () => seedBrandFilm(env));
+  await step("tv links", () => prepareLinks(env));
+  await step("headline voices", async () => prepareHeadVoices(env, (await tvState(env, "h")).heads?.items || []));
+  await step("avo engine", () => avoStep(env));
+  await step("content library", () => libraryPurge(env));
+  await step("rundowns", () => rundownHousekeeping(env));
+  await step("rundown cues", () => rundownCues(env, (ch, cmd, args) => ctlCommand(env, ch, cmd, args, "Bulletin producer", "rundown")));
+  await step("clips", () => clipHousekeeping(env));
+  await step("programmes", () => progHousekeeping(env));
   // The wire desk: approved outlets → reports and briefs in English, Hindi and Bengali.
   await step("wire desk", () => runWireDesk(env, { onAlert: a => storyAlert(env, null, null, { ...a, status: "published", kind: "article", published_at: new Date().toISOString() }) }));
 }
@@ -1851,6 +2245,7 @@ export default {
     }
     try {
       if (url.pathname.startsWith("/media/")) return await serveMedia(request, env, ctx);
+      if (url.pathname.startsWith("/clips/")) return await serveClip(request, env, ctx);
       if (url.pathname === "/robots.txt") return robots(request, env);
       if (url.pathname === "/privacy.html" || url.pathname === "/terms.html") return Response.redirect(new URL(url.pathname.replace(".html", ""), request.url).toString(), 301);
       if (url.pathname === "/sitemap.xml" && env.DB) return await sitemap(request, env, ensureSchema);
@@ -1862,3 +2257,57 @@ export default {
     return new Response("Raisina Wire assets are not built. Run npm run build.", { status: 503 });
   }
 };
+
+// The owner: the administrator account of ADMIN_EMAIL only.
+function isOwner(env, user) { return !!user && user.role === "admin" && String(user.email || "").trim().toLowerCase() === String(env.ADMIN_EMAIL || "").trim().toLowerCase(); }
+const clean = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+/* ---------- The Breaking desk (breaking.html, src/breakingdesk.js) ----------
+   Every breaking goes out from here (both channels or one), with its log. The live desk: the
+   YouTube lives (add one, cut it on air, back to the running order), and the live split: the live
+   at 60 and the desk's pointers at 40 (up to 24, in eight sets of three, each set put live or
+   taken off; the sets on air take turns on screen). Pointers and the split are kept in settings
+   (key tv:livedesk) and sent to each channel's realtime state, so a change is on screen in a second. */
+async function deskSettings(env, key, fallback) {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first().catch(() => null);
+  try { return r ? JSON.parse(r.value) : fallback; } catch { return fallback; }
+}
+async function putDeskSettings(env, key, v) {
+  await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key, JSON.stringify(v)).run();
+}
+async function deskLog(env, row) {
+  const log = await deskSettings(env, "tv:breaklog", []);
+  log.unshift(row); await putDeskSettings(env, "tv:breaklog", log.slice(0, 300));
+}
+const LIVE_DESK = { sets: [], every: 10, split: { h: false, v: false } };
+async function liveDesk(env) {
+  const d = await deskSettings(env, "tv:livedesk", LIVE_DESK);
+  return { ...LIVE_DESK, ...d, split: { ...LIVE_DESK.split, ...(d.split || {}) } };
+}
+// What goes on screen: the sets put live, each of up to three pointers.
+const liveSets = d => (d.sets || []).filter(x => x.live).map(x => (x.points || []).map(t => String(t || "").trim()).filter(Boolean).slice(0, 3)).filter(x => x.length);
+async function breakingDesk(env) {
+  const [desk, log, lives, h, v, bigBreak] = await Promise.all([liveDesk(env), deskSettings(env, "tv:breaklog", []),
+    env.DB.prepare("SELECT id, channel, yt_id, title, live_now, on_air, live_video, last_error, last_refresh FROM tv_sources WHERE kind='live' AND active=1 ORDER BY created_at DESC").all().then(r => r.results).catch(() => []),
+    chSettings(env, "h"), chSettings(env, "v"), deskSettings(env, "tv:bigbreak", null)]);
+  const cur = s => s.breaking && Date.now() - Date.parse(s.breaking.at) < ((s.breaking.total || s.breaking.seconds) + 90) * 1000 ? s.breaking : null;
+  return { desk, log, lives, breaking: { h: cur(h), v: cur(v) }, bigBreak };
+}
+async function saveLiveDesk(env, b, user) {
+  const d = await liveDesk(env);
+  if (b.sets !== undefined) {
+    if (!Array.isArray(b.sets)) throw new Error("Pointers are missing.");
+    const sets = b.sets.slice(0, 8).map((x, i) => ({ id: String(x?.id || `s${i + 1}`).slice(0, 20), live: !!x?.live,
+      points: (Array.isArray(x?.points) ? x.points : []).slice(0, 3).map(t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 160)) }));
+    if (sets.reduce((n, x) => n + x.points.filter(Boolean).length, 0) > 24) throw new Error("At most 24 pointers.");
+    d.sets = sets;
+  }
+  if (b.every !== undefined) d.every = Math.max(6, Math.min(30, Math.round(Number(b.every) || 10)));
+  if (b.title !== undefined) d.title = String(b.title || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (b.split) for (const ch of CHANNELS) if (b.split[ch] !== undefined) d.split[ch] = !!b.split[ch];
+  await putDeskSettings(env, "tv:livedesk", d);
+  const sets = liveSets(d), by = user.display_name || user.email;
+  for (const ch of CHANNELS) await ctlCommand(env, ch, "split", d.split[ch] ? { on: true, every: d.every, sets, title: d.title || "" } : { on: false }, by, "split").catch(() => {});
+  await audit(env, user, "tv.livedesk", "tv", "", { split: d.split, sets: sets.length });
+  clearTvCache();
+  return { ok: true, desk: d };
+}
