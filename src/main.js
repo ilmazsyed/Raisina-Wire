@@ -2347,6 +2347,8 @@ async function installPWA() {
 }
 // The automatic offer waits while Raisina TV is playing, and comes once it stops or is paused.
 function offerInstall(opts) { if (tvBusy()) setTimeout(() => offerInstall(opts), 15e3); else showInstallSheet(opts); }
+// Raisina TV starting while the offer is open: the offer steps aside, and comes back afterwards.
+document.addEventListener("tvchange", () => { const sh = $("#installSheet"); if (sh && !sh.hidden && tvBusy()) { sh.hidden = true; setTimeout(() => offerInstall(), 15e3); } });
 window.addEventListener("beforeinstallprompt", e => {
   e.preventDefault();
   state.installPrompt = e;

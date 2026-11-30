@@ -854,6 +854,7 @@ async function startTV() {
   syncInput();
   if (inputOn) return; // a live input is on air: viewers join it straight away
   if (fresh && !(feed.force && Date.now() - Date.parse(feed.force.at) < 120e3)) opener(); else introStory(0);
+  document.dispatchEvent(new CustomEvent("tvchange")); // on air now (pop-ups step aside)
 }
 export function stopTV() {
   if (!root) return;
