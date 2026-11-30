@@ -2211,3 +2211,39 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .rw-desk b{font:700 16px var(--serif,Newsreader,Georgia,serif);color:var(--tone)}.rw-desk small{color:var(--muted,#667);font-size:12px}
 @media (max-width:980px){.rw-top{grid-template-columns:1fr}.rw-desks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rw-break[hidden]{display:none}
+/* The home page's Raisina TV window (the channel itself plays on /tv, src/tv.js). */
+.rw-tvp{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;color:#fff;text-decoration:none;background:radial-gradient(120% 90% at 78% 30%,#7d0a14 0%,#3a0610 34%,#0b0f1e 70%,#05070f 100%)}
+.rw-tvp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:bx-ken 14s ease-out both}
+.rw-tvp-shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(7,10,18,.92),rgba(7,10,18,.15) 55%,rgba(7,10,18,.45))}
+.rw-tvp-live{position:absolute;top:14px;left:14px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;background:#e0262f;font:800 12px var(--mono);letter-spacing:.14em}
+.rw-tvp-live .pulse{width:8px;height:8px;border-radius:50%;background:#fff;animation:blink 1.2s infinite}
+.rw-tvp-logo{position:absolute;top:12px;right:14px;display:flex;align-items:center;gap:8px;font:700 18px var(--serif)}.rw-tvp-logo em{font-style:normal;color:var(--gold)}
+.rw-tvp-logo .brand-mark{font-size:34px}
+.rw-tvp-play{position:absolute;left:50%;top:46%;width:74px;height:74px;margin:-37px 0 0 -37px;display:grid;place-items:center;border-radius:50%;background:#e0262f;box-shadow:0 0 0 10px rgba(224,38,47,.25),0 16px 40px -10px rgba(0,0,0,.7);transition:transform .2s}
+.rw-tvp-play svg{width:34px;height:34px;margin-left:4px}.rw-tvp:hover .rw-tvp-play{transform:scale(1.08)}
+.rw-tvp-now{position:absolute;left:18px;right:18px;bottom:16px;display:flex;flex-direction:column;gap:4px}
+.rw-tvp-now small{align-self:flex-start;padding:3px 8px;background:#fff;color:#c8141f;font:800 11px var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.rw-tvp-now b{font:500 clamp(18px,2.2vw,28px)/1.15 var(--serif)}
+/* Raisina TV: the market board, the weather and AVO stories (src/tv.js), in the studio look. */
+.sq-mkt,.sq-wx{background:#070a14}
+.sq-mkt .bx-mkts{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4cqw}
+.sq-mkt .bx-mkts.mk-4,.sq-mkt .bx-mkts.mk-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sq-mkt .bx-mkt{padding:1.8cqw 2cqw;background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03));backdrop-filter:blur(4px)}
+.sq-mkt .bx-mkt b{font-size:clamp(16px,3.4cqw,60px)}.sq-mkt .bx-mkt em{font-size:clamp(10px,1.5cqw,26px)}
+.mk-note{font:700 clamp(8px,.95cqw,16px) var(--mono);letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.55);opacity:0;animation:nu-fade .6s .9s forwards}
+.wx-body{flex:1;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.6fr);gap:3cqw;align-items:center}
+.wx-main{display:flex;flex-direction:column;gap:.6cqw;opacity:0;animation:bx-row .6s .2s cubic-bezier(.2,.9,.2,1) forwards}
+.wx-main small{font:800 clamp(10px,1.5cqw,26px) var(--mono);letter-spacing:.2em;text-transform:uppercase;color:#ffb3aa}
+.wx-main b{font:600 clamp(48px,13cqw,240px)/.9 var(--display);color:#fff;text-shadow:0 .6cqw 3cqw rgba(224,38,47,.45)}
+.wx-main em{font:500 clamp(12px,2cqw,34px)/1.2 var(--serif);font-style:normal;color:rgba(255,255,255,.88)}
+.wx-cities{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.1cqw}
+.wx-city{display:flex;flex-direction:column;gap:.4cqw;padding:1.2cqw 1.3cqw;background:rgba(255,255,255,.06);border-top:.3cqw solid #e0262f;opacity:0;animation:bx-row .5s calc(.35s + var(--i) * .08s) forwards}
+.wx-city small{font:700 clamp(8px,1cqw,17px) var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.wx-city b{font:600 clamp(16px,3cqw,52px)/1 var(--display)}.wx-city em{font:500 clamp(8px,1cqw,17px) var(--sans);font-style:normal;opacity:.7}
+.sq-avo{background:#05070f;overflow:hidden}
+.av-img{position:absolute;inset:-6%;background:#111 center/cover no-repeat;animation:bx-ken 12s ease-out both}
+.av-shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,7,15,.95),rgba(5,7,15,.55) 38%,rgba(5,7,15,0) 70%),linear-gradient(90deg,rgba(90,6,14,.55),transparent 55%)}
+.av-text{position:absolute;z-index:2;left:6.2cqw;right:6.2cqw;bottom:8cqw;display:flex;flex-direction:column;gap:1.3cqw}
+.av-h{font:600 clamp(18px,4cqw,72px)/1.08 var(--serif);color:#fff;max-width:78cqw;opacity:0;animation:bx-row .7s .45s cubic-bezier(.2,.9,.2,1) forwards;text-shadow:0 .3cqw 1.6cqw rgba(0,0,0,.6)}
+.av-d{font:500 clamp(11px,1.8cqw,30px)/1.35 var(--sans);color:rgba(255,255,255,.85);max-width:70cqw;opacity:0;animation:nu-fade .7s 1.1s forwards;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (max-width:760px){.wx-body{grid-template-columns:1fr;gap:2cqw}.wx-cities{grid-template-columns:repeat(4,minmax(0,1fr))}.wx-main b{font-size:clamp(36px,14cqw,90px)}.av-text{bottom:10cqw}}

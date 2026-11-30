@@ -514,6 +514,7 @@ async function tvFeed(env, ctx, lang) {
   ]);
   const markets = await cached("markets", 45e3, marketBoard).catch(() => null);
   const wire = await cached(`wire${lang}`, 90e3, () => wireIn(env, ctx, lang)).catch(() => ({ items: [] }));
+  const [wxNow, wxBrief] = await Promise.all([delhiWeather(env).catch(() => null), weatherBrief(env).catch(() => null)]);
   if (lang) { await translateFields(env, lang, playlist, ["title", "description"], { cacheOnly: true }); await translateFields(env, lang, [...live, ...liveUps], ["title", "latest", "body"], { cacheOnly: true }); }
   // Short enough for one TV line: end at a full sentence if one fits, else at a word, with "…".
   const clipText = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n), end = Math.max(c.lastIndexOf(". "), c.lastIndexOf("? "), c.lastIndexOf("! ")); return end > n * 0.5 ? c.slice(0, end + 1) : `${c.slice(0, c.lastIndexOf(" ")).replace(/[,;:\s]+$/, "")}…`; };
@@ -550,13 +551,15 @@ async function tvFeed(env, ctx, lang) {
   ].filter(x => x.text && x.at).sort(newest).slice(0, 10);
   // If the wire can't be reached, the desk's own latest stories keep the ticker running.
   if (ticker.length < 8) ticker.push(...stories.slice(0, 8).map(a => ({ kind: "story", text: a.title, href: a.href })));
+  // AVO stories: the desk's newest stories with a picture, each read over its picture.
+  const avo = stories.filter(a => okImg(a.heroUrl || a.imageUrl || a.image)).slice(0, 10).map(a => ({ title: a.title, dek: a.dek || "", category: ({ Diplomacy: "Geopolitics", Energy: "Markets", Analysis: "Geopolitics" })[a.category] || a.category || "News", img: okImg(a.heroUrl || a.imageUrl || a.image), href: a.href }));
   // The AI anchors (English channel): their intros before explainers, and their short lines.
   // An explainer made from a story Ilmaz Syed wrote is his Editor's Pick.
   let anchors = null;
   if (!lang && settings.seq.anchors !== false) {
     const srcs = playlist.map(v => String(v.mediaUrl || "").split("?")[0]).filter(Boolean);
     const picks = srcs.length ? new Set((await env.DB.prepare(`SELECT video_url FROM articles WHERE status='published' AND writer='ilmaz-syed' AND video_url IN (${srcs.map(() => "?").join(",")})`).bind(...srcs).all()).results.map(r => r.video_url)) : new Set();
-    const heads = tvHeads({ breaking: breaking.map(b => b.text), recent, sets, pinset: settings.pinset });
+    const heads = tvHeads({ breaking: breaking.map(b => b.text), recent, sets: [...sets, { items: avo.map(x => ({ text: x.title })) }], pinset: settings.pinset });
     const reads = await liveReads({ breaking: breaking.map(b => b.text), inputs: input ? [input] : [], force: settings.force, heads });
     const voiced = reads.length ? new Set((await env.DB.prepare(`SELECT key FROM tts_audio WHERE key IN (${reads.map(() => "?").join(",")})`).bind(...reads.map(r => r.id)).all()).results.map(r => r.key)) : new Set();
     // Headlines the anchor has recorded: shown text -> its read.
@@ -569,6 +572,11 @@ async function tvFeed(env, ctx, lang) {
     ads: ads.filter(a => a.src).map(a => ({ id: a.id, title: a.title, src: a.src })), breaking: breaking.map(b => b.text), ticker, recent,
     seq: settings.seq, pinset: settings.pinset?.on && settings.pinset.items.length ? settings.pinset : null, sets,
     markets: (markets?.overview || []).filter(q => q.value != null).slice(0, 8).map(q => ({ label: q.label, value: q.value, pct: q.changePct, currency: q.currency })),
+    // The market board after every bulletin: India, global, currencies and commodities.
+    marketGroups: (markets?.groups || []).filter(g => ["india", "global", "fx", "commodities"].includes(g.id)).map(g => ({ id: g.id, name: g.name, items: g.items.filter(q => q && q.value != null).slice(0, 6).map(q => ({ label: q.label, value: q.value, pct: q.changePct, currency: q.currency })) })).filter(g => g.items.length),
+    weather: wxNow && wxNow.temp != null ? { city: "New Delhi", temp: wxNow.temp, text: wxNow.text, humidity: wxNow.humidity,
+      cities: ["Mumbai", "Bengaluru", "Kolkata", "Chennai", "Hyderabad", "Srinagar", "Guwahati", "Lucknow"].map(n => (wxBrief?.places || []).find(p => p.en === n)).filter(Boolean).map(p => ({ en: p.en, t: p.temp, text: p.kindEn })) } : null,
+    avo,
     promo: [...new Set([...stories.map(a => a.heroUrl || a.imageUrl || a.image), ...playlist.map(v => v.thumbnailUrl)].filter(x => x && /^(https:|\/)/.test(x)))].slice(0, 18),
     input: input ? { id: input.id, title: input.title, ...input.source } : null,
     music: music.filter(m => m.src).map(m => ({ id: m.id, title: m.title, src: m.src })),
