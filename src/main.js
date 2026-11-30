@@ -1,7 +1,6 @@
 import "./style.css";
 import { editions, NEWSLETTER_URL, AUTHOR } from "./editions.js";
 import { initTV, dockTV, mountPreview, loadTV, tvFeed, tvBusy } from "./tv.js";
-import { mountTV as mountChannel, preloadTV } from "./tvplayer.js";
 import { tvModeHTML, mountTVMode, unmountTVMode, isSmartTV, openWatchOnTV } from "./tvmode.js";
 import { brandMark, skyline, tribar, wordmark } from "./brand.js";
 import { WRITERS, writer, setGuestWriters } from "./writers.js";
@@ -407,8 +406,6 @@ async function route({ restoreY = null } = {}) {
   let web = false; try { web = sessionStorage.getItem("rw-web") === "1"; } catch { /* private mode */ }
   if (r.page === "tv" && !r.params.get("v") && !web && isSmartTV()) return navigate("/t", { replace: true });
   if (r.page !== "t") unmountTVMode();
-  if (!["tv", "watch"].includes(r.page) && typeof watchTV !== "undefined" && watchTV) { watchTV.destroy(); watchTV = null; watchHost = null; }
-  if (r.page !== "home" && typeof homeTV !== "undefined" && homeTV) { homeTV.destroy(); homeTV = null; }
   endRead();
   if (state.pendingArticles) { state.articles = state.pendingArticles; state.pendingArticles = null; }
   hideNewPill();
@@ -481,9 +478,9 @@ function viewHome() {
   <div class="wrap home">
     <a class="rw-break" id="homeBreak" hidden></a>
     <section class="rw-top" aria-label="Raisina TV and today">
-      <div class="rw-tv"><div class="rw-tv-screen"><div class="hl-player" id="homeTV" data-no-tr></div></div>
-        <div class="rw-tv-dock"><div class="rw-tvnow" id="homeTvNow"><span class="dot-live"></span> <b>Raisina TV</b> <span class="muted">· Live bulletins, markets and the weather, round the clock</span></div>
-          <div class="rw-tv-acts"><a class="btn btn-dark" href="/tv">▶ Watch with sound</a><a class="btn btn-light" href="/tv" data-tvch="v">Shorts</a></div></div></div>
+      <div class="rw-tv"><a class="rw-tv-screen rw-tvp" id="homeTV" href="/tv" aria-label="Watch Raisina TV live" data-no-tr></a>
+        <div class="rw-tv-dock"><div class="rw-tvnow" id="homeTvNow"><span class="dot-live"></span> <b>Raisina TV</b> <span class="muted">· Bulletins every 15 minutes, markets, weather and explainers</span></div>
+          <div class="rw-tv-acts"><a class="btn btn-dark" href="/tv">▶ Watch with sound</a><a class="btn btn-light" href="/magazine">Today's magazine</a></div></div></div>
       <aside class="rw-today glass" id="homeToday" aria-label="Today"><div class="skeleton" style="height:260px"></div></aside>
     </section>
     <nav class="rw-desks" aria-label="Desks">${HOME_DESKS.map(([d, tone, sub]) => `<a class="rw-desk" href="/live/${d}" style="--tone:${tone}"><i></i><b>${esc(d === "Security" ? "Security & Crisis" : d)}</b><small>${esc(sub)}</small></a>`).join("")}</nav>
@@ -542,11 +539,15 @@ function viewHome() {
 }
 // The desks, in their colours (Raisina Wire's brand: src/brand.js).
 const HOME_DESKS = [["Geopolitics", "#0f5c8c", "India and the world's powers"], ["India", "#b4570e", "The nation"], ["World", "#2f6f4f", "Beyond our borders"], ["Markets", "#137a55", "Money, trade and energy"], ["Security", "#b8141f", "Defence, conflict and crisis"]];
-// Raisina TV on the home page (the broadcast engine, muted until the reader opens it with sound).
-let homeTV = null;
-function mountHomeChannel() {
-  const host = $("#homeTV"); if (!host) return;
-  homeTV?.destroy(); homeTV = mountChannel(host, { channel: "h", muted: true, tapUnmute: false, offscreen: true });
+// Raisina TV on the home page: the newest explainer's picture with the LIVE bug and a play
+// button; a tap opens Raisina TV on /tv with sound (src/tv.js).
+async function mountHomeChannel() {
+  const f = await loadTV().catch(() => null), host = $("#homeTV"); if (!host) return;
+  const v = f?.playlist?.[0], pic = v?.thumb || f?.avo?.[0]?.img || "";
+  host.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : ""}<span class="rw-tvp-shade"></span>
+    <span class="rw-tvp-live"><span class="pulse"></span>LIVE</span><span class="rw-tvp-logo">${brandMark()}<b>Raisina <em>TV</em></b></span>
+    <span class="rw-tvp-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span>
+    ${v ? `<span class="rw-tvp-now"><small>On Raisina TV</small><b>${esc(v.title)}</b></span>` : ""}`;
 }
 // The home page's live bits (/api/home): the breaking strip, today's weather, the big cities, what's
 // on Raisina TV now and next, the open poll, the most read and the latest magazine; and the markets.
@@ -555,9 +556,6 @@ async function homeLive() {
   if (parseRoute().page !== "home") return;
   const br = $("#homeBreak");
   if (br && d?.breaking?.text) { br.hidden = false; br.href = "/tv"; br.innerHTML = `<b>BREAKING</b><span>${esc(d.breaking.text)}</span><small>${clock(d.breaking.at)} IST</small>`; }
-  const now = $("#homeTvNow"), tv = d?.tv;
-  const nx = tv?.next?.[0];
-  if (now && (tv?.now || nx)) now.innerHTML = `<span class="dot-live"></span> <b>On now</b> ${esc(tv.now?.title || "Raisina TV")}${nx ? ` <span class="muted">· Next: ${esc(nx.title)}${nx.at ? ` at ${clock(nx.at)}` : ""}</span>` : ""}`;
   const today = $("#homeToday"); if (!today) return;
   const day = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long" });
   const wx = d?.weather, cities = (d?.wxs || []).filter(c => c.en !== "New Delhi").slice(0, 6);
@@ -1967,9 +1965,9 @@ function viewWatch() {
   const popular = films.filter(m => m.plays > 0).sort((a, b) => b.plays - a.plays).slice(0, 12);
   $("#view").innerHTML = `<div class="watch">
     <section class="w-hero"><div class="wrap"><div class="tv-watch-head"><div><div class="kicker"><span class="dot-live"></span> Raisina TV</div><h1>Watch live</h1></div>
-      <div class="pill-tabs" role="tablist" aria-label="Channel">${[["h", "Raisina TV"], ["v", "Raisina Shorts"], ["x", "Explainers · Tara & Kabir"]].map(([k, l]) => `<button type="button" role="tab" data-action="tv-ch" data-ch="${k}" aria-selected="${k === tvChannel()}">${l}</button>`).join("")}</div></div>
-      ${tvChannel() === "x" ? `<div id="tvSlot" class="tv-slot"></div>` : `<div class="tv-watch-player ${tvChannel() === "v" ? "is-v" : ""}" id="tvWatch" data-no-tr></div>`}
-      <p class="muted tv-watch-note">${tvChannel() === "x" ? "Our explainers, introduced by the anchors Tara and Kabir." : "Live bulletins every 15 minutes, AVO stories, segments, the markets and the weather, round the clock."}</p><div class="w-tvon"><button type="button" class="tvon-btn" data-action="watch-on-tv"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Watch on your TV</button></div></div></section>
+      </div>
+      <div id="tvSlot" class="tv-slot"></div>
+      <p class="muted tv-watch-note">Live bulletins every 15 minutes with the markets and the weather, AVO stories, desk segments and our explainers, round the clock.</p><div class="w-tvon"><button type="button" class="tvon-btn" data-action="watch-on-tv"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Watch on your TV</button></div></div></section>
     <div class="wrap">
       ${all == null ? `<div class="skeleton" style="height:260px;margin-top:30px"></div>` : `
       <div class="w-tools"><div class="chips" role="tablist">${["All", ...cats.map(([c]) => c)].map(c => `<button class="chip" type="button" data-action="w-cat" data-cat="${esc(c)}" aria-pressed="${c === "All"}">${esc(c === "All" ? "All" : CAT_NAMES[c] || c)}</button>`).join("")}</div>
@@ -1996,23 +1994,8 @@ function viewWatch() {
     if (k >= 0) openShorts(k);
     else if (films.some(m => m.id === want)) openCinema(want, "latest");
   }
-  if (tvChannel() === "x") dockTV(); // the explainers channel with the anchors
-  else mountWatchChannel();
+  dockTV(); // the page was redrawn: put Raisina TV back in its slot
 }
-// The live channel on the Watch page (the broadcast engine, src/engine.js via src/tvplayer.js):
-// Raisina TV (16:9) or Raisina Shorts (9:16), the reader's last choice remembered.
-let watchTV = null, watchHost = null;
-const tvChannel = () => { const c = store.get("rw-tv-ch", "h"); return ["h", "v", "x"].includes(c) ? c : "h"; };
-function mountWatchChannel() {
-  const host = $("#tvWatch"); if (!host) return;
-  if (watchTV && watchHost === host) return;
-  watchTV?.destroy(); watchHost = host; host.innerHTML = "";
-  watchTV = mountChannel(host, { channel: tvChannel() === "v" ? "v" : "h" });
-}
-document.addEventListener("click", e => {
-  const b = e.target.closest("[data-action=tv-ch]"); if (!b) return;
-  store.set("rw-tv-ch", b.dataset.ch); watchTV?.destroy(); watchTV = null; watchHost = null; viewWatch();
-});
 function filterWatch(q, cat) {
   const rows = $("#wRows"), res = $("#wResults"); if (!rows) return;
   q = (q || "").trim().toLowerCase();

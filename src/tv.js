@@ -262,10 +262,10 @@ function renderTicker() {
   const br = root.querySelector(".tv-tk-break"), track = root.querySelector(".tv-tk-track");
   br.hidden = false;
   br.textContent = tr("BREAKING");
-  const label = { live: tr("LIVE"), story: "RAISINA WIRE", wire: "" };
+  const label = { live: tr("LIVE"), story: "RAISINA WIRE", wire: tr("LATEST") };
   const items = [
     ...feed.breaking.map(t => `<span class="tv-tk-item brk">${esc(t)}</span>`),
-    ...feed.ticker.map(t => `<span class="tv-tk-item ${t.kind}"${t.href ? ` data-href="${esc(t.href)}"` : ""}>${t.kind === "wire" ? `<em>${esc(t.source || "")}</em>` : `<em>${esc(label[t.kind])}</em>`}${esc(t.text)}</span>`)
+    ...feed.ticker.map(t => `<span class="tv-tk-item ${t.kind}"${t.href ? ` data-href="${esc(t.href)}"` : ""}><em>${esc(label[t.kind] || "LATEST")}</em>${esc(t.text)}</span>`)
   ].join(`<span class="tv-tk-sep" aria-hidden="true">●</span>`);
   if (track.dataset.sig === items) return;
   track.dataset.sig = items;
@@ -293,7 +293,7 @@ function mediaSession(title, art) {
 
 /* ---------- Stories and ads ---------- */
 function playStory(i) {
-  if (!feed?.playlist.length) return offAir(true);
+  if (!feed?.playlist.length) return rundown();
   idx = ((i % feed.playlist.length) + feed.playlist.length) % feed.playlist.length;
   const v = feed.playlist[idx];
   mode = "story";
@@ -323,7 +323,7 @@ async function hello(key, tok) {
   return anchor.say(h, () => tok === seqToken);
 }
 async function introStory(i) {
-  if (!feed?.playlist.length) return playStory(i);
+  if (!feed?.playlist.length) return rundown();
   const n = ((i % feed.playlist.length) + feed.playlist.length) % feed.playlist.length, v = feed.playlist[n];
   const it = anchorsOn() && feed.anchors.intros?.[v.id];
   if (!it) return playStory(n);
@@ -374,9 +374,18 @@ async function advance() {
     sinceFull = 0;
     if (s.stinger !== false) await stinger(tok);
     if (bulletin) await countdown(tok);
-    else if (s.promo !== false) await promo(tok);
+    else if (s.promo !== false && fullCursor % 2 === 0) await promo(tok);
+    else await avoBlock(tok, 2);
     if (s.news !== false) await newsUpdate(tok, bulletin);
-  } else await shortTransition(tok, next);
+    // The markets after every bulletin and every News Update; the weather after every bulletin.
+    if (tok === seqToken) await marketBoard(tok);
+    if (tok === seqToken && (bulletin || fullCursor % 2)) await weatherSeg(tok);
+    fullCursor++;
+  } else {
+    // Between explainers: an AVO story, then the short transition into the next one.
+    if (feed.avo?.length) await avoBlock(tok, 1);
+    if (tok === seqToken) await shortTransition(tok, next);
+  }
   if (tok === seqToken && sincePoster >= 2) await posterIdent(tok);
   if (tok !== seqToken) return;
   if (feed.ads.length && sinceAd >= feed.every * 60) return startBreak();
@@ -488,14 +497,16 @@ async function countdown(tok) {
   for (let n = 5; n >= 1; n--) { const b = seqEl().querySelector(".cd-n"); if (b) { b.textContent = n; b.classList.remove("tick"); void b.offsetWidth; b.classList.add("tick"); } if (!await wait(1000, tok)) break; }
   stop(0.4);
 }
-let forceBulletin = false;
+let forceBulletin = false, fullCursor = 0, avoCursor = 0;
+// Bulletins every quarter of an hour (:00, :15, :30, :45 IST), at the first break after it.
+const slotNow = () => { const d = new Date(Date.now() + 5.5 * 3600e3); return d.getUTCHours() * 4 + Math.floor(d.getUTCMinutes() / 15); };
 function bulletinDue() {
   if (forceBulletin) { forceBulletin = false; return true; }
-  const d = new Date(Date.now() + 5.5 * 3600e3), h = d.getUTCHours(), m = d.getUTCMinutes();
-  if (h !== lastBulletin && m < 20) { lastBulletin = h; return true; }
+  const k = slotNow();
+  if (k !== lastBulletin) { lastBulletin = k; return true; }
   return false;
 }
-const hourLabel = () => { const h = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(); return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`; };
+const hourLabel = () => { const k = slotNow(), h = Math.floor(k / 4), m = (k % 4) * 15; return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 // News Update: a title card, then 3–5 full-screen sets of five headlines, one topic each.
 function pickSets() {
   const s = feed.seq || {}, want = s.sets || 3, out = [];
@@ -612,12 +623,75 @@ async function shortTransition(tok, next) {
   if (v === "coming") showSeq("coming", `<span class="cm-img"${bg(next?.thumb)}></span><span class="cm-shade"></span><span class="cm-text"><span class="cm-k">${esc(tr("Coming up"))}</span><span class="cm-cat">${cat}</span><b>${title}</b></span>${DOME("cm-dome")}`);
   if (v === "flash") {
     const heads = shuffle(feed.ticker.filter(t => t.kind !== "live")).slice(0, 3);
-    showSeq("flash", `${heads.map((h, k) => `<span class="fl-h" style="--i:${k}"><small>${esc(h.source || "Raisina Wire")}</small><b>${esc(h.text)}</b></span>`).join("")}<span class="fl-next" style="--i:3"><small>${esc(tr("Next"))} · ${cat}</small><b>${title}</b></span>`);
+    showSeq("flash", `${heads.map((h, k) => `<span class="fl-h" style="--i:${k}"><small>Raisina Wire</small><b>${esc(h.text)}</b></span>`).join("")}<span class="fl-next" style="--i:3"><small>${esc(tr("Next"))} · ${cat}</small><b>${title}</b></span>`);
   }
   if (v === "ident") showSeq("ident", `${TRI}<span class="id-mark">${DOME("id-dome")}<b>RAISINA <em>TV</em></b><span>${esc(tr("India’s strategic briefing"))} · ${esc(clockNow())} IST</span></span><span class="id-next"><small>${esc(tr("Next"))}</small>${title}</span>`);
   if (v === "slash") showSeq("slash", `<span class="sl-a"></span><span class="sl-b"></span><span class="sl-c"></span><span class="sl-text"><span class="sl-cat">${cat}</span><b>${title}</b></span>`);
   reveal();
   await wait(ms, tok); stop(0.5);
+}
+/* ---------- Bulletin segments: the markets, the weather, AVO stories ---------- */
+const num = (v, d) => Number(v).toLocaleString(LOCALE, { maximumFractionDigits: d });
+const mktTile = (q, k) => `<span class="bx-mkt" style="--i:${k}"><small>${esc(q.label)}</small><b>${num(q.value, q.value < 100 ? 2 : 0)}</b><em class="${q.pct >= 0 ? "up" : "down"}">${q.pct >= 0 ? "▲" : "▼"} ${Math.abs(q.pct ?? 0).toFixed(2)}%</em></span>`;
+const segHead = (seg, topic, prog = "") => `<span class="bx-head"><span class="bx-strap"><span class="bx-seg">${esc(seg)}</span><span class="bx-topic">${esc(topic)}</span></span>${prog ? `<span class="bx-prog">${prog}</span>` : ""}</span>`;
+// The market board: India, global markets, currencies and commodities, a screen each.
+async function marketBoard(tok) {
+  const groups = (feed.marketGroups || []).filter(g => g.items.length >= 2);
+  if (!groups.length && !(feed.markets?.length >= 4)) return;
+  const screens = groups.length ? groups : [{ name: tr("Markets"), items: feed.markets }];
+  const per = 6500, stop = score({ bed: (screens.length * per) / 1000 + 1 });
+  for (let i = 0; i < screens.length; i++) {
+    const g = screens[i], prog = screens.map((_, k) => `<i class="${k < i ? "done" : k === i ? "on" : ""}"${k === i ? ` style="--t:${per}ms"` : ""}></i>`).join("");
+    if (!await swapSeq(tok, "mkt", `${STUDIO}<span class="bx-panel wide">${segHead(tr("MARKETS"), g.name === "India" ? tr("India markets") : g.name, prog)}
+      <span class="bx-mkts mk-${Math.min(g.items.length, 6)}">${g.items.map(mktTile).join("")}</span>
+      <span class="mk-note">${esc(clockNow())} IST · ${esc(tr("Delayed quotes"))}</span></span>`)) return stop(0.3);
+    if (!await wait(per, tok)) return stop(0.3);
+  }
+  stop(0.6);
+}
+// The weather: New Delhi large, then the big cities.
+async function weatherSeg(tok) {
+  const w = feed.weather; if (!w) return;
+  const stop = score({ bed: 8 });
+  if (!await swapSeq(tok, "wx", `${STUDIO}<span class="bx-panel wide">${segHead(tr("WEATHER"), tr("India today"))}
+    <span class="wx-body"><span class="wx-main"><small>${esc(w.city)}</small><b>${w.temp}°</b><em>${esc(w.text)}${w.humidity != null ? ` · ${esc(tr("humidity"))} ${w.humidity}%` : ""}</em></span>
+      <span class="wx-cities">${(w.cities || []).slice(0, 8).map((c, k) => `<span class="wx-city" style="--i:${k}"><small>${esc(c.en)}</small><b>${c.t}°</b><em>${esc(c.text || "")}</em></span>`).join("")}</span></span>
+    <span class="mk-note">${esc(dateNow())}</span></span>`)) return stop(0.3);
+  await wait(8000, tok); stop(0.6);
+}
+// AVO stories: the story's picture full screen, slowly moving, with its desk, headline and
+// summary; the anchor reads the headline over it when it is recorded.
+async function avoBlock(tok, n = 1) {
+  const list = feed.avo || []; if (!list.length) return;
+  for (let k = 0; k < n && tok === seqToken; k++) {
+    const a = list[avoCursor++ % list.length];
+    const stop = score({ bed: 9 });
+    if (!await swapSeq(tok, "avo", `<span class="av-img"${bg(a.img)}></span><span class="av-shade"></span>
+      <span class="av-text"><span class="bx-strap"><span class="bx-seg">RAISINA WIRE</span><span class="bx-topic">${esc(a.category === "Security" ? "Security & Crisis" : a.category)}</span></span>
+        <b class="av-h">${esc(a.title)}</b>${a.dek ? `<span class="av-d">${esc(a.dek)}</span>` : ""}</span>`)) return stop(0.3);
+    const read = feed.anchors?.reads?.[a.title];
+    if (read && anchorsOn() && engaged && wantSound) { await wait(600, tok); if (!await anchor.say({ text: a.title, audio: read }, () => tok === seqToken)) return stop(0.3); await wait(1500, tok); }
+    else if (!await wait(Math.min(11000, 5000 + (a.title.length + a.dek.length) * 25), tok)) return stop(0.3);
+    stop(0.5);
+  }
+}
+// With no explainers on air the channel runs its own news round the clock: the bulletin (or a
+// News Update), the markets, the weather, AVO stories and the ident, again and again.
+async function rundown() {
+  const tok = ++seqToken; mode = "seq"; video.pause();
+  root.querySelector(".tv-lower").hidden = true; root.querySelector(".tv-ad").hidden = true;
+  while (tok === seqToken && !feed?.playlist.length) {
+    const bulletin = bulletinDue();
+    await stinger(tok);
+    if (bulletin) await countdown(tok);
+    if (tok === seqToken) await newsUpdate(tok, bulletin);
+    if (tok === seqToken) await marketBoard(tok);
+    if (tok === seqToken) await weatherSeg(tok);
+    if (tok === seqToken) await avoBlock(tok, 3);
+    if (tok === seqToken) await posterIdent(tok);
+    if (!feed?.avo?.length && !feed?.sets?.length && tok === seqToken) await wait(5000, tok);
+  }
+  if (tok === seqToken && feed?.playlist.length) introStory(0);
 }
 // The Raisina TV ident: the channel poster (its anchors, "The world. Decoded."), pushing in
 // slowly with a sheen across it, about 2.6 s between the wipes. When TV starts it comes after the
@@ -766,7 +840,7 @@ export async function dockTV() {
 let starting = null;
 async function startTV() {
   startedAt = Date.now();
-  lastBulletin = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(); // no bulletin the moment TV opens
+  lastBulletin = slotNow(); // no bulletin the moment TV opens
   await load();
   if (!feed || !feed.on) return offAir(true);
   offAir(false);
