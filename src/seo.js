@@ -138,7 +138,7 @@ async function pageFor(path, url, env, o, lang = "en") {
     const here = prefixed(lang, a.href);
     return {
       alternates: versions, inLanguage: LOCALES[lang],
-      title: `${a.title} · ${SITE}`, ogTitle: a.title, description, image, type: "article",
+      title: `${a.title} · ${SITE}`, ogTitle: a.title, description, image, shareCard: lang === "en" ? `${o}/og/${encodeURIComponent(a.slug)}.jpg` : undefined, type: "article",
       article: { published: a.publishedAt, modified: a.updatedAt || a.publishedAt, section: a.category, author: w.name, tags: [a.topic, a.category].filter(Boolean) },
       ld: [{ "@context": "https://schema.org", "@graph": [
         { "@type": a.kind === "edition" ? "AnalysisNewsArticle" : "NewsArticle", "@id": `${o}${here}#article`, mainEntityOfPage: `${o}${here}`, url: `${o}${here}`,
@@ -299,7 +299,8 @@ export async function renderPage(request, env, ensureSchema) {
   const alternates = page.alternates || (page.canonicalPath ? [] : ["en", ...LANGS]);
   const canonical = o + (page.canonicalPath || (full === "/" ? "/" : full));
   const hreflang = alternates.length > 1 ? [...alternates.map(l => `<link rel="alternate" hreflang="${LOCALES[l]}" href="${esc(o + prefixed(l, path))}">`), `<link rel="alternate" hreflang="x-default" href="${esc(o + path)}">`] : [];
-  const image = page.image || `${o}${OG_IMAGE[lang]}`, card = !page.image;
+  // A story's own share card (src/ogcard.js, 1200×630), else its photo, else the site's card.
+  const image = page.shareCard || page.image || `${o}${OG_IMAGE[lang]}`, card = !page.image || !!page.shareCard;
   const head = [
     `<link rel="canonical" href="${esc(canonical)}">`,     `<link rel="alternate" type="application/rss+xml" title="Raisina Wire latest reporting" href="${o}/feed.xml">`, ...hreflang,
     ...(lang !== "en" ? [`<meta property="og:locale" content="${LOCALES[lang].replace("-", "_")}">`] : []),
@@ -323,7 +324,7 @@ export async function renderPage(request, env, ensureSchema) {
     .on('meta[property="og:type"]', set("content", page.type || "website"))
     .on('meta[property="og:image"]', set("content", image))
     .on('meta[name="twitter:image"]', set("content", image))
-    .on('meta[property="og:image:alt"]', set("content", card ? OG_ALT[lang] : page.ogTitle || page.title))
+    .on('meta[property="og:image:alt"]', set("content", card && !page.shareCard ? OG_ALT[lang] : page.ogTitle || page.title))
     .on('meta[property="og:image:width"]', { element(el) { if (!card) el.remove(); } })
     .on('meta[property="og:image:height"]', { element(el) { if (!card) el.remove(); } })
     .on('meta[name="robots"]', set("content", page.noindex ? "noindex" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"))

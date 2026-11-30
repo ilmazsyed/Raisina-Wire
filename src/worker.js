@@ -70,6 +70,9 @@ import { handleHeads, prepareHeadVoices, headVoiceAgain } from "./headlines.js";
 import { handleLrd, asrunPost, upNext } from "./liverundown.js";
 import { applyVoice, handleVoice } from "./voicelab.js";
 import { handleStudio } from "./studioapi.js";
+import { indexNow } from "./indexnow.js";
+import { briefStep, briefState, briefPick, saveBriefRules, sendBrief, telegramConnect, telegramHook, ownerTelegram } from "./ownerbrief.js";
+import { ogRoute, renderCards } from "./ogcard.js";
 import { handleExtras, tvExtras, weather as delhiWeather, weatherBrief } from "./extras.js";
 import { rundownHousekeeping, rundownCues } from "./rundown.js";
 import { shortsList, CHANNELS, tvSettings as chSettings, saveTvSettings as saveChSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins } from "./tvchannel.js";
@@ -753,7 +756,7 @@ async function api(request, env, ctx) {
     const token = b64(crypto.getRandomValues(new Uint8Array(32))).replace(/[+/=]/g, c => ({"+":"-","/":"_","=":""}[c]));
     const tokenHash = await sha256(token), expires = Math.floor(Date.now()/1000) + 60*60*24*14;
     await env.DB.prepare("INSERT INTO sessions (token_hash,user_id,expires_at) VALUES (?,?,?)").bind(tokenHash,row.id,expires).run();
-    return json({ ok:true, user:{ id:row.id,email:row.email,displayName:row.display_name,role:row.role } }, 200, { "set-cookie":cookie("rw_session",token,60*60*24*14), "cache-control":"no-store" });
+    return json({ ok:true, user:{ id:row.id,email:row.email,displayName:row.display_name,role:row.role,owner:isOwner(env,row) } }, 200, { "set-cookie":cookie("rw_session",token,60*60*24*14), "cache-control":"no-store" });
   }
 
   if (url.pathname === "/api/auth/logout" && request.method === "POST") {
@@ -764,7 +767,7 @@ async function api(request, env, ctx) {
 
   if (url.pathname === "/api/auth/me" && request.method === "GET") {
     const user = await currentUser(request,env);
-    return json({ user: user ? { id:user.id,email:user.email,displayName:user.display_name,role:user.role } : null },200,{ "cache-control":"no-store" });
+    return json({ user: user ? { id:user.id,email:user.email,displayName:user.display_name,role:user.role,owner:isOwner(env,user) } : null },200,{ "cache-control":"no-store" });
   }
 
   if (url.pathname === "/api/auth/me" && request.method === "PUT") {
@@ -1928,7 +1931,39 @@ async function api(request, env, ctx) {
     await audit(env, user, "alerts.daily", "settings", "daily_alerts", { on: b.daily !== false });
     return json({ ok: true }, 200, { "cache-control": "no-store" });
   }
+  // ---- The owner's Desk Brief (src/ownerbrief.js; the app's /mybrief page). Owner only.
+  if (url.pathname === "/api/telegram/hook" && request.method === "POST") return telegramHook(request, env);
+  if (url.pathname.startsWith("/api/owner/brief")) {
+    const user = await currentUser(request, env);
+    if (!isOwner(env, user)) return err("Not available.", 403);
+    const out = x => json(x, 200, { "cache-control": "no-store" });
+    if (url.pathname === "/api/owner/brief" && request.method === "GET") return out(await briefState(env));
+    const b = await request.json().catch(() => ({}));
+    try {
+      if (url.pathname === "/api/owner/brief/pick" && request.method === "POST") return out({ ok: true, draft: await briefPick(env, b) });
+      if (url.pathname === "/api/owner/brief/rules" && request.method === "POST") { const r = await saveBriefRules(env, b); await audit(env, user, "owner.brief-rules", "settings", "brief:rules", r); return out({ ok: true, rules: r }); }
+      if (url.pathname === "/api/owner/brief/send" && request.method === "POST") {
+        const st = await briefState(env), d = st.draft ? { ...st.draft, confirmed: true } : null;
+        const r = await sendBrief(env, Date.now(), st.next.h, d);
+        if (st.draft) await env.DB.prepare("DELETE FROM settings WHERE key='brief:draft'").run();
+        return out({ ok: true, ...r });
+      }
+      if (url.pathname === "/api/owner/brief/telegram" && request.method === "POST") {
+        if (b.test) return out({ ok: await ownerTelegram(env, "<b>Raisina Wire desk brief</b>\nTest: Telegram is connected.") });
+        if (b.disconnect) { await env.DB.prepare("DELETE FROM settings WHERE key='tg:chat'").run(); return out({ ok: true }); }
+        return out(await telegramConnect(env, url.origin));
+      }
+    } catch (e) { return err(e.message || "Failed.", 400); }
+    return err("Not found.", 404);
+  }
   if (url.pathname === "/api/alerts/latest" && request.method === "GET") {
+    // The owner's own alerts (the Desk Brief, src/ownerbrief.js) come first on their devices.
+    if (request.headers.get("cookie")?.includes("rw_session")) {
+      const user = await currentUser(request, env).catch(() => null);
+      const own = isOwner(env, user) && await env.DB.prepare("SELECT value FROM settings WHERE key='owner_alert'").first().catch(() => null);
+      let oa = null; try { oa = own ? JSON.parse(own.value) : null; } catch { /* none */ }
+      if (oa && Date.now() - Date.parse(oa.at) < 5 * 60e3) return json({ alert: { title: oa.title, body: oa.body, url: oa.url, createdAt: oa.at } }, 200, { "cache-control": "no-store" });
+    }
     const a = await env.DB.prepare("SELECT title,body,url,created_at AS createdAt FROM alerts ORDER BY created_at DESC LIMIT 1").first();
     return json({ alert: a || null }, 200, { "cache-control": "no-store" });
   }
@@ -2224,6 +2259,12 @@ async function scheduled(env) {
   await step("clips", () => clipHousekeeping(env));
   await step("programmes", () => progHousekeeping(env));
   // The wire desk: approved outlets → reports and briefs in English, Hindi and Bengali.
+  // New and changed stories announced to Bing and the other IndexNow engines (src/indexnow.js).
+  await step("indexnow", () => indexNow(env));
+  // The owner's Desk Brief: the draft, the brief at 11, 2, 5, 7 and 9, big stories between.
+  await step("desk brief", () => briefStep(env));
+  // Share cards for new stories (src/ogcard.js).
+  await step("share cards", () => renderCards(env, env.SITE_URL));
   await step("wire desk", () => runWireDesk(env, { onAlert: a => storyAlert(env, null, null, { ...a, status: "published", kind: "article", published_at: new Date().toISOString() }) }));
 }
 // 9 am and 9 pm India time, every day (unless switched off in the control room).
@@ -2270,6 +2311,7 @@ export default {
     try {
       if (url.pathname.startsWith("/media/")) return await serveMedia(request, env, ctx);
       if (url.pathname.startsWith("/clips/")) return await serveClip(request, env, ctx);
+      if (url.pathname.startsWith("/og/") && env.DB) { await ensureSchema(env); const r = await ogRoute(url, env); if (r) return r; }
       if (url.pathname === "/robots.txt") return robots(request, env);
       if (url.pathname === "/privacy.html" || url.pathname === "/terms.html") return Response.redirect(new URL(url.pathname.replace(".html", ""), request.url).toString(), 301);
       if (url.pathname === "/sitemap.xml" && env.DB) return await sitemap(request, env, ensureSchema);

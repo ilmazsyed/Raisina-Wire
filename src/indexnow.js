@@ -2,7 +2,7 @@
 // Seznam, Naver…) within minutes, instead of waiting for them to crawl the sitemap. Google does
 // not use IndexNow; it reads the sitemaps (robots.txt) and Search Console.
 // The key is public by design: it is served at /<key>.txt to prove the site is ours.
-export const INDEXNOW_KEY = "96cfde195e5efc48c8c1ea5d700fa1c8";
+export const INDEXNOW_KEY = "bb4c68c95a4c80e1f124ddc408c3477e";   // public/bb4c68c95a4c80e1f124ddc408c3477e.txt
 const get = async (env, k) => (await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(k).first().catch(() => null))?.value || "";
 const put = (env, k, v) => env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(k, v).run();
 
@@ -17,7 +17,7 @@ export async function indexNow(env) {
     .bind(now.toISOString(), since, since).all().catch(() => ({ results: [] }));
   await put(env, "indexnow_at", now.toISOString());
   if (!results.length) return { sent: 0 };
-  const urls = results.flatMap(r => ["", "/en", "/hi"].filter(p => !String(r.hidden_langs || "").split(",").includes(p.slice(1) || "bn")).map(p => `${o}${p}/article/${encodeURIComponent(r.slug)}`)).slice(0, 100);
+  const urls = results.flatMap(r => ["", "/hi", "/bn"].filter(p => !String(r.hidden_langs || "").split(",").includes(p.slice(1) || "en")).map(p => `${o}${p}/article/${encodeURIComponent(r.slug)}`)).slice(0, 100);
   const res = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "content-type": "application/json; charset=utf-8" },
     body: JSON.stringify({ host: new URL(o).host, key: INDEXNOW_KEY, keyLocation: `${o}/${INDEXNOW_KEY}.txt`, urlList: urls }), signal: AbortSignal.timeout(10000) }).catch(() => null);
   return { sent: urls.length, status: res?.status || 0 };
