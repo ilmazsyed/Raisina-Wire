@@ -9,12 +9,14 @@
 // Telegram (optional, free): a bot made with @BotFather; its token as the Worker secret
 // TELEGRAM_BOT_TOKEN; the owner connects their chat from /mybrief (a one-time code).
 import { sendPush } from "./push.js";
-import { bulletinRank, deskKey } from "./labels.js";
 
 export const BRIEF_HOURS = [11, 14, 17, 19, 21];
 const IST = 5.5 * 3600e3;
-const DEFAULT_RULES = { counts: { wb: 3, in: 3, world: 3, dev: 4 }, follow: [], mute: [] };
-const SECTIONS = { wb: "Security & diplomacy", in: "India's politics", world: "World", dev: "Developing stories" };
+// Raisina Wire's desks, in the brief's order, and the developing stories (more than one source,
+// or moved on since they were first published).
+const DEFAULT_RULES = { counts: { geo: 3, in: 3, mkt: 2, sec: 3, world: 2, dev: 3 }, follow: [], mute: [] };
+const SECTIONS = { geo: "Geopolitics", in: "India", mkt: "Markets", sec: "Security & Crisis", world: "World", dev: "Developing stories" };
+const secOf = c => ({ Geopolitics: "geo", Diplomacy: "geo", Analysis: "geo", India: "in", Markets: "mkt", Energy: "mkt", Security: "sec", World: "world" })[c] || "dev";
 const get = async (env, key, d) => { const r = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first().catch(() => null); try { return r ? JSON.parse(r.value) : d; } catch { return d; } };
 const put = (env, key, v) => env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key, JSON.stringify(v)).run();
 const bn = n => String(n);
@@ -42,12 +44,12 @@ export async function saveBriefRules(env, b) {
 async function candidates(env, since) {
   const { results } = await env.DB.prepare(`SELECT a.id, a.slug, a.title, a.dek, a.category, a.published_at, a.updated_at, COALESCE(MAX(j.sources),1) AS sources
     FROM articles a LEFT JOIN wire_jobs j ON j.article_id=a.id
-    WHERE a.status='published' AND a.lang='en' AND a.pulled_at IS NULL AND (a.published_at>=? OR a.updated_at>=?)
+    WHERE a.status='published' AND a.pulled_at IS NULL AND (a.published_at>=? OR a.updated_at>=?)
     GROUP BY a.id ORDER BY a.published_at DESC LIMIT 200`).bind(since, since).all().catch(() => ({ results: [] }));
   return results.map(r => {
-    const text = `${r.title} ${r.dek || ""}`, pri = bulletinRank(r.category, text), dk = deskKey(r.category, text);
+    const text = `${r.title} ${r.dek || ""}`;
     const moved = r.updated_at && Date.parse(r.updated_at) - Date.parse(r.published_at) > 10 * 60e3 && r.updated_at >= since;
-    return { id: r.id, slug: r.slug, title: r.title, desk: r.category, pri, dk, sources: r.sources || 1, at: r.published_at, moved: !!moved, text };
+    return { id: r.id, slug: r.slug, title: r.title, desk: r.category, home: secOf(r.category), sources: r.sources || 1, at: r.published_at, moved: !!moved, text };
   });
 }
 // The desk's choice: the follow list first in its section, then by outlets and freshness.
@@ -60,10 +62,8 @@ export async function autoBrief(env, since) {
   const by = f => all.filter(f).sort((a, b) => score(b) - score(a));
   const used = new Set(), take = (list, n, sec) => list.filter(x => !used.has(x.id)).slice(0, n).map(x => (used.add(x.id), { ...x, sec }));
   const items = [
-    ...take(by(x => x.pri === 0 || x.pri === 1), rules.counts.wb, "wb"),
-    ...take(by(x => x.pri === 2), rules.counts.in, "in"),
-    ...take(by(x => x.dk === "world" || x.dk === "bangladesh"), rules.counts.world, "world"),
-    ...take(by(x => (x.sources >= 3 || x.moved || follows(x)) && x.pri <= 6), rules.counts.dev, "dev")
+    ...["geo", "in", "mkt", "sec", "world"].flatMap(k => take(by(x => x.home === k), rules.counts[k], k)),
+    ...take(by(x => x.sources >= 3 || x.moved || follows(x)), rules.counts.dev, "dev")
   ];
   return items.map(({ text, ...x }) => x);
 }
@@ -77,7 +77,7 @@ export async function ownerPush(env, { title, body = "", url = "/mybrief" }) {
   await put(env, "owner_alert", { title: String(title).slice(0, 140), body: String(body).slice(0, 240), url, at: new Date().toISOString() });
   const u = await ownerUser(env); if (!u) return 0;
   const { results } = await env.DB.prepare("SELECT endpoint FROM push_subscriptions WHERE user_id=? LIMIT 10").bind(u.id).all().catch(() => ({ results: [] }));
-  const subject = env.SITE_URL || "mailto:alerts@rashtrix.invalid";
+  const subject = env.SITE_URL || "mailto:alerts@raisinawire.invalid";
   const out = await Promise.all(results.map(s => sendPush(env, s.endpoint, subject)));
   return out.filter(x => x === "ok").length;
 }
@@ -98,7 +98,7 @@ export async function telegramConnect(env, origin) {
   return { ready: true, link: `https://t.me/${me.result.username}?start=${code}`, bot: me.result.username };
 }
 async function hookSecret(env) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`rashtrix-tg|${env.TELEGRAM_BOT_TOKEN}`));
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`raisina-tg|${env.TELEGRAM_BOT_TOKEN}`));
   return [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 export async function telegramHook(request, env) {
@@ -179,7 +179,7 @@ async function bigStories(env, nowMs, dayStart) {
   if (nowMs - (big.last || 0) < 15 * 60e3) return {};
   const rules = await briefRules(env);
   const xs = (await candidates(env, new Date(nowMs - 20 * 60e3).toISOString())).filter(x => !big.sent.includes(x.id) && !rules.mute.some(w => x.text.includes(w)));
-  const pick = xs.find(x => rules.follow.some(w => x.text.includes(w))) || xs.filter(x => (x.pri <= 2 && x.sources >= 3) || ((x.dk === "world" || x.dk === "bangladesh") && x.sources >= 5)).sort((a, b) => b.sources - a.sources)[0];
+  const pick = xs.find(x => rules.follow.some(w => x.text.includes(w))) || xs.filter(x => (["geo", "in", "sec"].includes(x.home) && x.sources >= 3) || x.sources >= 5).sort((a, b) => b.sources - a.sources)[0];
   if (!pick) return {};
   await put(env, "brief:big", { sent: [pick.id, ...big.sent].slice(0, 200), last: nowMs });
   await ownerPush(env, { title: "Big news", body: pick.title, url: `/article/${encodeURIComponent(pick.slug)}` });
@@ -201,6 +201,7 @@ export async function briefState(env, nowMs = Date.now()) {
 }
 // The owner's picks for the next brief (from the Desk Brief page or a story's tools).
 export async function briefPick(env, b, nowMs = Date.now()) {
+  if (!b?.add && !b?.remove && b?.confirm === undefined) throw new Error("Nothing to change.");
   const st = await briefState(env, nowMs);
   let draft = st.draft;
   if (!draft) {
@@ -211,8 +212,7 @@ export async function briefPick(env, b, nowMs = Date.now()) {
     if (!draft.items.some(x => x.id === b.add)) {
       const a = await env.DB.prepare("SELECT id, slug, title, category, published_at, dek FROM articles WHERE id=? OR slug=?").bind(b.add, b.add).first();
       if (!a) throw new Error("Story not found.");
-      const text = `${a.title} ${a.dek || ""}`, pri = bulletinRank(a.category, text), dk = deskKey(a.category, text);
-      draft.items.push({ id: a.id, slug: a.slug, title: a.title, desk: a.category, pri, dk, sources: 1, at: a.published_at, moved: false, sec: pri <= 1 ? "wb" : pri === 2 ? "in" : dk === "world" || dk === "bangladesh" ? "world" : "dev" });
+      draft.items.push({ id: a.id, slug: a.slug, title: a.title, desk: a.category, home: secOf(a.category), sources: 1, at: a.published_at, moved: false, sec: secOf(a.category) });
       b.add = a.id;
     }
     if (!draft.picks.includes(b.add)) draft.picks.push(b.add);

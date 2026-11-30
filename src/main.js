@@ -397,7 +397,7 @@ function interceptLinks(e) {
   a.closest("dialog")?.close();
   navigate(href);
 }
-const views = { t: viewTVMode, tv: viewTV, about: viewAbout, ...Object.fromEntries(LEGAL_ORDER.map(([k]) => [k, viewLegal])), coverage: viewCoverage, home: viewHome, editions: viewEditions, edition: viewStory, article: viewStory, author: viewAuthor, tag: viewTag, my: viewMy, read: viewExternal, live: viewLive, markets: viewMarkets, community: viewCommunity, discussion: viewDiscussion, events: viewEvents, magazine: viewMagazine, watch: viewWatch, account: viewAccount, saved: viewSaved, search: viewSearch };
+const views = { mybrief: viewMyBrief, t: viewTVMode, tv: viewTV, about: viewAbout, ...Object.fromEntries(LEGAL_ORDER.map(([k]) => [k, viewLegal])), coverage: viewCoverage, home: viewHome, editions: viewEditions, edition: viewStory, article: viewStory, author: viewAuthor, tag: viewTag, my: viewMy, read: viewExternal, live: viewLive, markets: viewMarkets, community: viewCommunity, discussion: viewDiscussion, events: viewEvents, magazine: viewMagazine, watch: viewWatch, account: viewAccount, saved: viewSaved, search: viewSearch };
 const DEFAULT_TITLE = "Raisina Wire — India’s strategic briefing on geopolitics, security and markets";
 let routeSeq = 0;
 async function route({ restoreY = null } = {}) {
@@ -420,7 +420,7 @@ async function route({ restoreY = null } = {}) {
     await Promise.race([Promise.all([articlesReady, writersReady]), new Promise(res => setTimeout(res, 1200))]);
     if (!articlesSettled && ["home", "editions", "author"].includes(r.page)) state.drewWithoutArticles = true;
   }
-  if (["account", "discussion", "community", "my", "saved", "tag"].includes(r.page)) await Promise.race([userReady, new Promise(res => setTimeout(res, 2500))]);
+  if (["account", "discussion", "community", "my", "saved", "tag", "mybrief"].includes(r.page)) await Promise.race([userReady, new Promise(res => setTimeout(res, 2500))]);
   document.body.classList.toggle("is-reading", ["edition", "article", "read"].includes(r.page));
   const main = $("#view");
   main.classList.remove("view-enter"); void main.offsetWidth; main.classList.add("view-enter");
@@ -2201,7 +2201,7 @@ function showUser() {
   $("#avatarBtn").setAttribute("aria-label", `Account: ${u.displayName}`);
   const staff = ["admin", "editor"].includes(u.role);
   $("#accountMenu").innerHTML = `<div class="account-head"><b>${esc(u.displayName)}</b><span class="meta">${esc(u.role)}</span></div>
-    <a role="menuitem" href="/my">My Raisina</a><a role="menuitem" href="/saved">Saved stories</a><a role="menuitem" href="/account">My account</a><button role="menuitem" type="button" data-action="alerts">Breaking-news alerts</button>${staff ? `<a role="menuitem" href="/admin.html">Control room</a>` : ""}
+    ${u.owner ? `<a role="menuitem" href="/mybrief">Desk Brief</a>` : ""}<a role="menuitem" href="/my">My Raisina</a><a role="menuitem" href="/saved">Saved stories</a><a role="menuitem" href="/account">My account</a><button role="menuitem" type="button" data-action="alerts">Breaking-news alerts</button>${staff ? `<a role="menuitem" href="/admin.html">Control room</a>` : ""}
     <a role="menuitem" href="${NEWSLETTER_URL}" target="_blank" rel="noreferrer">Newsletter on LinkedIn ↗</a>${isStandalone() ? "" : `<button role="menuitem" type="button" data-action="install">Install the app</button>`}
     <button role="menuitem" type="button" data-action="signout">Sign out</button>`;
 }
@@ -2294,6 +2294,66 @@ function pullToRefresh() {
     if (pull() < 64) return reset();
     busy = true; el.classList.add("spin"); el.style.transform = "translate(-50%, 64px)";
     await refreshAll(); busy = false; reset();
+  });
+}
+/* ---------- The owner's Desk Brief (/mybrief; src/ownerbrief.js) ----------
+   Five times a day the major news comes to the owner's phone (and Telegram, when connected).
+   Fifteen minutes before, the draft is here: tick the stories to send, or leave it and the
+   desk's choice goes. Only the owner (ADMIN_EMAIL) sees this page. */
+async function briefAPI(action, body) {
+  const r = await fetch(`/api/owner/brief${action ? `/${action}` : ""}`, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
+  return d;
+}
+async function viewMyBrief() {
+  document.title = "Desk Brief · Raisina Wire";
+  const fail = m => { $("#view").innerHTML = `<div class="wrap"><div class="empty" style="margin-top:30px">${esc(m)}</div></div>`; };
+  if (!state.user?.owner) return fail("Not available.");
+  let s; try { s = await briefAPI(); } catch (e) { return fail(e.message); }
+  if (parseRoute().page !== "mybrief") return;
+  const items = s.draft?.items || s.preview || [], picks = new Set(s.draft?.picks || []);
+  const when = t => { try { return new Date(t).toLocaleString("en-IN", { ...IST, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+  const row = (x, pick = true) => `<div class="mb-item${picks.has(x.id) ? " on" : ""}">${pick ? `<label class="mb-check"><input type="checkbox" data-pick="${esc(x.id)}"${picks.has(x.id) ? " checked" : ""}><span></span></label>` : ""}
+    <div class="mb-text"><a href="/article/${encodeURIComponent(x.slug)}">${esc(x.title)}</a><small>${esc(when(x.at))}${x.sources >= 3 ? ` · ${x.sources} sources` : ""}${x.moved ? " · <b>updated</b>" : ""}</small></div></div>`;
+  const sections = list => Object.entries(s.sections).map(([k, label]) => { const xs = list.filter(x => x.sec === k); return xs.length ? `<h3 class="mb-sec">${esc(label)}</h3>${xs.map(x => row(x, list === items)).join("")}` : ""; }).join("");
+  const r = s.rules, tg = s.telegram;
+  $("#view").innerHTML = `<div class="wrap mybrief"><div class="page-head"><div><div class="kicker">Desk Brief</div><h1>Next brief: ${esc(s.next.label)}</h1>
+    <p>${s.draft ? "The draft is ready. Tick the stories to send; if you do not pick by the brief's time, the desk's choice goes." : "The draft is ready 15 minutes before each brief (11 am, 2 pm, 5 pm, 7 pm and 9 pm IST). This is what the desk would choose now."}</p></div></div>
+    <div class="mb-bar glass"><span>Picked: <b>${picks.size}</b>${s.draft?.confirmed ? " · Only your picks will go." : ""}</span>
+      <button class="btn btn-dark btn-sm" type="button" data-bdo="confirm"${picks.size ? "" : " disabled"}>${s.draft?.confirmed ? "Mix with the desk's choice" : "Send only my picks"}</button>
+      <button class="btn btn-red btn-sm" type="button" data-bdo="send">Send now</button></div>
+    <div class="mb-list glass">${items.length ? sections(items) : `<div class="empty">No new major stories since the last brief.</div>`}</div>
+    <details class="mb-box glass"><summary>Brief rules</summary><form id="mbRules" class="mb-rules">
+      <div class="mb-counts">${Object.entries(s.sections).map(([k, label]) => `<label><span>${esc(label)}</span><input type="number" min="0" max="8" name="c_${k}" value="${r.counts[k] ?? 0}"></label>`).join("")}</div>
+      <label>Always include stories with these words (one per line)<textarea name="follow" rows="3">${esc(r.follow.join("\n"))}</textarea></label>
+      <label>Never include stories with these words (one per line)<textarea name="mute" rows="3">${esc(r.mute.join("\n"))}</textarea></label>
+      <button class="btn btn-dark btn-sm" type="submit">Save rules</button></form></details>
+    ${tg.ready ? `<details class="mb-box glass"${tg.connected ? "" : " open"}><summary>Telegram</summary><div class="mb-tg">
+      ${tg.connected ? `<p>Connected: <b>${esc(tg.name)}</b></p><button class="btn btn-light btn-sm" type="button" data-bdo="tg-test">Send a test</button> <button class="btn btn-light btn-sm" type="button" data-bdo="tg-off">Disconnect</button>` : `<p>Get the brief on Telegram too.</p><button class="btn btn-dark btn-sm" type="button" data-bdo="tg-on">Connect Telegram</button>`}</div></details>` : ""}
+    <details class="mb-box glass"><summary>Briefs sent</summary>${s.sent.length ? s.sent.map(b => `<div class="mb-sent"><b>${esc(b.items.length ? b.items[0].title : "—")}</b><small>${esc(when(b.at))} · ${b.items.length} stories · ${esc(b.mode)}</small></div>`).join("") : `<p class="muted">None yet.</p>`}</details>
+    <p class="muted mb-note">The brief comes to this device when alerts are on and you are signed in. Big stories between briefs come at once. <button class="btn btn-light btn-sm" type="button" data-action="alerts">${ICON_BELL} Alerts</button></p></div>`;
+  const v = $("#view");
+  v.querySelectorAll("[data-pick]").forEach(c => c.addEventListener("change", async () => {
+    try { await briefAPI("pick", c.checked ? { add: c.dataset.pick } : { remove: c.dataset.pick }); } catch (e) { toast(e.message); }
+    viewMyBrief();
+  }));
+  v.querySelectorAll("[data-bdo]").forEach(b => b.addEventListener("click", async () => {
+    const d = b.dataset.bdo;
+    try {
+      if (d === "confirm") await briefAPI("pick", { confirm: !s.draft?.confirmed });
+      else if (d === "send") { if (!confirm("Send the brief now?")) return; await briefAPI("send", {}); toast("Brief sent."); }
+      else if (d === "tg-on") { const x = await briefAPI("telegram", {}); if (!x.ready) throw new Error(x.error || "Telegram is not set up yet."); window.open(x.link, "_blank"); toast("In Telegram, tap Start. Then come back here."); return; }
+      else if (d === "tg-test") { const x = await briefAPI("telegram", { test: true }); toast(x.ok ? "Test sent." : "Could not send. Connect again."); return; }
+      else if (d === "tg-off") await briefAPI("telegram", { disconnect: true });
+    } catch (e) { toast(e.message); return; }
+    viewMyBrief();
+  }));
+  $("#mbRules")?.addEventListener("submit", async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const lines = k => String(f.get(k) || "").split("\n").map(x => x.trim()).filter(Boolean);
+    try { await briefAPI("rules", { counts: Object.fromEntries(Object.keys(s.sections).map(k => [k, Number(f.get(`c_${k}`))])), follow: lines("follow"), mute: lines("mute") }); toast("Saved."); } catch (er) { toast(er.message); return; }
+    viewMyBrief();
   });
 }
 function toast(message) { const t = $("#toast"); t.textContent = message; t.classList.add("show"); clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 3200); }
