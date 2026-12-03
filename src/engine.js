@@ -2586,15 +2586,20 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     const ps = st.tv?.polls || [], id = st.ctl?.overlay?.poll;
     return (id && ps.find(p => p.id === id && p.options?.length >= 2)) || openPoll() || null;
   }
+  // The poll band: a straight band down the left; the picture eases right into a frame beside it
+  // (tv.css .pb-on), with the call to vote under it.
   function pollBandHTML(id) {
     const p = (st.tv?.polls || []).find(x => x.id === id); if (!p) return "";
     const total = p.counts.reduce((a, b) => a + b, 0), pc = i => total ? Math.round(100 * p.counts[i] / total) : 0, top = Math.max(...p.options.map((_, i) => pc(i)));
-    return `<div class="pb-band"><i class="pb-edge"></i>
-      <div class="pb-head"><span class="pb-tag"><i></i>জনমত</span><img src="${LOGO}" alt=""></div>
-      <b class="pb-q${p.question.length > 90 ? " long" : p.question.length > 55 ? " mid" : ""}">${esc(p.question)}</b>
-      <ol class="pb-opts">${p.options.slice(0, 5).map((o, i) => `<li class="${total && pc(i) === top ? "lead" : ""}" style="--i:${i};--p:${pc(i)}%"><i class="pb-fill"></i><span>${esc(o)}</span><em>${bnDigits(pc(i))}%</em></li>`).join("")}</ol>
-      <div class="pb-foot"><b>রাষ্ট্রিক্স অ্যাপে ভোট দিন</b><small>মোট ${bnDigits(total)} ভোট · এটি বৈজ্ঞানিক সমীক্ষা নয়</small></div>
-      <i class="pb-timer"></i></div>`;
+    return `<div class="pb-wrap"><div class="pb-top"></div>
+      <div class="pb-band"><i class="pb-edge"></i>
+        <span class="pb-tag"><i></i>জনমত</span>
+        <b class="pb-q${p.question.length > 90 ? " long" : p.question.length > 55 ? " mid" : ""}">${esc(p.question)}</b>
+        <ol class="pb-opts">${p.options.slice(0, 5).map((o, i) => `<li class="${total && pc(i) === top ? "lead" : ""}" style="--i:${i};--p:${pc(i)}%"><i class="pb-fill"></i><span>${esc(o)}</span><em>${bnDigits(pc(i))}%</em></li>`).join("")}</ol>
+        <small class="pb-total">মোট ${bnDigits(total)} ভোট · এটি বৈজ্ঞানিক সমীক্ষা নয়</small>
+        <div class="pb-logo"><img src="${LOGO}" alt=""><i></i></div>
+        <i class="pb-timer"></i></div>
+      <div class="pb-cta"><b>আপনার মত জানান</b><span>রাষ্ট্রিক্স অ্যাপে ভোট দিন · rashtrix.live</span></div></div>`;
   }
   function pollHTML(id, full) {
     const p = (st.tv?.polls || []).find(x => x.id === id); if (!p) return "";
@@ -2757,8 +2762,8 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       }
     }
     // The poll band (Rashtrix TV only, never on Shorts): the poll the On-air desk has put on air,
-    // or else the newest open poll, as a glass band on the left over a YouTube video, once every
-    // three minutes for ten seconds. It never shares the screen with the automatic L-band (it waits
+    // or else the newest open poll, as a straight band down the left that squeezes the YouTube
+    // video on air to the right (as the L-band does), once every three minutes for ten seconds. It never shares the screen with the automatic L-band (it waits
     // while one is on, and the L-band sits out its turn while the poll is up), a promo or an ad.
     const pl = $(".tvp-pollb");
     if (pl) {
@@ -2770,7 +2775,8 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       const html = on ? pollBandHTML(st.pollb.id) : "", key = on ? `${st.pollb.k}:${html.length}` : "";
       if (pl.dataset.k !== key) { pl.dataset.k = key; pl.hidden = !on; pl.innerHTML = html; }
       if (on) pl.classList.toggle("out", since > 10e3);
-      stage.classList.toggle("pb-on", on);
+      // (the picture eases back as the band slides out)
+      stage.classList.toggle("pb-on", on && since < 10e3);
     }
     const pb = $(".tvp-cm");
     if (pb) {
