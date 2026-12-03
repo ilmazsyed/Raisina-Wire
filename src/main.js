@@ -475,8 +475,9 @@ function wireEmpty() {
 
 /* ---------- Home ----------
    One column of purpose, top to bottom, each story once: today at a glance (date, Delhi weather,
-   the markets), the cover story with the three newest beside the latest from the wire, the
-   magazine, Raisina TV, the five desks, markets and what readers are reading, and the community. */
+   the markets); the stage: Raisina TV live beside today's magazine, then the videos and shorts;
+   the cover story with the three newest beside the latest from the wire; the five desks; markets
+   and what readers are reading; and the community. */
 const homeShown = new Set();
 function viewHome() {
   const [lead, ...rest] = stories(), next = rest.slice(0, 3);
@@ -490,6 +491,19 @@ function viewHome() {
     </section>
 
     <section id="liveBanner" class="band-tight" aria-label="Live coverage" hidden></section>
+
+    <section class="hx-stage" aria-label="Raisina TV and today's magazine">
+      <div class="hx-tv-main"><a class="hx-tv-screen" id="homeTV" href="/tv" aria-label="Watch Raisina TV live" data-no-tr></a>
+        <div class="hx-tv-cap"><div class="hx-tv-now" id="homeTvNow"><span class="hx-live"><span class="pulse"></span>Live</span><span><small class="kicker">Raisina TV</small><b>Bulletins every 15 minutes, markets, weather and explainers</b></span></div>
+          <a class="btn btn-red hx-tv-go" href="/tv">▶ Watch live</a></div></div>
+      <aside class="hx-smag glass" id="homeMag" aria-labelledby="homeMagTitle"><div class="skeleton" style="height:100%;min-height:360px"></div></aside>
+    </section>
+
+    <section class="hx-videos" aria-labelledby="homeVidTitle">
+      <div class="section-head"><h2 id="homeVidTitle">Videos</h2><a class="link-gold" href="/tv">All on Raisina TV →</a></div>
+      <div class="hx-vrail" id="homeFilms"></div>
+      <section id="shortsRail" class="shorts-rail" aria-label="Shorts" hidden></section>
+    </section>
 
     <div class="hx-lead">
       <div class="hx-main">
@@ -505,19 +519,6 @@ function viewHome() {
       </div>
       <aside class="live-rail glass" aria-label="Latest from the wire"><div class="live-title"><b><span class="dot-live"></span>Latest</b><span class="muted" style="font-size:12px" id="railUpdated"></span></div><div id="rail"></div><a class="link-gold" href="/live" style="display:block;margin-top:16px;font-size:13px">All live updates →</a></aside>
     </div>
-
-    <section class="band hx-mag" id="homeMag" aria-labelledby="homeMagTitle"><div class="skeleton" style="height:360px"></div></section>
-
-    <section class="band hx-tv" aria-labelledby="homeTvTitle">
-      <div class="section-head"><h2 id="homeTvTitle">Raisina TV</h2><a class="link-gold" href="/tv">Watch live →</a></div>
-      <div class="hx-tv-grid">
-        <div class="hx-tv-main"><a class="hx-tv-screen" id="homeTV" href="/tv" aria-label="Watch Raisina TV live" data-no-tr></a>
-          <div class="hx-tv-cap" id="homeTvNow"><span class="hx-live"><span class="pulse"></span>Live</span><span class="muted">Bulletins every 15 minutes, markets, weather and explainers</span></div></div>
-        <div class="hx-tv-side"><h3 class="hx-mag-in" style="margin-top:0">Latest explainers</h3><ol class="hx-films" id="homeFilms"></ol>
-          <div class="hx-tv-acts"><a class="btn btn-red" href="/tv">▶ Watch with sound</a><a class="btn btn-light" href="/tv#shorts">Shorts</a></div></div>
-      </div>
-      <section id="shortsRail" class="shorts-rail" aria-label="Shorts" hidden></section>
-    </section>
 
     <section class="band" aria-labelledby="homeDesksTitle"><div class="section-head"><h2 id="homeDesksTitle">The desks</h2><a class="link-gold" href="/live">Everything on the wire →</a></div><div class="topic-cols hx-desks" id="topicCols"></div></section>
 
@@ -568,20 +569,19 @@ async function homeMagazine() {
   let is = null; try { is = (await fetch(`/api/magazine${lang !== "en" ? `?lang=${lang}` : ""}`).then(r => r.ok ? r.json() : null))?.issue || null; } catch { /* none */ }
   if (parseRoute().page !== "home" || !$("#homeMag")) return;
   const c = is?.cover;
-  if (!c) { host.hidden = true; return; }
+  if (!c) { host.innerHTML = `<span class="kicker">The magazine</span><h2 id="homeMagTitle">Raisina Wire, every day</h2><p class="muted">The next issue is being put together. Read past issues on the magazine page.</p><a class="btn btn-red" href="${withLang("/magazine")}">Open the magazine</a>`; return; }
   const when = new Date(`${is.day}T00:00:00+05:30`).toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
   const inside = (is.sections || []).flatMap(sec => sec.items.map(x => ({ ...x, sec: sec.title }))).filter(x => x.id !== c.story?.id).slice(0, 6);
-  host.innerHTML = `<div class="hx-mag-panel">
-    <a class="hx-mag-cover${c.image ? "" : " plain"}" href="${withLang(`/magazine/${is.day}`)}" aria-label="Open issue ${is.number}: ${esc(c.line)}">
-      <span class="hx-mag-mast" data-no-tr lang="en">RAISINA WIRE</span><span class="hx-mag-issue">Issue ${is.number} · ${esc(when)}</span>
-      ${c.image ? `<span class="hx-mag-photo">${img(c.image, "")}</span>` : ""}
-      <span class="hx-mag-lines"><small>${esc(c.kicker || "")}</small><b>${esc(c.line)}</b>${c.sub ? `<i>${esc(c.sub)}</i>` : ""}</span>
-    </a>
-    <div class="hx-mag-body"><span class="kicker">The magazine</span><h2 id="homeMagTitle">${esc(c.line)}</h2>${c.sub ? `<p class="hx-mag-sub">${esc(c.sub)}</p>` : ""}
-      <p class="meta">Issue ${is.number} · ${esc(when)}${c.story?.credit ? ` · ${esc(c.story.credit)}` : ""}</p>
-      ${inside.length ? `<h3 class="hx-mag-in">Inside this issue</h3><ol class="hx-mag-list">${inside.map(x => `<li><a href="${withLang(x.href)}"><span class="kicker">${esc(x.sec)}</span><b>${esc(x.title)}</b></a></li>`).join("")}</ol>` : ""}
-      <div class="hx-mag-acts"><a class="btn btn-red" href="${withLang(`/magazine/${is.day}`)}">Read the issue <span aria-hidden="true">→</span></a>${c.story ? `<a class="btn btn-light" href="${withLang(c.story.href)}">The cover story</a>` : ""}<a class="link-gold" href="${withLang("/magazine")}#past">Past issues →</a></div>
-    </div></div>`;
+  host.innerHTML = `<div class="hx-smag-top">
+      <a class="hx-mag-cover${c.image ? "" : " plain"}" href="${withLang(`/magazine/${is.day}`)}" aria-label="Open issue ${is.number}: ${esc(c.line)}">
+        <span class="hx-mag-mast" data-no-tr lang="en">RAISINA WIRE</span><span class="hx-mag-issue">Issue ${is.number}</span>
+        ${c.image ? `<span class="hx-mag-photo">${img(c.image, "")}</span>` : ""}
+        <span class="hx-mag-lines"><small>${esc(c.kicker || "")}</small><b>${esc(c.line)}</b></span>
+      </a>
+      <div class="hx-smag-head"><span class="kicker">Today's magazine</span><h2 id="homeMagTitle"><a href="${withLang(`/magazine/${is.day}`)}">${esc(c.line)}</a></h2>${c.sub ? `<p>${esc(c.sub)}</p>` : ""}<span class="meta">Issue ${is.number} · ${esc(when)}</span></div>
+    </div>
+    ${inside.length ? `<h3 class="hx-mag-in">Inside this issue</h3><ol class="hx-mag-list">${inside.slice(0, 3).map(x => `<li><a href="${withLang(x.href)}"><span class="kicker">${esc(x.sec)}</span><b>${esc(x.title)}</b></a></li>`).join("")}</ol>` : ""}
+    <div class="hx-mag-acts"><a class="btn btn-red" href="${withLang(`/magazine/${is.day}`)}">Read the issue <span aria-hidden="true">→</span></a><a class="link-gold" href="${withLang("/magazine")}#past">Past issues →</a></div>`;
 }
 const EDITOR_PICKS = ["iran-500m-masterstroke", "himalayan-tunnel", "cia-invisible-front"];
 function renderBriefing() {
@@ -1833,9 +1833,9 @@ function renderHomeMedia() {
   }
   const list = $("#homeFilms");
   if (list) {
-    const films = (state.media || []).filter(isFilm).slice(0, 5);
-    list.innerHTML = films.length ? films.map(m => `<li><a href="${esc(mediaUrl(m))}"><span class="kicker">${esc(m.category || "Explainer")}</span><b>${esc(m.title)}</b></a></li>`).join("")
-      : `<li class="muted" style="font-size:14px">New explainers are added through the week.</li>`;
+    const films = (state.media || []).filter(isFilm).slice(0, 10);
+    list.innerHTML = films.length ? films.map((m, i) => `<a class="hx-vcard" href="${esc(mediaUrl(m))}"><span class="hx-vthumb">${thumbImg(thumbOf(m), i < 4)}<span class="hx-vplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span></span><span class="kicker">${esc(m.category || "Explainer")}</span><b>${esc(m.title)}</b></a>`).join("")
+      : `<p class="muted" style="font-size:14px">New explainers are added through the week.</p>`;
   }
 }
 function playInline(id) {
