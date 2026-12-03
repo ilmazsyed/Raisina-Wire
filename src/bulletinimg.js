@@ -289,17 +289,17 @@ async function ownReports(env, id) {
   return results.filter((r, i) => results.length < 2 || results.some((o, k) => k !== i && sharedKeys(r.title, o.title) >= 2));
 }
 // Verified photos for one story: { photos: [{url,page,credit}], log: [{url,ok,why}] }.
-export async function checkedPhotos(env, story, want = 6) {
+export async function checkedPhotos(env, story, want = 6, { outlets = env.BULLETIN_OUTLET_PHOTOS === "on" } = {}) {
   const storyAt = Date.parse(story.at || "") || Date.now(), photos = [], log = [], seen = new Set();
   const own = await ownReports(env, story.id);
   const about = (await englishTitle(env, story) || [story.title, ...own.map(r => r.title).filter(t => /[a-z]{3}/i.test(t)).slice(0, 2)].join(" / ")).slice(0, 400);
   const cands = [];
-  // Raisina Wire names no other outlet, on screen or in credits: the bulletin's pictures are
-  // free-licence photos (Wikimedia Commons, Openverse, below) credited to their photographers.
-  if (env.BULLETIN_OUTLET_PHOTOS === "on") for (const it of own) if (!broadcaster(it.source_name, it.url)) cands.push({ page: it.url, expect: it.title, credit: `Photo: courtesy ${pubName(it.source_name)}`, own: true });
+  // The bulletin's pictures are free-licence photos (Wikimedia Commons, Openverse, below) unless
+  // outlet photos are on; the reader site's cover and magazine pictures (storyphotos.js) use them.
+  if (outlets) for (const it of own) if (!broadcaster(it.source_name, it.url)) cands.push({ page: it.url, expect: it.title, credit: `Photo: courtesy ${pubName(it.source_name)}`, own: true });
   // Other outlets' reports on the same story (only while the image model can check them).
   const aiOn = !!env.AI && visionDaily(env) > 0;
-  if (aiOn && story.title && env.BULLETIN_OUTLET_PHOTOS === "on") {
+  if (aiOn && story.title && outlets) {
     const tried = new Set(cands.map(c => c.page)), en = /[a-z]{3}/i.test(about) ? about : "";
     const hits = [...await newsSearch(story.title).catch(() => []), ...(en ? await newsSearch(en).catch(() => []) : [])];
     for (const h of hits) {
