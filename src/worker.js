@@ -51,6 +51,7 @@ import m0048 from "../migrations/0048_rx_library.sql";
 import m0049 from "../migrations/0049_rx_explainers.sql";
 import m0050 from "../migrations/0050_rx_explainer_rotation.sql";
 import m0051 from "../migrations/0051_rx_story_lang.sql";
+import m0052 from "../migrations/0052_magazine_pool.sql";
 import { handleExplainers, loadDeskIntros } from "./explainers.js";
 import { magazineStep, readerIssue, issueList, handleMagazine } from "./magazine.js";
 import { runWireDesk, wireDeskReport, saveWireSettings, fetchSources, groupItems, writeJob, quota, wireReady } from "./wiredesk.js";
@@ -83,6 +84,7 @@ export { TvControl } from "./control.js";
 
 import { setGuestWriters, isBuiltIn } from "./writers.js";
 import { recordEvent, audienceReport, countPush } from "./audience.js";
+import { tvAudienceReport, tvLive } from "./tvaudience.js";
 import { liveResults } from "./results.js";
 import { handleTts } from "./tts.js";
 import { anchorLines, liveReads, lipLines, allLines, ANCHORS, engineOf, lineId, READ, spoken } from "./anchors.js";
@@ -142,7 +144,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051], ["0052_magazine_pool.sql", m0052]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -1340,6 +1342,7 @@ async function api(request, env, ctx) {
     const issue = await readerIssue(env, { day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "", lang: ["hi", "bn"].includes(l) ? l : "en" });
     return issue ? json({ issue }, 200, { "cache-control": "public, max-age=60" }) : json({ issue: null }, 404, { "cache-control": "no-store" });
   }
+  if (url.pathname === "/api/admin/epaper/send" && request.method === "POST") url.pathname = "/api/admin/magazine/send";
   if (url.pathname === "/api/admin/magazine" || url.pathname.startsWith("/api/admin/magazine/")) {
     const user = await currentUser(request, env);
     if (!isStaff(user)) return err("Editor access required.", 403);
@@ -1850,6 +1853,12 @@ async function api(request, env, ctx) {
     }
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   }
+  // The TV audience (src/tvaudience.js): now, today and the days chosen; "live" alone for the overview.
+  if (url.pathname === "/api/admin/audience-tv" && request.method === "GET") {
+    if (!isStaff(await currentUser(request, env))) return err("Editor access required.", 403);
+    if (url.searchParams.get("live")) return json(await tvLive(env), 200, { "cache-control": "no-store" });
+    return json(await tvAudienceReport(env, url.searchParams.get("days")), 200, { "cache-control": "no-store" });
+  }
   if (url.pathname === "/api/admin/audience" && request.method === "GET") {
     if (!isStaff(await currentUser(request, env))) return err("Editor access required.", 403);
     return json(await audienceReport(env, url.searchParams.get("days")), 200, { "cache-control": "no-store" });
@@ -2168,8 +2177,25 @@ async function api(request, env, ctx) {
   if (url.pathname === "/api/admin/members" && request.method === "GET") {
     const user=await currentUser(request,env);
     if(!allowedRoles(user,["admin"])) return err("Administrator access required.",403);
-    const rows=await env.DB.prepare("SELECT id,email,display_name AS displayName,role,created_at AS createdAt FROM users ORDER BY created_at DESC LIMIT 500").all();
-    return json({members:rows.results},200,{"cache-control":"no-store"});
+    const rows=await env.DB.prepare("SELECT id,email,display_name AS displayName,role,created_at AS createdAt FROM users WHERE email NOT LIKE 'removed-%@removed.invalid' ORDER BY created_at DESC LIMIT 500").all();
+    return json({members:rows.results.map(m=>({...m,isOwner:isOwner(env,{email:m.email,role:"admin"})})),owner:isOwner(env,user),me:user.id},200,{"cache-control":"no-store"});
+  }
+  // The owner deletes a member: signed out everywhere, never able to sign in again; their stories
+  // and bylines stay, as "Former member".
+  if (url.pathname.startsWith("/api/admin/members/") && request.method === "DELETE") {
+    const user=await currentUser(request,env);
+    if(!isOwner(env,user)) return err("Only the owner can delete members.",403);
+    const id=decodeURIComponent(url.pathname.split("/").pop());
+    const m=await env.DB.prepare("SELECT id,email,display_name FROM users WHERE id=?").bind(id).first();
+    if(!m) return err("Member not found.",404);
+    if(id===user.id||isOwner(env,{email:m.email,role:"admin"})) return err("The owner's own account cannot be deleted.");
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id),
+      env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id=?").bind(id),
+      env.DB.prepare("UPDATE users SET email=?, display_name='Former member', password_hash='', role='member' WHERE id=?").bind(`removed-${id}@removed.invalid`,id)
+    ]);
+    await env.DB.prepare("INSERT INTO audit_log (id,actor_id,action,target_type,target_id,details) VALUES (?,?,?,?,?,?)").bind(randomId(),user.id,"member.delete","user",id,JSON.stringify({name:m.display_name})).run();
+    return json({ok:true},200,{"cache-control":"no-store"});
   }
   if (url.pathname.startsWith("/api/admin/members/") && request.method === "PUT") {
     const user=await currentUser(request,env);

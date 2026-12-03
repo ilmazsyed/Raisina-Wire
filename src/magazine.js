@@ -44,6 +44,11 @@ export const publishAt = (day, time) => Date.parse(`${day}T${time}:00Z`) - IST;
 const currentDay = (time, t = Date.now()) => istDay(t);
 
 /* ---------- building an issue ---------- */
+// Stories the desks sent to the magazine (the Newsprint desk's pool) in the 30 hours before.
+async function sentIds(env, at) {
+  const { results } = await env.DB.prepare("SELECT article_id FROM magazine_pool WHERE created_at>=?").bind(nowIso(at - WINDOW).replace("T", " ").slice(0, 19)).all().catch(() => ({ results: [] }));
+  return new Set(results.map(r => r.article_id));
+}
 async function candidates(env, at) {
   const { results } = await env.DB.prepare(`SELECT id,slug,kind,title,dek,category,image_url,hero_url,published_at,origin,writer,length(body) AS len FROM articles
     WHERE status='published' AND published_at<=? AND published_at>=? ORDER BY published_at DESC LIMIT 200`).bind(nowIso(at), nowIso(at - WINDOW)).all();
@@ -51,7 +56,7 @@ async function candidates(env, at) {
 }
 // The cover story: the desk's own work first (editions and analysis), then long reports with a
 // photo, the newest breaking the ties.
-const score = (a, at) => (a.kind === "edition" ? 6 : 0) + (a.origin !== "wire" ? 3 : 0) + (a.image_url || a.hero_url ? 2 : 0) + Math.min(2, (a.len || 0) / 3000) - (at - Date.parse(a.published_at)) / (12 * 3600e3);
+const score = (a, at) => (a.sent ? 8 : 0) + (a.kind === "edition" ? 6 : 0) + (a.origin !== "wire" ? 3 : 0) + (a.image_url || a.hero_url ? 2 : 0) + Math.min(2, (a.len || 0) / 3000) - (at - Date.parse(a.published_at)) / (12 * 3600e3);
 function layout(rows, at, lead = "", removed = []) {
   const pool = rows.filter(r => !removed.includes(r.id)).sort((a, b) => score(b, at) - score(a, at));
   const cover = pool.find(r => r.id === lead) || pool[0];
@@ -69,7 +74,8 @@ export async function buildIssue(env, day, { force = false, t = Date.now() } = {
   const s = await magazineSettings(env), at = publishAt(day, s.time);
   const cur = await env.DB.prepare("SELECT * FROM magazine_issues WHERE id=?").bind(day).first();
   if (cur && (cur.status === "published" || (!force && cur.touched))) return cur;
-  const end = Math.min(t, at), rows = await candidates(env, end);
+  const end = Math.min(t, at), rows = await candidates(env, end), sent = await sentIds(env, end);
+  for (const r of rows) if (sent.has(r.id)) r.sent = true;
   const keepLead = force && cur?.touched ? cur.lead : "", removed = cur ? J(cur.removed, []) : [];
   const { lead, items } = layout(rows, end, keepLead, removed);
   const n = cur?.number || (((await env.DB.prepare("SELECT MAX(number) AS n FROM magazine_issues").first())?.n || 0) + 1);
@@ -169,6 +175,20 @@ export async function issueList(env, limit = 30) {
 /* ---------- the control room's Magazine desk: /api/admin/magazine ---------- */
 export async function handleMagazine(request, env, url, user, { json, err, audit }) {
   const s = await magazineSettings(env), parts = url.pathname.split("/").slice(4);
+  // "Send to newsprint" from the Stories, Wire, AVO and Breaking desks: a published story to the pool.
+  if (parts[0] === "send" && request.method === "POST") {
+    const b = await request.json().catch(() => ({})), id = String(b.id || "");
+    const a = id && await env.DB.prepare("SELECT id,title FROM articles WHERE id=? AND status='published'").bind(id).first();
+    if (!a) return err(b.kind === "breaking" ? "Only published stories go in the magazine. Publish this breaking as a story first, then send the story." : "Only published stories go in the magazine.");
+    await env.DB.prepare("DELETE FROM magazine_pool WHERE article_id=?").bind(id).run();
+    await env.DB.prepare("INSERT INTO magazine_pool (id,article_id,sent_by,sent_from) VALUES (?,?,?,?)").bind(crypto.randomUUID(), id, String(user.display_name || user.email || ""), clean(b.from || b.kind || "", 30)).run();
+    await audit("magazine.send", "article", id, { from: b.from || "" });
+    return json({ ok: true }, 200, { "cache-control": "no-store" });
+  }
+  if (parts[0] === "pool" && parts[1] && request.method === "DELETE") {
+    await env.DB.prepare("DELETE FROM magazine_pool WHERE id=?").bind(parts[1]).run();
+    return json({ ok: true }, 200, { "cache-control": "no-store" });
+  }
   const day = /^\d{4}-\d{2}-\d{2}$/.test(parts[0] || "") ? parts[0] : currentDay(s.time);
   const b = request.method === "GET" ? {} : await request.json().catch(() => ({}));
   if (url.pathname === "/api/admin/magazine/settings" && request.method === "PUT") {
@@ -182,7 +202,10 @@ export async function handleMagazine(request, env, url, user, { json, err, audit
     const at = publishAt(day, s.time), rows = await candidates(env, Math.min(Date.now(), at));
     const out = row ? await issueOut(env, row, "en") : null;
     return json({ settings: s, day, publishAt: nowIso(at), issue: row ? { ...out, touched: !!row.touched, approvedBy: row.approved_by, approvedAt: row.approved_at, builtAt: row.built_at, lead: row.lead, removed: J(row.removed, []), coverEdit: J(row.cover, null) } : null,
-      pool: rows.map(r => ({ id: r.id, title: r.title, category: r.category, publishedAt: r.published_at, origin: r.origin, kind: r.kind })), past: await issueList(env, 14) }, 200, { "cache-control": "no-store" });
+      pool: rows.map(r => ({ id: r.id, title: r.title, dek: r.dek || "", category: r.category, section: sectionOf(r.category), image: r.image_url || r.hero_url || "", publishedAt: r.published_at, origin: r.origin, kind: r.kind })), past: await issueList(env, 14),
+      items: row ? J(row.items, []) : [], sections: SECTIONS.map(x => ({ key: x.key, title: x.title.en })),
+      sent: (await env.DB.prepare("SELECT p.id, p.article_id AS article, p.sent_by AS sentBy, p.sent_from AS sentFrom, p.created_at AS at, a.title FROM magazine_pool p JOIN articles a ON a.id=p.article_id ORDER BY p.created_at DESC LIMIT 60").all().catch(() => ({ results: [] }))).results,
+      issues: (await env.DB.prepare("SELECT id, number, status FROM magazine_issues ORDER BY id DESC LIMIT 12").all()).results, today: currentDay(s.time) }, 200, { "cache-control": "no-store" });
   }
   let row = await env.DB.prepare("SELECT * FROM magazine_issues WHERE id=?").bind(day).first();
   const action = parts[1] || "";
@@ -212,6 +235,16 @@ export async function handleMagazine(request, env, url, user, { json, err, audit
     const c = await writeCover(env, row);
     if (!c) return err("Choose the cover story first.");
     await touch("cover=?", JSON.stringify(c));
+  } else if (action === "items") {
+    // The Newsprint desk: the stories in each section, in order (moved, reordered or removed).
+    const keys = SECTIONS.map(x => x.key), want = (Array.isArray(b.items) ? b.items : []).map(i => ({ id: String(i?.id || ""), section: keys.includes(i?.section) ? i.section : "" })).filter(i => i.id && i.section && i.id !== row.lead).slice(0, 60);
+    const ids = [...new Set(want.map(i => i.id))];
+    const ok = ids.length ? new Set((await env.DB.prepare(`SELECT id FROM articles WHERE status='published' AND id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all()).results.map(r => r.id)) : new Set();
+    const seen = new Set(), items = want.filter(i => ok.has(i.id) && !seen.has(i.id) && seen.add(i.id));
+    const gone = J(row.items, []).map(i => i.id).filter(id => !seen.has(id));
+    await touch("items=?, removed=?", JSON.stringify(items), JSON.stringify([...new Set([...J(row.removed, []).filter(x => !seen.has(x)), ...gone])]));
+  } else if (action === "approve" && b.undo) {
+    await touch("status='draft', approved_by=NULL, approved_at=NULL");
   } else if (action === "approve") {
     await touch("status='approved', approved_by=?, approved_at=?", user.display_name || user.displayName || user.email || "editor", nowIso());
   } else if (action === "publish") {
