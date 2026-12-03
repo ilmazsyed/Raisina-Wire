@@ -11,7 +11,8 @@
 // one wrote them (Gemini's free tier, bound by the Editorial Charter; without it, the stories' own
 // headlines in each language).
 import { geminiJSON, wireReady } from "./wiredesk.js";
-import { genericImage, storyPath } from "./store.js";
+import { storyPath } from "./store.js";
+import { realPic } from "./storyphotos.js";
 
 const IST = 5.5 * 3600e3, DRAFT_BEFORE = 4 * 3600e3, BUILD_EVERY = 20 * 60e3, WINDOW = 30 * 3600e3;
 export const LANGS = ["en", "hi", "bn"];
@@ -89,11 +90,16 @@ export async function buildIssue(env, day, { force = false, t = Date.now() } = {
 async function stories(env, ids) {
   if (!ids.length) return new Map();
   const q = ids.map(() => "?").join(",");
-  const [{ results: rows }, { results: tr }] = await Promise.all([
+  const [{ results: rows }, { results: tr }, { results: ph }] = await Promise.all([
     env.DB.prepare(`SELECT id,slug,kind,title,dek,category,image_url,hero_url,published_at,origin,writer FROM articles WHERE id IN (${q})`).bind(...ids).all(),
-    env.DB.prepare(`SELECT ref,lang,title,dek FROM translations WHERE kind='article' AND ref IN (${q}) AND title<>'' AND status IN ('ready','manual')`).bind(...ids).all()
+    env.DB.prepare(`SELECT ref,lang,title,dek FROM translations WHERE kind='article' AND ref IN (${q}) AND title<>'' AND status IN ('ready','manual')`).bind(...ids).all(),
+    // The photo found for the story (src/storyphotos.js), when the desk gave it none of its own.
+    env.DB.prepare(`SELECT article_id, credit FROM story_photos WHERE url<>'' AND article_id IN (${q})`).bind(...ids).all().catch(() => ({ results: [] }))
   ]);
-  return new Map(rows.map(r => [r.id, { ...r, tr: Object.fromEntries(tr.filter(x => x.ref === r.id).map(x => [x.lang, { title: x.title, dek: x.dek }])) }]));
+  const photo = new Map(ph.map(p => [p.article_id, p.credit]));
+  const mine = r => realPic(r.hero_url) || realPic(r.image_url);
+  const pic = r => mine(r) || (photo.has(r.id) ? `/api/photo/${encodeURIComponent(r.id)}` : "");
+  return new Map(rows.map(r => [r.id, { ...r, pic: pic(r), credit: mine(r) ? "" : photo.get(r.id) || "", tr: Object.fromEntries(tr.filter(x => x.ref === r.id).map(x => [x.lang, { title: x.title, dek: x.dek }])) }]));
 }
 const inLang = (r, lang) => (lang !== "en" && r.tr?.[lang]) || { title: r.title, dek: r.dek };
 
@@ -157,7 +163,7 @@ export async function readerIssue(env, { day = "", lang = "en" } = {}) {
 }
 async function issueOut(env, row, lang) {
   const items = J(row.items, []), m = await stories(env, [row.lead, ...items.map(i => i.id)].filter(Boolean));
-  const card = id => { const r = m.get(id); if (!r) return null; const t = inLang(r, lang); return { id, slug: r.slug, href: storyPath(r), title: t.title, dek: t.dek || "", category: r.category, image: r.image_url || r.hero_url || genericImage(r.category), origin: r.origin, translated: lang === "en" || !!r.tr?.[lang] }; };
+  const card = id => { const r = m.get(id); if (!r) return null; const t = inLang(r, lang); return { id, slug: r.slug, href: storyPath(r), title: t.title, dek: t.dek || "", category: r.category, image: r.pic, credit: r.credit, origin: r.origin, translated: lang === "en" || !!r.tr?.[lang] }; };
   const lead = card(row.lead);
   const cover = J(row.cover, {})[lang] || J(row.cover, {}).en || null;
   return {
@@ -169,7 +175,7 @@ async function issueOut(env, row, lang) {
 export async function issueList(env, limit = 30) {
   const { results } = await env.DB.prepare("SELECT id,number,lead,cover,published_at FROM magazine_issues WHERE status='published' ORDER BY id DESC LIMIT ?").bind(limit).all();
   const m = await stories(env, results.map(r => r.lead).filter(Boolean));
-  return results.map(r => { const a = m.get(r.lead); return { day: r.id, number: r.number, line: J(r.cover, {}).en?.line || a?.title || "", image: a ? (a.image_url || a.hero_url || genericImage(a.category)) : "" }; });
+  return results.map(r => { const a = m.get(r.lead); return { day: r.id, number: r.number, line: J(r.cover, {}).en?.line || a?.title || "", image: a?.pic || "" }; });
 }
 
 /* ---------- the control room's Magazine desk: /api/admin/magazine ---------- */

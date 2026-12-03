@@ -358,6 +358,8 @@ function renderShell() {
     if (!e.target?.matches?.("img[data-hide-on-error]")) return;
     // A small thumbnail that isn't there yet: fall back to the full picture.
     if (e.target.dataset.full && !e.target.dataset.fellBack) { e.target.dataset.fellBack = "1"; e.target.src = e.target.dataset.full; return; }
+    // The cover story's photo that cannot be had: the plain cover instead of an empty frame.
+    const hero = e.target.closest(".hero"); if (hero) { hero.classList.add("no-photo"); e.target.remove(); return; }
     (e.target.closest(".thumb, .reader-hero") || e.target).classList.add("hidden");
   }, true);
 }
@@ -457,7 +459,7 @@ function watchScroll() {
 const edHref = e => e.href || `/edition/${e.slug}`;
 const wireHref = i => i.href || i.url || "/";   // (Raisina Wire's own stories)
 function edCard(e, { dek = false } = {}) {
-  return `<a class="ed-card glass" href="${edHref(e)}"><div class="thumb">${img(e.image)}</div><span class="body"><span class="kicker">${newTag(e)}${esc(e.topic)}</span><h3>${esc(e.title)}</h3>${dek ? `<p>${esc(e.dek)}</p>` : ""}<span class="meta">${esc(e.author || AUTHOR.name)} · ${shortDate(e.date)} · ${e.readMinutes} min</span></span></a>`;
+  return `<a class="ed-card glass" href="${edHref(e)}"><span class="body"><span class="kicker">${newTag(e)}${esc(e.topic)}</span><h3>${esc(e.title)}</h3>${dek ? `<p>${esc(e.dek)}</p>` : ""}<span class="meta">${esc(e.author || AUTHOR.name)} · ${shortDate(e.date)} · ${e.readMinutes} min</span></span></a>`;
 }
 function marketRow(q) {
   const ch = quoteChange(q);
@@ -491,9 +493,9 @@ function viewHome() {
 
     <div class="lead-grid">
       <section class="side-stack" aria-label="More from Raisina Wire"><div class="kicker">Raisina Wire · Newest</div>
-        ${rest.slice(0, 3).map(e => `<a class="side-item" href="${edHref(e)}"><div class="thumb">${img(e.image)}</div><span class="kicker">${newTag(e)}${esc(e.topic)}</span><h3>${esc(e.title)}</h3><span class="meta">${esc(e.author)} · ${shortDate(e.date)}</span></a>`).join("")}
+        ${rest.slice(0, 3).map(e => `<a class="side-item" href="${edHref(e)}"><span class="kicker">${newTag(e)}${esc(e.topic)}</span><h3>${esc(e.title)}</h3><span class="meta">${esc(e.author)} · ${shortDate(e.date)}</span></a>`).join("")}
       </section>
-      <article class="hero">${img(lead.image, "")}
+      <article class="hero${lead.image ? "" : " no-photo"}">${lead.image ? img(lead.image, "") : ""}
         <div class="hero-card glass">
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span class="tag tag-dark">Raisina Wire · Latest</span><span class="kicker">${esc(lead.topic)}</span></div>
           <h1><a href="${edHref(lead)}">${esc(lead.title)}</a></h1><p>${esc(lead.dek)}</p>
@@ -523,7 +525,7 @@ function viewHome() {
 
     <section class="band split">
       <div><div class="section-head"><h2>India &amp; the World</h2></div>
-        ${rest[7] ? `<a class="feature glass" href="${edHref(rest[7])}"><div class="thumb">${img(rest[7].image)}</div><span class="body"><span class="kicker">${esc(rest[7].topic)}</span><h3>${esc(rest[7].title)}</h3><p>${esc(rest[7].dek)}</p></span></a>` : ""}
+        ${rest[7] ? `<a class="feature glass" href="${edHref(rest[7])}"><span class="body"><span class="kicker">${esc(rest[7].topic)}</span><h3>${esc(rest[7].title)}</h3><p>${esc(rest[7].dek)}</p></span></a>` : ""}
         <div class="pair">${rest.slice(8, 10).map(e => `<a href="${edHref(e)}"><span class="kicker">${esc(e.topic)}</span><h3>${esc(e.title)}</h3><span class="meta">${esc(e.author)} · ${shortDate(e.date)}</span></a>`).join("")}</div>
       </div>
       <div class="markets-panel glass"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2>Markets</h2><a class="link-gold" href="/markets" style="font-size:13px">Full board →</a></div>
@@ -566,7 +568,7 @@ async function homeLive() {
     ${wx ? `<div class="rw-wx"><span class="rw-wx-t">${wx.temp}°</span><span><b>New Delhi</b><small>${esc(wx.text)}${wx.humidity != null ? ` · humidity ${wx.humidity}%` : ""}</small></span></div>` : ""}
     ${cities.length ? `<div class="rw-cities">${cities.map(c => `<span><b>${esc(c.en)}</b> ${c.t}°</span>`).join("")}</div>` : ""}
     ${mk.length ? `<div class="rw-mk"><div class="rw-mk-head"><span class="kicker">Markets</span><a class="link-gold" href="/markets">Market board →</a></div>${mk.map(q => { const ch = quoteChange(q); return `<a href="/markets"><span>${esc(q.label)}</span><b>${quoteValue(q)}</b><em class="${ch.cls}">${ch.text}</em></a>`; }).join("")}</div>` : ""}
-    ${mag ? `<a class="rw-mag" href="/magazine"><span class="rw-mag-cover">${img(mag.image)}<i>RAISINA WIRE</i></span><span><span class="kicker">Today's magazine</span><b>${esc(mag.line)}</b><small>Issue ${mag.number}</small></span></a>` : ""}
+    ${mag ? `<a class="rw-mag" href="/magazine"><span class="rw-mag-cover">${img(mag.image)}<i aria-hidden="true">RAISINA WIRE</i></span><span><span class="kicker">Today's magazine</span><b>${esc(mag.line)}</b><small>Issue ${mag.number}</small></span></a>` : ""}
     ${pop.length ? `<div class="rw-pop"><span class="kicker">Most read</span><ol>${pop.map(x => `<li><a href="${edHref(x)}">${esc(x.title)}</a></li>`).join("")}</ol></div>` : ""}`;
 }
 const EDITOR_PICKS = ["iran-500m-masterstroke", "himalayan-tunnel", "cia-invisible-front"];
@@ -607,7 +609,7 @@ function renderTopicCols() {
   host.innerHTML = ["Geopolitics", "India", "World", "Markets", "Security"].map(cat => {
     const list = wireItems().filter(i => i.category === cat).slice(0, 4);
     const top = list.find(i => i.image);
-    return `<div class="topic-col"><h3>${cat}<a class="link-gold" href="/live/${cat}" style="font-size:12px;letter-spacing:0;text-transform:none">More →</a></h3>${top ? `<a class="thumb" href="${wireHref(top)}" style="display:block">${img(top.image)}</a>` : ""}${list.length ? list.map(wireLink).join("") : `<p class="muted" style="font-size:14px">No ${cat.toLowerCase()} items in the last few hours.</p>`}</div>`;
+    return `<div class="topic-col"><h3>${cat}<a class="link-gold" href="/live/${cat}" style="font-size:12px;letter-spacing:0;text-transform:none">More →</a></h3>${list.length ? list.map(wireLink).join("") : `<p class="muted" style="font-size:14px">No ${cat.toLowerCase()} items in the last few hours.</p>`}</div>`;
   }).join("");
 }
 /* ---------- Community: the join band on the front page ---------- */
@@ -719,7 +721,7 @@ function viewNotFound() {
 const storyNotFound = () => { $("#view").innerHTML = `<div class="wrap"><div class="blocked glass"><h1>Story not found</h1><p class="muted">It may have been unpublished or moved.</p><div class="blocked-actions"><a class="btn btn-dark" href="/editions">See all stories</a></div></div></div>`; };
 // An edition from the copy bundled with the app, used when the reader is offline.
 function bundledStory(e, body) {
-  return { kind: "edition", slug: e.slug, href: `/edition/${e.slug}`, title: e.title, dek: e.dek, topic: e.topic, category: e.topic, image: e.image, imageUrl: e.image, heroUrl: "", heroCaption: "",
+  return { kind: "edition", slug: e.slug, href: `/edition/${e.slug}`, title: e.title, dek: e.dek, topic: e.topic, category: e.topic, image: e === editions[0] ? e.image : "", imageUrl: e === editions[0] ? e.image : "", heroUrl: "", heroCaption: "",
     publishedAt: e.date, writer: "ilmaz-syed", author: AUTHOR.name, status: "published", blocks: body?.blocks || [] };
 }
 async function viewStory(r) {
@@ -740,13 +742,13 @@ async function viewStory(r) {
   const words = blocks.reduce((n, b) => n + b.x.split(/\s+/).length, 0);
   const list = stories(), i = list.findIndex(x => x.slug === a.slug), newer = list[i - 1], older = i >= 0 ? list[i + 1] : null;
   const edition = a.kind === "edition", linkedin = edition;
-  const hero = a.heroUrl || a.imageUrl || genericImage(a.category);
+  const hero = a.heroUrl || a.imageUrl || a.image || "", credit = a.heroCaption || a.photoCredit || "";
   document.title = `${a.title} · Raisina Wire`;
   $("#view").innerHTML = `<div class="wrap">${readerBar({ badge: a.status === "published" ? (edition ? "Raisina Wire · Edition" : `Raisina Wire · ${a.category}`) : `Preview · ${a.status}`, saveItem: { href: a.href, title: a.title, source: "Raisina Wire" } })}
   <div class="reader-layout"><article class="reader-article" data-lang="${a.lang || "en"}"${lang !== "en" && (a.lang || "en") === "en" ? ' lang="en"' : ""}>
     <div class="kicker">${esc(a.topic || a.category)}</div><h1>${esc(a.title)}</h1>${a.dek ? `<p class="dek">${esc(a.dek)}</p>` : ""}${translationNote(a, original)}${correctionNote(a)}
     <div class="reader-byline"><a href="/author/${w.key}" class="byline-link"><img src="${w.photo}" alt="" class="${w.isDesk ? "desk" : ""}"><span><b>${esc(w.name)}</b><span class="muted" style="display:block;font-size:13px">${esc(w.role)}</span></span></a><span class="grow"></span><span class="meta">${a.publishedAt ? editionDate(a.publishedAt) : "Not yet published"} · ${Math.max(1, Math.round(words / 220))} min read</span></div>
-    ${a.videoUrl ? `<figure class="reader-hero reader-video"><video controls playsinline preload="metadata" src="${esc(a.videoUrl)}" poster="${esc(hero)}"></video>${a.heroCaption ? `<figcaption>${esc(a.heroCaption)}</figcaption>` : ""}</figure>` : `<figure class="reader-hero">${img(hero, a.heroCaption || "")}${a.heroCaption ? `<figcaption>${esc(a.heroCaption)}</figcaption>` : ""}</figure>`}
+    ${a.videoUrl ? `<figure class="reader-hero reader-video"><video controls playsinline preload="metadata" src="${esc(a.videoUrl)}" ${hero ? ` poster="${esc(hero)}"` : ""}></video>${a.heroCaption ? `<figcaption>${esc(a.heroCaption)}</figcaption>` : ""}</figure>` : (hero ? `<figure class="reader-hero">${img(hero, a.heroCaption || "")}${credit ? `<figcaption>${esc(credit)}</figcaption>` : ""}</figure>` : "")}
     <div class="prose dropcap">${blocks.length ? proseHTML(blocks, { pull: pullQuote(blocks) }) : `<p>This story could not be loaded.</p>`}</div>
     ${(a.tags || []).length ? `<div class="story-tags"><span class="meta">Topics</span>${a.tags.map((t, i) => `<a class="tag-chip" href="/tag/${tagSlug(t)}">${esc(a.tagLabels?.[i] || t)}</a>`).join("")}</div>` : ""}
     ${shareBlock(a.title, a.href)}
@@ -761,7 +763,7 @@ async function viewStory(r) {
     <div class="prev-next">${newer ? `<a class="glass" href="${edHref(newer)}"><span class="meta">Newer</span><b>${esc(newer.title)}</b></a>` : "<span></span>"}${older ? `<a class="glass" href="${edHref(older)}"><span class="meta">Older</span><b>${esc(older.title)}</b></a>` : ""}</div>
   </article>
   <aside class="reader-aside">${communityAside()}<div class="aside-card glass"><div class="kicker">More from Raisina Wire</div>
-    ${list.filter(x => x.slug !== a.slug).slice(0, 5).map(x => `<a class="aside-link" href="${edHref(x)}"><span class="thumb">${img(x.image)}</span><span><b>${esc(x.title)}</b><span class="meta" style="display:block;margin-top:5px;font-size:10px">${shortDate(x.date)}</span></span></a>`).join("")}
+    ${list.filter(x => x.slug !== a.slug).slice(0, 5).map(x => `<a class="aside-link" href="${edHref(x)}"><span><b>${esc(x.title)}</b><span class="meta" style="display:block;margin-top:5px;font-size:10px">${shortDate(x.date)}</span></span></a>`).join("")}
   </div></aside></div></div>`;
   countView(a);
 }
@@ -794,7 +796,7 @@ function relatedBlock(a, list) {
   const scored = list.filter(x => x.slug !== a.slug).map((x, i) => ({ x, score: (x.tags || []).filter(t => tags.has(t.toLowerCase())).length * 3 + (x.category === a.category ? 1 : 0) - i * 0.001 }))
     .filter(r => r.score > 0).sort((p, q) => q.score - p.score).slice(0, 3).map(r => r.x);
   if (!scored.length) return "";
-  return `<section class="related"><div class="kicker">Related stories</div><div class="related-grid">${scored.map(x => `<a class="related-card glass" href="${edHref(x)}"><span class="thumb">${img(x.image)}</span><span class="body"><span class="kicker">${esc(x.topic)}</span><b>${esc(x.title)}</b><span class="meta">${esc(x.author)} · ${shortDate(x.date)}</span></span></a>`).join("")}</div></section>`;
+  return `<section class="related"><div class="kicker">Related stories</div><div class="related-grid">${scored.map(x => `<a class="related-card glass" href="${edHref(x)}"><span class="body"><span class="kicker">${esc(x.topic)}</span><b>${esc(x.title)}</b><span class="meta">${esc(x.author)} · ${shortDate(x.date)}</span></span></a>`).join("")}</div></section>`;
 }
 
 /* ---------- Sharing ---------- */
@@ -1255,7 +1257,7 @@ async function viewExternal(r) {
 }
 function renderExtAside() {
   const host = $("#extAside"); if (!host) return;
-  host.innerHTML = `<div class="aside-card glass"><div class="kicker">Raisina Wire analysis</div>${stories().slice(0, 4).map(x => `<a class="aside-link" href="${edHref(x)}"><span class="thumb">${img(x.image)}</span><span><b>${esc(x.title)}</b></span></a>`).join("")}</div>
+  host.innerHTML = `<div class="aside-card glass"><div class="kicker">Raisina Wire analysis</div>${stories().slice(0, 4).map(x => `<a class="aside-link" href="${edHref(x)}"><span><b>${esc(x.title)}</b></span></a>`).join("")}</div>
   <div class="aside-card glass"><div class="kicker" style="color:var(--muted)">Latest on the wire</div>${wireItems().slice(0, 5).map(wireLink).join("") || wireEmpty()}</div>`;
 }
 
@@ -1264,7 +1266,7 @@ const CATS = ["All", "Geopolitics", "India", "World", "Markets", "Security"];
 function viewLive(r) {
   const cat = CATS.includes(r.arg) ? r.arg : "All";
   $("#view").innerHTML = `<div class="wrap">${cat === "All" ? `<section id="liveNow" class="live-now" aria-label="Live now" hidden></section>` : ""}<div class="page-head"><div><div class="kicker" style="display:flex;align-items:center;gap:8px"><span class="dot-live"></span>Latest</div><h1>${cat === "All" ? "The latest from Raisina Wire" : cat === "Security" ? "Security & Crisis" : cat}</h1><p>Every story from the Raisina Wire desk, newest first.</p></div><span class="muted" id="liveUpdated" style="font-size:13px"></span></div>
-    <div class="chips" style="margin-top:20px">${CATS.map(c => `<a class="chip" href="/live${c === "All" ? "" : `/${c}`}" aria-pressed="${c === cat}">${c}</a>`).join("")}</div>
+    <div class="chips" style="margin-top:20px">${CATS.map(c => `<a class="chip" href="/live${c === "All" ? "" : `/${c}`}"${c === cat ? ' aria-current="page"' : ""}>${c}</a>`).join("")}</div>
     <div class="live-list" id="liveList" data-cat="${cat}"></div><div class="sources" id="liveSources"></div></div>`;
   renderLiveNow(); renderLiveList();
 }
@@ -1361,7 +1363,7 @@ async function onAction(e) {
   if (a === "ics") downloadIcs(el.dataset.event);
   if (a === "install") { e.preventDefault(); installPWA(); }
   if (a === "install-open") { e.preventDefault(); openInstalledPWA(); }
-  if (a === "install-dismiss") { store.set("rw-install-dismissed", Date.now()); $("#installSheet").hidden = true; }
+  if (a === "install-dismiss") { store.set("rw-install-dismissed", Date.now()); closeInstallSheet(); }
   if (a === "update-later") $("#updateBar").hidden = true;
   if (a === "lang-later") { $("#langSuggest").hidden = true; setLanguagePreference("en"); }
   if (a === "apply-update") { waitingWorker?.postMessage({ type: "SKIP_WAITING" }); $("#updateBar").hidden = true; }
@@ -1589,10 +1591,8 @@ async function viewCoverage(r) {
 }
 
 /* ---------- Stories: editions and articles from the CMS, newest first ---------- */
-const GENERIC_ART = { security: "security", diplomacy: "diplomacy", markets: "markets", india: "india", energy: "energy" };
-const genericImage = category => `/editions/generic-${GENERIC_ART[String(category || "").toLowerCase()] || "analysis"}.webp`;
 // The bundled editions stand in until the CMS answers, and when the reader is offline.
-const EDITION_STORIES = editions.map(e => ({ kind: "edition", slug: e.slug, href: `/edition/${e.slug}`, title: e.title, dek: e.dek, topic: e.topic, date: e.date, image: e.image, readMinutes: e.readMinutes, author: AUTHOR.name, writer: "ilmaz-syed", url: e.url }));
+const EDITION_STORIES = editions.map((e, i) => ({ kind: "edition", slug: e.slug, href: `/edition/${e.slug}`, title: e.title, dek: e.dek, topic: e.topic, date: e.date, image: i === 0 ? e.image : "", readMinutes: e.readMinutes, author: AUTHOR.name, writer: "ilmaz-syed", url: e.url }));
 function stories() {
   if (!state.articles?.length) return EDITION_STORIES;
   return state.articles.map(a => ({ ...a, date: a.publishedAt, topic: a.topic || a.category }));
@@ -1715,7 +1715,7 @@ async function viewCommunity(r = parseRoute()) {
     <div class="community-page"><div>
       <button class="composer glass" type="button" data-action="discuss">${state.user ? avatar(state.user.displayName) : `<span class="av" style="--av:#596173">+</span>`}<span>${state.user ? `What’s your take, ${esc(state.user.displayName.split(" ")[0])}? Start a discussion…` : "Join free to start a discussion…"}</span><span class="btn btn-red btn-sm">Post</span></button>
       <div class="community-tools"><div class="pill-tabs" role="tablist"><a role="tab" href="${q({ sort: "latest" })}" aria-selected="${sort === "latest"}">Latest</a><a role="tab" href="${q({ sort: "top" })}" aria-selected="${sort === "top"}">Top</a></div>
-        <div class="chips topic-filter"><a class="chip" href="${q({ topic: "" })}" aria-pressed="${!topic}">All topics</a>${TOPICS.map(t => `<a class="chip" href="${q({ topic: t })}" aria-pressed="${t === topic}">${t}</a>`).join("")}</div>
+        <div class="chips topic-filter"><a class="chip" href="${q({ topic: "" })}"${!topic ? ' aria-current="page"' : ""}>All topics</a>${TOPICS.map(t => `<a class="chip" href="${q({ topic: t })}"${t === topic ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</div>
         <div class="chips lang-filter" aria-label="Language"><a class="chip" href="${q({ in: "" })}" aria-pressed="${!inLang}">All languages</a>${Object.entries(LANGUAGES).map(([k, x]) => `<a class="chip" href="${q({ in: k })}" aria-pressed="${k === inLang}" lang="${k}" data-no-tr>${x.name}</a>`).join("")}</div></div>
       <div class="thread-list" id="threadList">${Array.from({ length: 3 }, () => `<div class="skeleton" style="height:150px;border-radius:20px"></div>`).join("")}</div></div>
     <aside>${studioMiniAd("community_page")}<div class="aside-card glass"><div class="kicker">Upcoming</div><ol class="agenda" id="agenda"></ol><a class="link-gold" href="/events" style="display:block;margin-top:12px;font-size:13px">All events →</a></div></aside></div></div>`;
@@ -1970,7 +1970,7 @@ function viewWatch() {
       <p class="muted tv-watch-note">Live bulletins every 15 minutes with the markets and the weather, AVO stories, desk segments and our explainers, round the clock.</p><div class="w-tvon"><button type="button" class="tvon-btn" data-action="watch-on-tv"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Watch on your TV</button></div></div></section>
     <div class="wrap">
       ${all == null ? `<div class="skeleton" style="height:260px;margin-top:30px"></div>` : `
-      <div class="w-tools"><div class="chips" role="tablist">${["All", ...cats.map(([c]) => c)].map(c => `<button class="chip" type="button" data-action="w-cat" data-cat="${esc(c)}" aria-pressed="${c === "All"}">${esc(c === "All" ? "All" : CAT_NAMES[c] || c)}</button>`).join("")}</div>
+      <div class="w-tools"><div class="chips" role="group" aria-label="Filter by subject">${["All", ...cats.map(([c]) => c)].map(c => `<button class="chip" type="button" data-action="w-cat" data-cat="${esc(c)}" aria-pressed="${c === "All"}">${esc(c === "All" ? "All" : CAT_NAMES[c] || c)}</button>`).join("")}</div>
         <label class="w-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="wSearch" placeholder="Search explainers" aria-label="Search explainers"></label></div>
       <div id="wRows">
         ${sh.length ? `<section class="w-row w-shorts" id="shorts"><div class="w-row-head"><h2>Shorts</h2><span class="meta">${sh.length}</span></div><div class="w-rail">${sh.map((m, i) => `<button class="w-short" type="button" data-action="short" data-index="${i}" aria-label="Play: ${esc(m.title)}">${thumbImg(m.thumbnailUrl, i < 5)}<span class="play-badge" aria-hidden="true"></span><b>${esc(m.title)}</b></button>`).join("")}</div></section>` : ""}
@@ -2376,8 +2376,11 @@ function showInstallSheet({ force = false } = {}) {
   openButton.hidden = !installed;
   button.textContent = ios ? "How to add Raisina Wire" : state.installPrompt ? "Install Raisina Wire" : "Install / Add to Home Screen";
   $("#installTitle").innerHTML = installed ? "Your Raisina Wire app is ready" : "Install the<br>Raisina Wire <span>App</span>";
-  $("#installSheet").hidden = false;
+  const sheet = $("#installSheet"); state.installFocus = document.activeElement; sheet.hidden = false;
+  setTimeout(() => sheet.querySelector(".install-close")?.focus(), 50);
 }
+function closeInstallSheet() { const sheet = $("#installSheet"); if (!sheet || sheet.hidden) return; sheet.hidden = true; try { state.installFocus?.focus?.(); } catch { /* gone */ } }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#installSheet")?.hidden) { store.set("rw-install-dismissed", Date.now()); closeInstallSheet(); } });
 function openInstalledPWA() {
   if (isIOS()) return toast("Open Raisina Wire from its home-screen icon to launch the app.");
   // Re-open the same origin in a fresh top-level tab. Android browsers that support
@@ -2424,7 +2427,9 @@ window.addEventListener("appinstalled", () => {
 // the browser's Add to Home Screen / Install menu.
 if (!isStandalone()) {
   const installLanding = location.pathname.replace(/\/+$/, "") === "/install";
-  setTimeout(() => offerInstall({ force: installLanding }), installLanding ? 900 : 6500);
+  // The automatic offer never interrupts a first visit: it comes on a later visit (or at /install).
+  const visits = store.get("rw-visits", 0) + 1; store.set("rw-visits", visits);
+  if (installLanding || visits >= 2) setTimeout(() => offerInstall({ force: installLanding }), installLanding ? 900 : 20000);
 }
 document.documentElement.classList.toggle("standalone", isStandalone());
 
