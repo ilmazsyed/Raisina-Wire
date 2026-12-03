@@ -471,7 +471,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       <div class="tvp-bg"><i class="dots"></i><i class="arc a1"></i><i class="arc a2"></i><i class="sheen"></i></div>
       ${mode === "app" ? `<div class="tvp-ytlayer" hidden><div class="tvs-ytwrap"><div class="tvs-yt"></div></div><div class="tvp-ythold on"><img alt=""><i class="tvp-ytspin"></i><span class="tvp-yttap"><b>▶</b>ভিডিও চালু করতে ছুঁয়ে দিন</span></div><div class="tvp-shield"></div></div>` : ""}
       <div class="tvp-stage"></div>
-      <div class="tvp-lbl"></div><div class="tvp-split" hidden></div><div class="tvp-gfx"></div><div class="tvp-ovl"></div><div class="tvp-cd" hidden></div><div class="tvp-tease" hidden></div><div class="tvp-promo" hidden></div><div class="tvp-cm" hidden></div>
+      <div class="tvp-lbl"></div><div class="tvp-split" hidden></div><div class="tvp-gfx"></div><div class="tvp-ovl"></div><div class="tvp-cd" hidden></div><div class="tvp-tease" hidden></div><div class="tvp-promo" hidden></div><div class="tvp-cm" hidden></div><div class="tvp-pollb" hidden></div>
       <div class="tv-bug tv-bug-fixed"><div class="bug-flip"><img class="bug-front" src="${LOGO}" alt=""><div class="bug-back" data-no-tr><i class="bug-dl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4.5 17.5v2h15v-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>DOWNLOAD<br>THE APP</b><small>rashtrix.live</small></div></div></div>
       <div class="tv-mkt" hidden><span class="mkt-label" data-no-tr>MARKETS</span><div class="mkt-track"></div></div>
       <div class="tvp-standby" hidden><img src="${LOGO}" alt=""><b>অনুষ্ঠান একটু পরেই</b><small>আমাদের সঙ্গে থাকুন</small></div>
@@ -2581,6 +2581,21 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     const rows = b.rows.map(r => `<li style="--c:${esc(r.colour || "#AA0404")}"><b>${esc(r.party)}</b><span class="res-bar"><i style="width:${100 * ((r.won || 0) + (r.leading || 0)) / max}%"></i></span><em>${bnDigits(r.won || 0)}${b.kind === "seats" ? ` <small>+${bnDigits(r.leading || 0)}</small>` : ""}</em></li>`).join("");
     return `<div class="${full ? "res-full" : "res-bar-ovl"}"><div class="res-head"><b>${esc(b.title)}</b><small>${b.kind === "seats" ? `জয়ী + এগিয়ে · মোট আসন ${bnDigits(b.total)}` : "প্রাপ্ত ভোট"}</small></div><ol>${rows}</ol><p class="res-src">সূত্র: ${esc(b.source || "নির্বাচন কমিশন")} · শুধু সরকারি তথ্য</p></div>`;
   }
+  // The poll on the band: the one the desk has put on air, else the newest open poll.
+  function bandPoll() {
+    const ps = st.tv?.polls || [], id = st.ctl?.overlay?.poll;
+    return (id && ps.find(p => p.id === id && p.options?.length >= 2)) || openPoll() || null;
+  }
+  function pollBandHTML(id) {
+    const p = (st.tv?.polls || []).find(x => x.id === id); if (!p) return "";
+    const total = p.counts.reduce((a, b) => a + b, 0), pc = i => total ? Math.round(100 * p.counts[i] / total) : 0, top = Math.max(...p.options.map((_, i) => pc(i)));
+    return `<div class="pb-band"><i class="pb-edge"></i>
+      <div class="pb-head"><span class="pb-tag"><i></i>জনমত</span><img src="${LOGO}" alt=""></div>
+      <b class="pb-q${p.question.length > 90 ? " long" : p.question.length > 55 ? " mid" : ""}">${esc(p.question)}</b>
+      <ol class="pb-opts">${p.options.slice(0, 5).map((o, i) => `<li class="${total && pc(i) === top ? "lead" : ""}" style="--i:${i};--p:${pc(i)}%"><i class="pb-fill"></i><span>${esc(o)}</span><em>${bnDigits(pc(i))}%</em></li>`).join("")}</ol>
+      <div class="pb-foot"><b>রাষ্ট্রিক্স অ্যাপে ভোট দিন</b><small>মোট ${bnDigits(total)} ভোট · এটি বৈজ্ঞানিক সমীক্ষা নয়</small></div>
+      <i class="pb-timer"></i></div>`;
+  }
   function pollHTML(id, full) {
     const p = (st.tv?.polls || []).find(x => x.id === id); if (!p) return "";
     const total = p.counts.reduce((a, b) => a + b, 0) || 1;
@@ -2741,15 +2756,28 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
         else if (left > 0 && left <= 25 && (q.sinceAvo ?? 0) + 1 > avoEvery() - 1 && avoBlock().length) tease = { k: "এরপর", b: "এই মুহূর্তের বড় খবর" };
       }
     }
-    // The poll bar over videos for eight minutes after the poll has been on screen.
+    // The poll band (Rashtrix TV only, never on Shorts): the poll the On-air desk has put on air,
+    // or else the newest open poll, as a glass band on the left over a YouTube video, once every
+    // three minutes for ten seconds. It never shares the screen with the automatic L-band (it waits
+    // while one is on, and the L-band sits out its turn while the poll is up), a promo or an ad.
+    const pl = $(".tvp-pollb");
+    if (pl) {
+      const k3 = Math.floor(t / 180e3), vidIn = q ? (t - q.start) / 1000 : 0, poll = bandPoll();
+      const prBusy = !!$(".tvp-promo") && !$(".tvp-promo").hidden, lbBusy = stage.classList.contains("lb-auto") || !!$(".tvp-lbl")?.innerHTML;
+      const fit = channel === "h" && onVideo && !!q?.seg?.ytId && !stage.classList.contains("ad-on") && !stage.classList.contains("bb-on") && !stage.classList.contains("split-on");
+      if (poll && fit && (!st.pollb || st.pollb.k !== k3) && !prBusy && !lbBusy && vidIn >= 6 && t - k3 * 180e3 < 165e3) st.pollb = { k: k3, at: t, id: poll.id };
+      const since = st.pollb ? t - st.pollb.at : Infinity, on = fit && st.pollb?.k === k3 && since < 10.7e3;
+      const html = on ? pollBandHTML(st.pollb.id) : "", key = on ? `${st.pollb.k}:${html.length}` : "";
+      if (pl.dataset.k !== key) { pl.dataset.k = key; pl.hidden = !on; pl.innerHTML = html; }
+      if (on) pl.classList.toggle("out", since > 10e3);
+      stage.classList.toggle("pb-on", on);
+    }
     const pb = $(".tvp-cm");
     if (pb) {
-      const p = openPoll(), half = Math.floor(t / 1800e3) * 1800e3, inVote = p && (q?.segDone || []).includes(half + 20 * 60e3) && t < half + 28 * 60e3;
-      const cms = st.tv?.comments || [], showCm = !inVote && onVideo && cms.length && (q.n % 2 === 0);
+      const cms = st.tv?.comments || [], showCm = onVideo && cms.length && (q.n % 2 === 0);
       const into = q ? (t - q.start) / 1000 : 0;
       let html = "";
-      if (onVideo && inVote) html = pollHTML(p.id, false);
-      else if (showCm && into >= 15 && into < 47) { const c = cms[Math.floor(into / 8 + q.n) % cms.length]; html = `<div class="cm-one"><span>দর্শকের কথা</span><p><b>${esc(c.author)}</b>${esc(c.text)}</p><small>${c.platform === "youtube" ? "ইউটিউব" : c.platform === "facebook" ? "ফেসবুক" : "রাষ্ট্রিক্স অ্যাপ"}</small></div>`; }
+      if (showCm && into >= 15 && into < 47) { const c = cms[Math.floor(into / 8 + q.n) % cms.length]; html = `<div class="cm-one"><span>দর্শকের কথা</span><p><b>${esc(c.author)}</b>${esc(c.text)}</p><small>${c.platform === "youtube" ? "ইউটিউব" : c.platform === "facebook" ? "ফেসবুক" : "রাষ্ট্রিক্স অ্যাপ"}</small></div>`; }
       if (pb.dataset.h !== html) { pb.dataset.h = html; pb.hidden = !html; pb.innerHTML = html; }
     }
     if (cd.dataset.t !== cdText) { cd.dataset.t = cdText; cd.hidden = !cdText; cd.innerHTML = cdText ? `<i class="lt-pulse"></i>${esc(cdText)}` : ""; }
@@ -2761,7 +2789,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     if (pr) {
       const k = Math.floor(t / 300e3), into5 = t - k * 300e3, vidIn = q ? (t - q.start) / 1000 : 0;
       if (!st.promo || st.promo.k !== k) {
-        if (onVideo && !tease && !cdText && vidIn >= 6 && into5 < 240e3 && !(pb && !pb.hidden)) { const list = promoList(t); if (list.length) st.promo = { k, at: t, x: list[k % list.length] }; }
+        if (onVideo && !tease && !cdText && vidIn >= 6 && into5 < 240e3 && !(pb && !pb.hidden) && !stage.classList.contains("pb-on")) { const list = promoList(t); if (list.length) st.promo = { k, at: t, x: list[k % list.length] }; }
       }
       const on = st.promo && st.promo.k === k && t - st.promo.at < 10e3 && onVideo;
       const html = on ? promoHTML(st.promo.x) : "";
@@ -2842,7 +2870,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     // picture moves up and right for 7 seconds and the headlines fill the L around it.
     // Overlays: poll bar, results bar, curated comments.
     const o = c.overlay || {};
-    ovl = `${o.poll ? pollHTML(o.poll, false) : ""}<div class="ovl-right">${o.results ? resultsHTML(o.results, false) : ""}${o.comments?.length ? `<div class="cm-box">${o.comments.slice(0, 3).map(x => `<p><b>${esc(x.author)}</b><span>${esc(x.text)}</span><small>${x.platform === "youtube" ? "ইউটিউব" : x.platform === "facebook" ? "ফেসবুক" : "রাষ্ট্রিক্স অ্যাপ"}</small></p>`).join("")}</div>` : ""}</div>`;
+    ovl = `<div class="ovl-right">${o.results ? resultsHTML(o.results, false) : ""}${o.comments?.length ? `<div class="cm-box">${o.comments.slice(0, 3).map(x => `<p><b>${esc(x.author)}</b><span>${esc(x.text)}</span><small>${x.platform === "youtube" ? "ইউটিউব" : x.platform === "facebook" ? "ফেসবুক" : "রাষ্ট্রিক্স অ্যাপ"}</small></p>`).join("")}</div>` : ""}</div>`;
 
     put(".tvp-gfx", gfx); put(".tvp-ovl", ovl);
     fillAds();
@@ -2888,8 +2916,10 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     if (!layer) return;
     const every = Math.max(15, Number(cfg?.every) || 40), secs = Math.max(3, Math.min(every - 5, Number(cfg?.seconds) || 10));
     const e = st.current?.drawnAt ? (Date.now() - st.current.drawnAt) / 1000 : 0, k = Math.floor(e / every), into = e - k * every;
-    const on = channel === "h" && video && cfg?.on !== false && k >= 1 && into < secs;
-    const leaving = channel === "h" && video && cfg?.on !== false && k >= 1 && into >= secs && into < secs + 0.7;
+    if (st.pollb && now() - st.pollb.at < 11e3) st.lbSkip = `${st.current?.drawnAt}:${k}`;
+    const skip = st.lbSkip === `${st.current?.drawnAt}:${k}`;
+    const on = channel === "h" && video && cfg?.on !== false && k >= 1 && into < secs && !skip;
+    const leaving = channel === "h" && video && cfg?.on !== false && k >= 1 && into >= secs && into < secs + 0.7 && !skip;
     stage.classList.toggle("lb-auto", on);
     if (!on && !leaving) { put(".tvp-lbl", ""); return; }
     const Hs = (st.tv?.headlines || []).filter(h => h.text), n = Hs.length;

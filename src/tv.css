@@ -2127,3 +2127,40 @@ html.tvp-fs-lock,html.tvp-fs-lock body{overflow:hidden}
    the articles' type, Noto Serif Bengali; English letters and figures stay in Montserrat. */
 .tv-dt .dt-time,.tv-dt .dt-flip.t .ff.b,.tv-dt .dt-flip.t .ff small,.wx-mini b,.tv-liveclock .tv-clock,.tvp-v .tv-clock.v{font-family:Montserrat,"Noto Serif Bengali",serif}
 .tv-dt .dt-bn,.tv-dt .dt-flip.d .ff.b,.tvp-h .tv-dt .dt-sub .dt-bn,.tvp-h .tv-dt .dt-sub .dt-flip.d .ff.b,.wx-mini .wm-n{font-family:Montserrat,"Noto Serif Bengali",serif;letter-spacing:0}
+
+/* ---------- The poll band (Rashtrix TV, over YouTube videos): a glass band on the left, ten
+   seconds every three minutes (src/engine.js drawCues). Never on Shorts. ---------- */
+.tvp-pollb{position:absolute;left:40px;top:226px;z-index:8;width:520px;pointer-events:none}
+.tvp-v .tvp-pollb{display:none!important}
+.pb-band{position:relative;overflow:hidden;padding:22px 26px 24px 30px;border-radius:20px;color:#fff;
+  background:linear-gradient(160deg,rgba(28,22,30,.58),rgba(12,8,14,.44));-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);
+  border:1px solid rgba(255,255,255,.22);box-shadow:0 24px 60px rgba(0,0,0,.38),0 2px 0 rgba(255,255,255,.12) inset,0 0 0 1px rgba(0,0,0,.12);
+  animation:pbin .75s cubic-bezier(.2,.9,.2,1) both}
+.tvp-pollb.out .pb-band{animation:pbout .6s cubic-bezier(.6,0,.8,.4) both}
+@keyframes pbin{0%{opacity:0;transform:translateX(-60px);clip-path:inset(0 100% 0 0 round 20px)}100%{opacity:1;transform:none;clip-path:inset(0 0 0 0 round 20px)}}
+@keyframes pbout{to{opacity:0;transform:translateX(-50px);clip-path:inset(0 100% 0 0 round 20px)}}
+.pb-band::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);animation:pbshine 1.6s .6s ease-out both;pointer-events:none}
+@keyframes pbshine{to{left:140%}}
+.pb-edge{position:absolute;left:0;top:0;bottom:0;width:7px;background:linear-gradient(180deg,#e3191a,#8a0303 70%,#D4A017)}
+.pb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.pb-tag{display:inline-flex;align-items:center;gap:9px;padding:5px 14px 5px 11px;border-radius:999px;background:#c8100f;font:800 24px "Noto Serif Bengali",serif;box-shadow:0 4px 14px rgba(200,16,15,.45)}
+.pb-tag i{width:10px;height:10px;border-radius:50%;background:#fff;animation:tvblink 1.2s ease-in-out infinite}
+.pb-head img{height:46px;width:auto;border-radius:6px;background:#fff;padding:3px 4px;opacity:.95}
+.pb-q{display:block;font:700 33px/1.3 "Noto Serif Bengali",serif;text-shadow:0 2px 10px rgba(0,0,0,.45);animation:pbup .5s .25s cubic-bezier(.2,.9,.2,1) both}
+.pb-q.mid{font-size:29px}.pb-q.long{font-size:25px}
+.pb-opts{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:9px}
+.pb-opts li{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-radius:11px;overflow:hidden;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);font:700 25px "Noto Serif Bengali",serif;animation:pbup .45s calc(.4s + var(--i)*.09s) cubic-bezier(.2,.9,.2,1) both}
+.pb-opts li span,.pb-opts li em{position:relative;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.pb-opts li em{font:800 25px Montserrat,"Noto Serif Bengali",sans-serif;font-style:normal}
+.pb-fill{position:absolute;left:0;top:0;bottom:0;width:var(--p);background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,.1));transform-origin:left;animation:pbfill 1s calc(.6s + var(--i)*.09s) cubic-bezier(.2,.9,.2,1) both}
+.pb-opts li.lead{border-color:rgba(242,193,78,.6)}
+.pb-opts li.lead .pb-fill{background:linear-gradient(90deg,rgba(200,16,15,.85),rgba(170,4,4,.55))}
+.pb-opts li.lead em{color:#f2c14e}
+@keyframes pbfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pbup{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.pb-foot{display:flex;flex-direction:column;gap:2px;margin-top:14px}
+.pb-foot b{font:700 22px "Noto Serif Bengali",serif;color:#f2c14e}
+.pb-foot small{font:500 17px "Noto Serif Bengali",serif;color:rgba(255,255,255,.75)}
+.pb-timer{position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#D4A017,#f2c14e);transform-origin:left;animation:pbtimer 10s linear both}
+@keyframes pbtimer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.tvp.ad-on .tvp-pollb,.tvp.split-on .tvp-pollb{display:none!important}
