@@ -881,3 +881,53 @@ export async function mountPreview(host) {
       <span class="tv-live"><span class="pulse"></span>LIVE</span><span class="tvp-logo">${markDome("tv-dome", 4)}<b>Raisina TV</b></span><span class="tvp-play">${ICONS.play}</span></span>
     <span class="tvp-body"><span class="tvp-k">${esc(tr("On Raisina TV now"))}</span><b>${esc(v.title)}</b><span class="tvp-go">${ICONS.play}<span>${esc(tr("Watch live"))}</span></span></span></a>`;
 }
+
+/* ---------- The TV audience (src/control.js audBeat, src/tvaudience.js) ---------- */
+// The control room's Audience and Overview tabs count Raisina TV's viewers as Rashtrix counts its
+// own: every five seconds the player notes whether it is on screen, playing and with sound; once a
+// minute it sends the seconds to the channel's control server over a viewer connection. Nothing
+// that identifies a viewer is sent. The broadcast output page (OBS / vMix) is not a viewer.
+const AUD = { s: 0, sound: 0, segs: {}, items: {}, n: 0 };
+const AUD_KIND = { nu: "heads", mkt: "market", wx: "weather", avo: "avo", breaking: "breaking", coming: "upnext", flash: "flash", ident: "ident", slash: "ident", sting: "ident", promo: "promo", cd: "bulletin", poster: "promo" };
+let audWs = null, audWsAt = 0;
+const audOutput = () => document.body.classList.contains("tv-out-raisina") || location.pathname.startsWith("/output");
+const audDev = () => /iPad|Tablet/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "tablet" : /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "mobile" : "desktop";
+const audPage = () => /^\/(hi\/|bn\/)?(tv|watch)/.test(location.pathname) ? "watch" : matchMedia("(display-mode: standalone)").matches ? "app" : "home";
+function audSeg() {
+  if (mode === "ad") return "ad";
+  if (mode === "input") return "live";
+  if (mode === "seq") { const k = root?.querySelector(".tv-seq")?.dataset.kind || ""; return AUD_KIND[k] || (k.startsWith("mk") ? "market" : k.startsWith("wx") ? "weather" : "seg"); }
+  return "xpl";
+}
+function audSocket() {
+  if (audWs && audWs.readyState <= 1) return audWs;
+  if (Date.now() - audWsAt < 30e3) return null;
+  audWsAt = Date.now();
+  try { audWs = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws/ctl/h`); audWs.onclose = () => { audWs = null; }; audWs.onerror = () => {}; } catch { audWs = null; }
+  return audWs;
+}
+function audSend() {
+  if (!AUD.s) return;
+  const day = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); let first = false;
+  try { if (localStorage.getItem("rw-tvday-h") !== day) { localStorage.setItem("rw-tvday-h", day); first = true; } } catch { /* private */ }
+  const b = { type: "aud", s: AUD.s, sound: AUD.sound, seg: audSeg(), segs: AUD.segs, items: Object.entries(AUD.items).map(([k, v]) => ({ k, s: v })), dev: audDev(), page: audPage(), first };
+  AUD.s = 0; AUD.sound = 0; AUD.segs = {}; AUD.items = {}; AUD.n = 0;
+  const ws = audSocket();
+  if (ws?.readyState === 1) { try { ws.send(JSON.stringify(b)); return; } catch { /* below */ } }
+  try { fetch("/api/m", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t: "tv", s: b.s, first, ch: "h" }), keepalive: true }).catch(() => {}); } catch { /* fine */ }
+}
+setInterval(() => {
+  if (typeof document === "undefined" || audOutput()) return;
+  const on = root && root.isConnected && mode !== "idle" && !paused && document.visibilityState === "visible";
+  if (on) {
+    const r = root.getBoundingClientRect();
+    if (r.width > 40 && r.bottom > 40 && r.top < innerHeight - 40) {
+      const seg = audSeg(); AUD.s += 5; if (wantSound) AUD.sound += 5; AUD.segs[seg] = (AUD.segs[seg] || 0) + 5;
+      const id = seg === "xpl" ? feed?.playlist?.[idx]?.id : "";
+      if (id) { const k = `xpl:${String(id).slice(0, 60)}`; AUD.items[k] = (AUD.items[k] || 0) + 5; }
+      if (!audWs) audSocket(); // open early so the first minute already counts as watching now
+    }
+  }
+  if (++AUD.n >= 12) audSend();
+}, 5000);
+addEventListener("pagehide", () => { try { audSend(); } catch { /* gone */ } });

@@ -91,7 +91,7 @@ function drawBreak() {
     try { await api("/api/admin/channels/desk/breaking", { method: "POST", body: { lines, text: lines[0], seconds: x.seconds || 20, music: x.music !== false, channels: chs, media: x.mediaObj || null, replay: true } }); toast("On air again."); load(); } catch (e) { fail(e); }
     b.disabled = false;
   });
-  // A breaking for the e-paper (the Newsprint desk): with its AVO when it has one.
+  // A breaking for the magazine (the Newsprint desk): with its AVO when it has one.
   $$("[data-np]").forEach(b => b.onclick = async () => {
     const x = (S.d.log || []).find(y => y.at === b.dataset.np); if (!x) return;
     const lines = x.lines?.length ? x.lines : String(x.text || "").split(" · ").filter(Boolean), m = x.mediaObj || {};
