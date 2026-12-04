@@ -122,6 +122,7 @@ export async function storyPhotosStep(env, n = 1) {
   const { ids } = await pictureIds(env);
   if (!ids.size) return { done: 0, stories: 0 };
   const list = [...ids];
+  const order = new Map(list.map((id, i) => [id, i]));
   // (D1 takes at most 100 values in one query.)
   const rows = [];
   for (let i = 0; i < list.length; i += 80) {
@@ -131,8 +132,9 @@ export async function storyPhotosStep(env, n = 1) {
     rows.push(...results);
   }
   const due = rows.filter(r => !realPic(r.image_url) && !realPic(r.hero_url) && (r.checked_at == null || (!r.url && Date.now() - Date.parse(r.checked_at) > 6 * 3600e3 && Date.now() - Date.parse(r.published_at) < 2 * 864e5)))
-    // newest first; a story whose lookup failed waits its turn behind the others
-    .sort((a, b) => (fails.get(a.id) || 0) - (fails.get(b.id) || 0) || String(b.published_at).localeCompare(String(a.published_at))).slice(0, n);
+    // the cover story and today's issue first, then the issues before it; a story whose lookup
+    // failed waits its turn behind the others
+    .sort((a, b) => (fails.get(a.id) || 0) - (fails.get(b.id) || 0) || order.get(a.id) - order.get(b.id)).slice(0, n);
   const log = [];
   for (const s of due) {
     let hit, stage = "";
