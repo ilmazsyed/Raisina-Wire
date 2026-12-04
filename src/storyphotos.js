@@ -19,10 +19,13 @@ export async function pictureIds(env) {
   const now = new Date().toISOString();
   const [cover, issues] = await Promise.all([
     env.DB.prepare("SELECT id FROM articles WHERE status='published' AND published_at<=? ORDER BY published_at DESC LIMIT 1").bind(now).first().catch(() => null),
-    env.DB.prepare("SELECT lead, items FROM magazine_issues WHERE id>=? ORDER BY id DESC LIMIT 15").bind(new Date(Date.now() - 15 * 864e5).toISOString().slice(0, 10)).all().catch(() => ({ results: [] }))
+    env.DB.prepare("SELECT lead, items, status FROM magazine_issues WHERE id>=? ORDER BY id DESC LIMIT 15").bind(new Date(Date.now() - 15 * 864e5).toISOString().slice(0, 10)).all().catch(() => ({ results: [] }))
   ]);
   const ids = new Set(cover?.id ? [cover.id] : []);
-  for (const r of issues.results || []) { if (r.lead) ids.add(r.lead); for (const i of J(r.items, [])) if (i?.id) ids.add(i.id); }
+  // The issue readers have now comes first, then the next one being made, then the ones before.
+  const list = issues.results || [], cur = list.findIndex(r => r.status === "published");
+  if (cur > 0) list.unshift(...list.splice(cur, 1));
+  for (const r of list) { if (r.lead) ids.add(r.lead); for (const i of J(r.items, [])) if (i?.id) ids.add(i.id); }
   return { ids, cover: cover?.id || "" };
 }
 
@@ -100,7 +103,7 @@ async function lookPhoto(env, s, mark) {
   return null;
 }
 
-// Look up the photo of the stories that may carry one, one story at a time, at most once a minute,
+// Look up the photo of the stories that may carry one, a few stories at a time, at most once a minute,
 // from the minute cron and from readers opening the magazine (src/worker.js). A story with nothing found is tried again after six hours, for two days;
 // a lookup that failed or ran out of time, next minute.
 const save = (env, key, v) => env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key, JSON.stringify(v)).run().catch(() => {});
@@ -110,7 +113,7 @@ export async function storyPhotosTick(env) {
     await env.DB.prepare("INSERT OR IGNORE INTO settings (key,value) VALUES ('story_photos:tick','0')").run();
     const got = await env.DB.prepare("UPDATE settings SET value=? WHERE key='story_photos:tick' AND CAST(value AS INTEGER)<?").bind(String(now), now - 55e3).run();
     if (!got.meta?.changes) return { done: 0, busy: true };
-    const r = await storyPhotosStep(env, 1);
+    const r = await storyPhotosStep(env, 4);
     if (!r.done) await save(env, "story_photos:idle", { at: new Date().toISOString(), ...r });
     return r;
   } catch (e) {
@@ -135,12 +138,13 @@ export async function storyPhotosStep(env, n = 1) {
     // the cover story and today's issue first, then the issues before it; a story whose lookup
     // failed waits its turn behind the others
     .sort((a, b) => (fails.get(a.id) || 0) - (fails.get(b.id) || 0) || order.get(a.id) - order.get(b.id)).slice(0, n);
-  const log = [];
+  const log = [], t0 = Date.now();
   for (const s of due) {
+    if (Date.now() - t0 > 9e3) break;   // (a run stays well inside a request's half-minute)
     let hit, stage = "";
     const mark = st => { stage = st; return save(env, "story_photos:now", { id: s.id, title: s.title, stage: st, at: new Date().toISOString() }); };
     try {
-      hit = await Promise.race([findPhoto(env, s, mark), new Promise((_, no) => setTimeout(() => no(new Error("ran out of time")), 24e3))]);
+      hit = await Promise.race([findPhoto(env, s, mark), new Promise((_, no) => setTimeout(() => no(new Error("ran out of time")), 15e3))]);
     } catch (e) {
       fails.set(s.id, (fails.get(s.id) || 0) + 1);
       log.push({ id: s.id, title: s.title, stage, error: String(e?.message || e).slice(0, 160) });
@@ -153,7 +157,7 @@ export async function storyPhotosStep(env, n = 1) {
   }
   if (!due.length) return { done: 0, stories: ids.size, rows: rows.length };
   if (due.length) await save(env, "story_photos:last", { at: new Date().toISOString(), log, libraries: { ...freeStatus } });
-  return { done: due.length };
+  return { done: log.length };
 }
 const fails = new Map();   // (per isolate: enough to stop one bad story holding up the rest)
 
