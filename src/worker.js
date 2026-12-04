@@ -54,7 +54,7 @@ import m0051 from "../migrations/0051_rx_story_lang.sql";
 import m0052 from "../migrations/0052_magazine_pool.sql";
 import m0053 from "../migrations/0053_story_photos.sql";
 import m0054 from "../migrations/0054_story_photos_retry.sql";
-import { readerPictures, storyPhotosStep, storyPhotoRoute } from "./storyphotos.js";
+import { readerPictures, storyPhotosTick, storyPhotoRoute } from "./storyphotos.js";
 import { handleExplainers, loadDeskIntros } from "./explainers.js";
 import { magazineStep, readerIssue, issueList, handleMagazine } from "./magazine.js";
 import { runWireDesk, wireDeskReport, saveWireSettings, fetchSources, groupItems, writeJob, quota, wireReady } from "./wiredesk.js";
@@ -1342,6 +1342,8 @@ async function api(request, env, ctx) {
   // ---- Raisina Wire, the daily magazine (src/magazine.js)
   if (url.pathname === "/api/magazine/issues" && request.method === "GET") return json({ issues: await issueList(env, 60) }, 200, { "cache-control": "public, max-age=60" });
   if (url.pathname === "/api/magazine" && request.method === "GET") {
+    // Readers opening the magazine also move its picture search on (src/storyphotos.js).
+    ctx?.waitUntil?.(storyPhotosTick(env).catch(e => console.error("story photos", e?.stack || e)));
     const day = url.searchParams.get("day") || "", l = url.searchParams.get("lang");
     const issue = await readerIssue(env, { day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "", lang: ["hi", "bn"].includes(l) ? l : "en" });
     return issue ? json({ issue }, 200, { "cache-control": "public, max-age=60" }) : json({ issue: null }, 404, { "cache-control": "no-store" });
@@ -1371,7 +1373,7 @@ async function api(request, env, ctx) {
   // ---- The Watch page's videos: the channels' YouTube videos, each filed under a desk from its
   // title (long videos from the horizontal channel, Shorts from the vertical one).
   // The bulletin's pictures and the newsreader's lines.
-  { const m = url.pathname.match(/^\/api\/photo\/([^/]+)$/); if (m && request.method === "GET") return storyPhotoRoute(env, decodeURIComponent(m[1]), request); }
+  { const m = url.pathname.match(/^\/api\/photo\/([^/]+)$/); if (m && request.method === "GET") { if (m[1] === "status") ctx?.waitUntil?.(storyPhotosTick(env).catch(e => console.error("story photos", e?.stack || e))); return storyPhotoRoute(env, decodeURIComponent(m[1]), request); } }
   { const m = url.pathname.match(/^\/api\/tv\/bimg\/([^/]+)$/); if (m && request.method === "GET") return bulletinImageRoute(env, decodeURIComponent(m[1]), request); }
   { const m = url.pathname.match(/^\/api\/tv\/nvoice\/([0-9a-f]{20,64})\.mp3$/); if (m && request.method === "GET") return voiceRoute(env, m[1]); }
   // An explainer, as the screens draw it (src/xpl.js).
@@ -2273,7 +2275,6 @@ async function scheduled(env) {
   await step("Raisina TV actions", () => dispatchTv(env));
   // Raisina Wire, the daily magazine: drafted four hours ahead, published at its time.
   await step("magazine", () => magazineStep(env));
-  await step("story photos", () => storyPhotosStep(env));
   // Live coverage expires: a coverage with no update for 24 hours ends on its own (its page stays,
   // marked ended). A new update from the desk puts it back on air.
   await step("live expiry", () => env.DB.prepare(`UPDATE live_coverage SET status='ended', ended_at=?, updated_at=? WHERE status='live'
