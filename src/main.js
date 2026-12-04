@@ -2232,7 +2232,12 @@ async function submitAuth(e) {
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Request failed.");
     if (authMode === "register") { setAuthMode("login"); $("#authMessage").textContent = "Account created. Sign in to continue."; }
-    else { state.user = d.user; showUser(); mergeLocalSaves(); loadTopics(); toast(`Welcome, ${d.user.displayName}.`); closeAuth(); const pg = parseRoute().page; if (["my", "saved", "tag"].includes(pg)) route(); }
+    else {
+      // Signed in only when the browser kept the session (an http page or blocked cookies drop it).
+      const me = await fetch("/api/auth/me", { cache: "no-store" }).then(x => x.json()).catch(() => null);
+      if (!me?.user) throw new Error(location.protocol === "http:" ? `This page is not secure, so your browser did not keep the sign-in. Open https://${location.host} and sign in there.` : "Your browser did not keep the sign-in. Allow cookies for this site and try again.");
+      d.user = { ...d.user, ...me.user };
+      state.user = d.user; showUser(); mergeLocalSaves(); loadTopics(); toast(`Welcome, ${d.user.displayName}.`); closeAuth(); const pg = parseRoute().page; if (["my", "saved", "tag"].includes(pg)) route(); }
   } catch (err) { $("#authMessage").textContent = err.message; }
   finally { $("#authSubmit").disabled = false; }
 }
