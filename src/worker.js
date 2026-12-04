@@ -2275,6 +2275,7 @@ async function scheduled(env) {
   await step("Raisina TV actions", () => dispatchTv(env));
   // Raisina Wire, the daily magazine: drafted four hours ahead, published at its time.
   await step("magazine", () => magazineStep(env));
+  await step("story photos", () => storyPhotosTick(env));          // (also moved on by readers opening the magazine)
   // Live coverage expires: a coverage with no update for 24 hours ends on its own (its page stays,
   // marked ended). A new update from the desk puts it back on air.
   await step("live expiry", () => env.DB.prepare(`UPDATE live_coverage SET status='ended', ended_at=?, updated_at=? WHERE status='live'
