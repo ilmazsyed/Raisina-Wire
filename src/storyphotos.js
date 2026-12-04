@@ -4,9 +4,9 @@
 // story was written from, checked the way the bulletin's pictures are (src/bulletinimg.js
 // checkedPhotos: never a television channel's, never a publication's logo or house card, never an
 // older report's photo), credited "Photo: courtesy <publication>". A story with nothing suitable is
-// shown without a picture. Pictures are looked up in the minute cron, two stories at a time, and
+// given a free-licence photograph of its subject (see findPhoto). Looked up in the minute cron, three stories at a time, and
 // served through /api/photo/<id> so publishers that refuse other sites still show.
-import { checkedPhotos } from "./bulletinimg.js";
+import { checkedPhotos, storyPhotos, freePhotos } from "./bulletinimg.js";
 import { proxyImage } from "./imgproxy.js";
 
 const J = (t, d) => { try { return JSON.parse(t || ""); } catch { return d; } };
@@ -43,18 +43,64 @@ export async function readerPictures(env, list) {
     return { ...a, image: "", imageUrl: "", heroUrl: "", heroCaption: "", cover: ids.has(a.id) };
   });
 }
-// Cron: look up the photo of the stories that may carry one (two a minute; a story with nothing
+// The magazine must have a picture on every page. When the reports give none, a free-licence
+// photograph (Wikimedia Commons, Openverse) of the story's subject: first the names in its headline,
+// then a picture of the section's place (Hyderabad House for diplomacy, the Bombay Stock Exchange for
+// markets ...), picked by the story so two stories in a section do not share one.
+const SECTION_SCENES = {
+  Geopolitics: ["Hyderabad House New Delhi", "South Block New Delhi", "diplomatic summit flags"],
+  Diplomacy: ["Hyderabad House New Delhi", "South Block New Delhi", "diplomatic summit flags"],
+  India: ["Rashtrapati Bhavan", "Parliament of India", "India Gate New Delhi", "Rajpath New Delhi"],
+  World: ["United Nations headquarters", "United Nations General Assembly hall", "world flags"],
+  Markets: ["Bombay Stock Exchange", "Dalal Street Mumbai", "Mumbai skyline Nariman Point"],
+  Energy: ["oil refinery India", "solar power plant India", "oil tanker ship"],
+  Security: ["Indian Navy ship", "Indian Army", "Indian Air Force aircraft"],
+  Analysis: ["North Block New Delhi", "Raisina Hill", "Parliament of India"]
+};
+const TITLE_STOP = new Set("The A An And Of In On For To With From At By As Is Are Was Were Be Its It This That After Over Into About Why How What Who When Where Will Can New Says Said Amid More Than Not No India's".split(" "));
+// Names in the headline: runs of capitalised words ("Narendra Modi", "Strait of Hormuz", "RBI").
+export function titleNames(title) {
+  const words = String(title || "").replace(/[“”"‘’:;,.!?()|—–-]/g, " ").split(/\s+/).filter(Boolean);
+  const runs = []; let cur = [];
+  const flush = () => { if (cur.length) runs.push(cur.join(" ")); cur = []; };
+  words.forEach((w, i) => {
+    const cap = /^[A-Z][\p{L}'.]*$/u.test(w) || /^[A-Z]{2,}$/.test(w);
+    if (cap && !(i === 0 && TITLE_STOP.has(w)) && !TITLE_STOP.has(w)) cur.push(w.replace(/'s$/, ""));
+    else if (cur.length && /^(of|the|de)$/.test(w) && /^[A-Z]/.test(words[i + 1] || "")) cur.push(w);
+    else flush();
+  });
+  flush();
+  return [...new Set(runs.filter(r => r.length >= 3))].sort((a, b) => b.split(" ").length - a.split(" ").length).slice(0, 3);
+}
+const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+async function findPhoto(env, s) {
+  const story = { id: s.id, title: s.title, at: s.published_at };
+  const hit = (await checkedPhotos(env, story, 1, { outlets: true }).catch(() => ({ photos: [] }))).photos[0];
+  if (hit) return hit;
+  const own = (await storyPhotos(env, story, 1).catch(() => []))[0];
+  if (own) return own;
+  for (const q of titleNames(s.title)) { const x = (await freePhotos(q, 1))[0]; if (x) return x; }
+  const scenes = SECTION_SCENES[s.category] || SECTION_SCENES.Analysis, n = hash(s.id);
+  for (let i = 0; i < scenes.length; i++) {
+    const got = await freePhotos(scenes[(n + i) % scenes.length], 6);
+    if (got.length) return got[n % got.length];
+  }
+  return null;
+}
+
+// Cron: look up the photo of the stories that may carry one (three a minute; a story with nothing
 // found is tried again after six hours, for two days).
-export async function storyPhotosStep(env, n = 2) {
+export async function storyPhotosStep(env, n = 3) {
   const { ids } = await pictureIds(env);
   if (!ids.size) return { done: 0 };
   const list = [...ids];
-  const { results: rows } = await env.DB.prepare(`SELECT a.id, a.title, a.dek, a.published_at, a.image_url, a.hero_url, p.url, p.checked_at FROM articles a LEFT JOIN story_photos p ON p.article_id=a.id
+  const { results: rows } = await env.DB.prepare(`SELECT a.id, a.title, a.dek, a.category, a.published_at, a.image_url, a.hero_url, p.url, p.checked_at FROM articles a LEFT JOIN story_photos p ON p.article_id=a.id
     WHERE a.id IN (${list.map(() => "?").join(",")})`).bind(...list).all();
   const due = rows.filter(r => !realPic(r.image_url) && !realPic(r.hero_url) && (r.checked_at == null || (!r.url && Date.now() - Date.parse(r.checked_at) > 6 * 3600e3 && Date.now() - Date.parse(r.published_at) < 2 * 864e5)))
     .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).slice(0, n);
   for (const s of due) {
-    const hit = (await checkedPhotos(env, { id: s.id, title: s.title, at: s.published_at }, 1, { outlets: true }).catch(() => ({ photos: [] }))).photos[0] || null;
+    const hit = await findPhoto(env, s).catch(() => null);
     await env.DB.prepare(`INSERT INTO story_photos (article_id,url,credit,page,checked_at) VALUES (?,?,?,?,?)
       ON CONFLICT(article_id) DO UPDATE SET url=excluded.url, credit=excluded.credit, page=excluded.page, checked_at=excluded.checked_at`)
       .bind(s.id, hit?.url || "", hit?.credit || "", hit?.page || "", new Date().toISOString()).run();

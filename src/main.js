@@ -5,6 +5,8 @@ import { tvModeHTML, mountTVMode, unmountTVMode, isSmartTV, openWatchOnTV } from
 import { brandMark, skyline, tribar, wordmark } from "./brand.js";
 import { WRITERS, writer, setGuestWriters } from "./writers.js";
 import { ABOUT, LEGAL, LEGAL_ORDER, LEGAL_UPDATED } from "./legal.js";
+import { tvLogo } from "./tvbrand.js";
+import { mountMagazine, masthead } from "./magreader.js";
 import { lang, LOCALE, LANGUAGES, stripLang, withLang, englishOnly, hereIn, tr, ago, digits, loadLanguage, startTranslator, languageLinks } from "./i18n.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -546,7 +548,7 @@ async function mountHomeChannel() {
   const f = await loadTV().catch(() => null), host = $("#homeTV"); if (!host) return;
   // The picture of what is on now, or none (never another story's picture under this title).
   const v = f?.playlist?.[0], pic = v ? v.thumb || "" : f?.avo?.[0]?.img || "";
-  host.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="hx-tv-blank">${brandMark()}<b>Raisina <em>TV</em></b></span>`}<span class="rw-tvp-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span>`;
+  host.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span class="hx-tv-blank">${tvLogo()}</span>`}<span class="rw-tvp-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span>`;
   const now = $("#homeTvNow");
   if (now && v) now.innerHTML = `<span class="hx-live"><span class="pulse"></span>Live</span><span><small class="kicker">On Raisina TV now</small><b>${esc(v.title)}</b></span>`;
 }
@@ -574,8 +576,8 @@ async function homeMagazine() {
   const inside = (is.sections || []).flatMap(sec => sec.items.map(x => ({ ...x, sec: sec.title }))).filter(x => x.id !== c.story?.id).slice(0, 6);
   host.innerHTML = `<div class="hx-smag-top">
       <a class="hx-mag-cover${c.image ? "" : " plain"}" href="${withLang(`/magazine/${is.day}`)}" aria-label="Open issue ${is.number}: ${esc(c.line)}">
-        <span class="hx-mag-mast" data-no-tr lang="en">RAISINA WIRE</span><span class="hx-mag-issue">Issue ${is.number}</span>
         ${c.image ? `<span class="hx-mag-photo">${img(c.image, "")}</span>` : ""}
+        <span class="hx-mag-top">${masthead("hx-mag-mast")}<span class="hx-mag-issue">Issue ${is.number}</span></span>
         <span class="hx-mag-lines"><small>${esc(c.kicker || "")}</small><b>${esc(c.line)}</b></span>
       </a>
       <div class="hx-smag-head"><span class="kicker">Today's magazine</span><h2 id="homeMagTitle"><a href="${withLang(`/magazine/${is.day}`)}">${esc(c.line)}</a></h2>${c.sub ? `<p>${esc(c.sub)}</p>` : ""}<span class="meta">Issue ${is.number} · ${esc(when)}</span></div>
@@ -1176,24 +1178,10 @@ async function viewMagazine(r) {
   if (!is?.cover) { $("#view").innerHTML = `<div class="wrap"><div class="empty" style="margin:40px 0">${esc(ui.none)}</div></div>`; return; }
   const date = new Date(`${is.day}T00:00:00+05:30`).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   document.title = `${is.cover.line} · Raisina Wire Magazine, ${date}`;
-  const c = is.cover, L = ` data-no-tr lang="${lang}"`;
-  const card = x => `<a class="mag-item" href="${withLang(x.href)}"><span class="thumb">${img(x.image)}</span><span><b>${esc(x.title)}</b>${x.dek ? `<small>${esc(x.dek)}</small>` : ""}</span></a>`;
-  $("#view").innerHTML = `<div class="wrap mag"${L}>
-    <div class="mag-grid">
-      <a class="mag-cover" href="${withLang(c.story.href)}" aria-label="${esc(ui.read)}: ${esc(c.line)}">
-        <span class="mag-photo">${img(c.image, c.line)}</span>
-        <span class="mag-mast" data-no-tr lang="en">RAISINA WIRE</span>
-        <span class="mag-date">${esc(date)} · ${esc(ui.issue)} ${Number(is.number).toLocaleString(LOCALE)}</span>
-        ${c.teasers?.length ? `<span class="mag-teasers">${c.teasers.slice(0, 3).map(t => `<span>${esc(t)}</span>`).join("")}</span>` : ""}
-        <span class="mag-lines">${c.kicker ? `<span class="mag-kicker">${esc(c.kicker)}</span>` : ""}<span class="mag-line">${esc(c.line)}</span>${c.sub ? `<span class="mag-sub">${esc(c.sub)}</span>` : ""}</span>
-      </a>
-      <div class="mag-contents"><div class="kicker">${esc(ui.contents)}</div>
-        <a class="mag-lead" href="${withLang(c.story.href)}"><small>${esc(ui.cover)}</small><b>${esc(c.story.title)}</b>${c.story.dek ? `<span>${esc(c.story.dek)}</span>` : ""}</a>
-        ${is.sections.map(sec => `<section class="mag-sec"><h2>${esc(sec.title)}</h2>${sec.items.map(card).join("")}</section>`).join("")}
-      </div>
-    </div>
-    ${(list.issues || []).length > 1 ? `<section class="mag-past" id="past"><h2>${esc(ui.past)}</h2><div class="mag-shelf">${list.issues.map(p => `<a class="mag-mini${p.day === is.day ? " on" : ""}" href="${withLang(`/magazine/${p.day}`)}"><span class="mag-photo">${img(p.image)}</span><span class="mag-mast" data-no-tr lang="en">RAISINA WIRE</span><small>${esc(new Date(`${p.day}T00:00:00+05:30`).toLocaleDateString(LOCALE, { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }))}</small></a>`).join("")}</div></section>` : ""}
+  $("#view").innerHTML = `<div class="mz" data-no-tr lang="${lang}"><h1 class="sr-only">Raisina Wire Magazine, ${esc(date)}: ${esc(is.cover.line)}</h1><div id="mzReader"></div>
+    ${(list.issues || []).length > 1 ? `<section class="wrap mag-past" id="past"><h2>${esc(ui.past)}</h2><div class="mag-shelf">${list.issues.map(p => `<a class="mag-mini${p.day === is.day ? " on" : ""}" href="${withLang(`/magazine/${p.day}`)}"${p.day === is.day ? ' aria-current="page"' : ""}><span class="mag-photo">${img(p.image)}</span>${masthead("mag-mini-mast")}<small>${esc(new Date(`${p.day}T00:00:00+05:30`).toLocaleDateString(LOCALE, { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }))}</small></a>`).join("")}</div></section>` : ""}
   </div>`;
+  mountMagazine($("#mzReader"), is, list.issues || [], { lang, date });
 }
 async function viewAbout() {
   document.title = `${ABOUT.title} · Raisina Wire`;

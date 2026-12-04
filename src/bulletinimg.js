@@ -60,6 +60,12 @@ async function openverseAll(query, max = 6) {
   return out;
 }
 const openverse = async query => (await openverseAll(query, 1))[0] || null;
+// Free-licence photographs for a query: Wikimedia Commons first, then Openverse.
+export async function freePhotos(query, max = 6) {
+  const out = await commonsAll(query, max).catch(() => []);
+  if (out.length < max) out.push(...(await openverseAll(query, max - out.length).catch(() => [])));
+  return out;
+}
 
 // A publication's name for the credit, from the wire feed's internal label ("ABP ANANDA DIST" →
 // "ABP Ananda"): section words dropped, capitals eased (short acronyms kept).
