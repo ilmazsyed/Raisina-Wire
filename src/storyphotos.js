@@ -101,8 +101,7 @@ async function lookPhoto(env, s, mark) {
 }
 
 // Look up the photo of the stories that may carry one, one story at a time, at most once a minute,
-// started by readers opening the magazine (src/worker.js), in its own request, so the long minute
-// cron can't cut it short. A story with nothing found is tried again after six hours, for two days;
+// from the minute cron and from readers opening the magazine (src/worker.js). A story with nothing found is tried again after six hours, for two days;
 // a lookup that failed or ran out of time, next minute.
 const save = (env, key, v) => env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key, JSON.stringify(v)).run().catch(() => {});
 export async function storyPhotosTick(env) {
