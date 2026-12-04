@@ -9,6 +9,7 @@
 // break in (a BREAKING NEWS sting with its own music, then a chosen video), cut to a livestream or
 // video link at once, and set everything else (src/channel.js).
 import { markDome } from "./brand.js";
+import { tvMark, tvLogo } from "./tvbrand.js";
 // Raisina TV is in English only, on every page of the site (also inside the Hindi and Bengali pages).
 const tr = s => s, LOCALE = "en-IN";
 import * as music from "./tvaudio.js";
@@ -31,9 +32,10 @@ const ICONS = {
   pause: icon('<path d="M8 5v14M16 5v14" stroke-width="3"/>')
 };
 const DOME = (cls = "sq-dome") => markDome(cls, 3.4);
-// The on-screen bug, in the style of the shorts' logo: the app icon, RAISINA WIRE, and LIVE under it.
-// It sits exactly over the logo printed in the explainers and stays on screen through everything.
-const BUG = `<span class="tv-logo" aria-label="Raisina Wire, live"><span class="tv-app">${markDome("tv-dome", 4)}<span class="tv-app-tri"><i></i><i></i><i></i></span></span><span class="tv-bug-live"><span class="pulse"></span><b>LIVE</b></span></span>`;
+// The on-screen bug: Raisina TV's tile, RAISINA TV and LIVE on a solid plate (src/tvbrand.js).
+// It sits over the logo printed in the explainers (and covers it whole) and stays on screen
+// through everything.
+const BUG = `<span class="tv-logo" role="img" aria-label="Raisina TV, live">${tvMark("tv-tile")}<span class="tv-bug-plate"><span class="tv-bug-word"><b>RAISINA</b><i>TV</i></span><span class="tv-bug-live"><span class="pulse"></span><b>LIVE</b></span></span></span>`;
 // A broadcast studio backdrop: deep crimson and navy, slow light ribbons and a turning globe grid.
 const GLOBE = `<svg class="bx-globe" viewBox="-100 -100 200 200" aria-hidden="true"><circle r="96"/>${[20, 45, 70, 90].map(r => `<ellipse rx="${r}" ry="96"/>`).join("")}${[-64, -32, 0, 32, 64].map(y => `<ellipse cy="${y}" rx="${Math.round(Math.sqrt(96 * 96 - y * y))}" ry="${Math.round(Math.sqrt(96 * 96 - y * y) * 0.18)}"/>`).join("")}</svg>`;
 const STUDIO = `<span class="bx-bg" aria-hidden="true"><i class="bx-r1"></i><i class="bx-r2"></i><i class="bx-r3"></i>${GLOBE}<i class="bx-grain"></i></span>`;
@@ -697,7 +699,7 @@ async function rundown() {
 // slowly with a sheen across it, about 2.6 s between the wipes. When TV starts it comes after the
 // headlines, before the first explainer; then after every two explainers, just before the next
 // one (after any News Update), so it is never seen twice in a row.
-const IDENT = "/tv/raisina-tv-ident.webp";
+const IDENT = "/tv/raisina-tv-ident-2.webp";
 let sincePoster = 0;
 async function posterIdent(tok) {
   sincePoster = 0;
@@ -878,7 +880,7 @@ export async function mountPreview(host) {
   host.dataset.noTr = ""; host.lang = "en";
   host.innerHTML = `<a class="tv-preview" href="/tv" aria-label="${esc(tr("Watch Raisina TV live"))}">
     <span class="tvp-media">${v.thumb ? `<img src="${esc(v.thumb)}" alt="" loading="lazy">` : ""}
-      <span class="tv-live"><span class="pulse"></span>LIVE</span><span class="tvp-logo">${markDome("tv-dome", 4)}<b>Raisina TV</b></span><span class="tvp-play">${ICONS.play}</span></span>
+      <span class="tv-live"><span class="pulse"></span>LIVE</span><span class="tvp-logo">${tvLogo()}</span><span class="tvp-play">${ICONS.play}</span></span>
     <span class="tvp-body"><span class="tvp-k">${esc(tr("On Raisina TV now"))}</span><b>${esc(v.title)}</b><span class="tvp-go">${ICONS.play}<span>${esc(tr("Watch live"))}</span></span></span></a>`;
 }
 

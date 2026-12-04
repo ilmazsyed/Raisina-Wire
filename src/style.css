@@ -2148,38 +2148,196 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .tvh-read-qr{align-self:start;display:flex;flex-direction:column;gap:1.4vh;padding:2vh;border-radius:1.6vh;background:#fff;color:#0b0f1e;text-align:center}
 .tvh-read-qr .qr{width:100%;height:auto}.tvh-read-qr span{font:700 1.8vh/1.3 var(--sans)}.tvh-read-qr small{font:600 1.4vh var(--sans);opacity:.6}
 .correction-note{margin:14px 0;padding:10px 14px;border-left:3px solid var(--accent,#b3261e);background:rgba(179,38,30,.06);border-radius:6px;font-size:14px}.correction-note b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}.correction-note p{margin:4px 0}.correction-note time{opacity:.7;font-size:12px;margin-left:6px}
-/* Raisina Wire, the daily magazine: a red-bordered cover in the manner of a weekly news magazine. */
-.mag{padding-top:22px;padding-bottom:40px}
-.mag-grid{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:36px;align-items:start}
-.mag-cover{container-type:inline-size;position:relative;display:block;aspect-ratio:8/10.5;border:14px solid #c8102e;background:radial-gradient(circle at 30% 20%,#3a3f4b,#111 70%);overflow:hidden;color:#fff;text-decoration:none;box-shadow:0 18px 50px rgba(0,0,0,.28);border-radius:2px}
-.mag-cover .mag-photo,.mag-mini .mag-photo{position:absolute;inset:0}
-.mag-cover .mag-photo img,.mag-mini .mag-photo img{width:100%;height:100%;object-fit:cover}
-.mag-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.28) 0%,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 48%,rgba(0,0,0,.78) 100%);pointer-events:none}
-.mag-mast{position:absolute;left:0;right:0;top:10px;z-index:2;text-align:center;font:900 10.6cqw/.95 "Newsreader",Georgia,serif;letter-spacing:-.015em;color:#c8102e;text-shadow:0 2px 0 rgba(255,255,255,.9),0 4px 18px rgba(0,0,0,.35);white-space:nowrap}
-.mag-date{position:absolute;z-index:2;top:calc(18px + 10.5cqw);right:16px;font:600 11px/1.2 "DM Mono",monospace;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-.mag-teasers{position:absolute;z-index:2;left:16px;top:calc(40px + 10.5cqw);display:flex;flex-direction:column;gap:8px;max-width:46%}
-.mag-teasers span{font:700 14px/1.2 "Manrope",system-ui,sans-serif;padding-left:9px;border-left:3px solid #c8102e;text-shadow:0 1px 6px rgba(0,0,0,.7)}
-.mag-lines{position:absolute;z-index:2;left:22px;right:22px;bottom:22px;display:flex;flex-direction:column;gap:8px}
-.mag-kicker{font:800 12px/1 "DM Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:#ffd6d6}
-.mag-line{font:800 clamp(28px,10cqw,58px)/1 "Newsreader",Georgia,serif;letter-spacing:-.01em;text-shadow:0 2px 16px rgba(0,0,0,.5)}
-.mag-sub{font:500 16px/1.35 "Manrope",system-ui,sans-serif;max-width:92%;opacity:.95}
-.mag-contents .kicker{margin-bottom:10px}
-.mag-lead{display:block;padding:14px 0 18px;border-bottom:2px solid var(--ink,#111);color:inherit;text-decoration:none}
-.mag-lead small{display:block;font:700 11px "DM Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:#c8102e}
-.mag-lead b{display:block;font:700 28px/1.12 "Newsreader",Georgia,serif;margin:6px 0}
-.mag-lead span{color:var(--muted,#555);font-size:15px}
-.mag-sec h2{font:800 12px "DM Mono",monospace;letter-spacing:.14em;text-transform:uppercase;margin:20px 0 6px;color:#c8102e}
-.mag-item{display:grid;grid-template-columns:84px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.1));color:inherit;text-decoration:none}
-.mag-item .thumb{width:84px;height:62px;border-radius:6px;overflow:hidden;background:#ddd}
-.mag-item b{display:block;font:700 16px/1.25 "Newsreader",Georgia,serif}
-.mag-item small{display:block;color:var(--muted,#555);font-size:13px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.mag-past h2{font:700 22px "Newsreader",Georgia,serif;margin:36px 0 12px}
-.mag-shelf{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px}
-.mag-mini{container-type:inline-size;position:relative;flex:0 0 118px;aspect-ratio:8/10.5;border:5px solid #c8102e;background:#111;overflow:hidden;color:#fff;text-decoration:none}
-.mag-mini.on{outline:3px solid var(--ink,#111);outline-offset:2px}
-.mag-mini .mag-mast{font-size:10.6cqw;top:5px}
-.mag-mini small{position:absolute;z-index:2;left:6px;bottom:5px;font:700 11px "DM Mono",monospace;text-shadow:0 1px 4px #000}
-@media (max-width:860px){.mag-grid{grid-template-columns:1fr}.mag-cover{border-width:9px}.mag-sub{font-size:14px}.mag-teasers span{font-size:12px}}
+/* Raisina Wire, the daily magazine (src/magreader.js): a printed magazine on screen. A Didone
+   nameplate, full-bleed photographs, cover lines; pages that turn at the spine. */
+.mz{--paper:#fbf8f2;--ink:#14110f;--gold:#b8924a;--gold-2:#dcc28a;--crimson:#9e1020;--didone:"Bodoni Moda","Didot","Bodoni 72",Georgia,serif;
+  background:radial-gradient(1200px 600px at 50% -10%,#3a2f28 0%,#1b1613 55%,#0f0c0a 100%);color:var(--ink);padding:26px 0 34px;margin-bottom:0}
+.mz-stage{display:flex;align-items:center;justify-content:center;gap:18px;padding:0 12px}
+.mz-book{--pw:min(calc((100vw - 150px) / 2),calc((100svh - 230px) * .74),600px);position:relative;width:var(--pw);height:min(calc(var(--pw) * 1.6),calc(100svh - 170px));perspective:2600px}
+.mz-book.mz-two{width:calc(var(--pw) * 2);height:calc(var(--pw) / .74)}
+.mz-slot{position:absolute;top:0;bottom:0;width:100%;left:0}
+.mz-two .mz-slot{width:50%}.mz-two .mz-sr{left:50%}
+.mz-two::before{content:"";position:absolute;inset:-6px -8px -10px;border-radius:4px;background:linear-gradient(90deg,#2b231e,#3a3029 49.6%,#1d1814 50%,#3a3029 50.4%,#2b231e);box-shadow:0 40px 80px -30px rgba(0,0,0,.9);z-index:-1}
+.mz-two.mz-closed-r::before{left:calc(50% - 6px)}.mz-two.mz-closed-l::before{right:calc(50% - 6px)}
+.mz-page{container-type:size;position:absolute;inset:0;overflow:hidden;background:var(--paper);box-shadow:0 18px 40px -18px rgba(0,0,0,.7);display:flex;flex-direction:column;padding:6.5cqw 7cqw 8cqw}
+.mz-page.mz-left{border-radius:3px 0 0 3px}.mz-page.mz-right{border-radius:0 3px 3px 0}
+.mz-book:not(.mz-two) .mz-page{border-radius:3px}
+.mz-gutter{position:absolute;top:0;bottom:0;width:9cqw;pointer-events:none}
+.mz-two .mz-left .mz-gutter{right:0;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.16) 80%,rgba(0,0,0,.3))}
+.mz-two .mz-right .mz-gutter{left:0;background:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.14) 80%,rgba(0,0,0,.28))}
+.mz-page img{display:block;width:100%;height:100%;object-fit:cover}
+.mz-run{display:flex;justify-content:space-between;align-items:center;gap:2cqw;font:600 max(8px,1.7cqw)/1 "Manrope",system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#7b6f62;padding-bottom:1.6cqw;border-bottom:1px solid rgba(20,17,15,.18);margin-bottom:3.4cqw;flex:none}
+.mz-run b{font:700 max(8px,1.8cqw)/1 var(--didone);letter-spacing:.18em;color:var(--ink)}
+.mz-folio{position:absolute;bottom:3.6cqw;left:7cqw;right:7cqw;display:flex;justify-content:space-between;font:500 max(8px,1.7cqw)/1 "Newsreader",Georgia,serif;color:#7b6f62}
+.mz-right .mz-folio{flex-direction:row-reverse}
+.mz-folio span{font-style:italic}
+.mz-nav{flex:none;width:46px;height:46px;border-radius:50%;border:1px solid rgba(220,194,138,.45);background:rgba(20,16,13,.6);color:var(--gold-2);font:300 30px/1 var(--didone);display:grid;place-items:center;cursor:pointer;transition:background .2s,transform .2s}
+.mz-nav span{margin-top:-4px}
+.mz-nav:hover:not(:disabled){background:var(--gold);color:#160f0a;transform:scale(1.06)}
+.mz-nav:disabled{opacity:.25;cursor:default}
+.mz-nav:focus-visible,.mz-tocbtn:focus-visible{outline:2px solid var(--gold-2);outline-offset:3px}
+.mz-bar{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:22px;color:#cdbfae;font:500 13px "Manrope",system-ui,sans-serif}
+.mz-tocbtn{border:1px solid rgba(220,194,138,.5);background:none;color:var(--gold-2);border-radius:999px;padding:7px 16px;font:600 12px "Manrope",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.mz-tocbtn:hover{background:var(--gold);color:#160f0a}
+.mz-count{font:italic 500 15px "Newsreader",Georgia,serif;color:#efe4d3}
+.mz-hint{opacity:.6;font-size:12px}
+/* The nameplate */
+.mz-mast,.mz-mini-mast,.mag-mini-mast,.hx-mag-mast{display:block;width:100%;height:auto;overflow:visible}
+.mz-mast text,.mz-mini-mast text,.mag-mini-mast text,.hx-mag-mast text{font:700 136px var(--didone,"Bodoni Moda",Georgia,serif);fill:currentColor;letter-spacing:0}
+/* The cover */
+.mz-page.mzk-cover{padding:0;background:#16110e;color:#fff}
+.mz-cover{position:absolute;inset:0;display:flex;flex-direction:column}
+.mz-cover.plain{background:radial-gradient(120% 80% at 30% 10%,#6d1320,#2a0a10 60%,#120507)}
+.mz-cover-photo{position:absolute;inset:0}
+.mz-cover-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,6,5,.62) 0%,rgba(8,6,5,.1) 24%,rgba(8,6,5,0) 44%,rgba(8,6,5,.45) 66%,rgba(8,6,5,.9) 100%)}
+.mz-cover-top{position:relative;padding:4.6cqw 5cqw 0;color:#fff}
+.mz-cover-top .mz-mast{filter:drop-shadow(0 .4cqw 1.6cqw rgba(0,0,0,.35))}
+.mz-strip{display:flex;justify-content:space-between;gap:2cqw;margin-top:1.4cqw;padding:1.3cqw 0;border-top:1px solid rgba(255,255,255,.65);border-bottom:1px solid rgba(255,255,255,.65);font:600 max(7px,1.65cqw)/1.1 "Manrope",system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase}
+.mz-cover-lines{position:relative;margin-top:auto;padding:0 6cqw 2cqw;color:#fff;text-decoration:none;display:flex;flex-direction:column;gap:1.8cqw}
+.mz-cover-kicker{align-self:flex-start;font:700 max(8px,1.9cqw)/1 "Manrope",system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:var(--gold-2);padding-bottom:1.3cqw;border-bottom:2px solid var(--gold-2)}
+.mz-cover-line{font:800 10.4cqw/.98 var(--didone);letter-spacing:-.01em;text-wrap:balance;text-shadow:0 .4cqw 3cqw rgba(0,0,0,.45)}
+.mz-cover-sub{font:italic 400 3.3cqw/1.3 "Newsreader",Georgia,serif;max-width:88%;opacity:.95}
+.mz-cover-lines:hover .mz-cover-line{text-decoration:underline;text-decoration-thickness:.25cqw;text-underline-offset:1.2cqw}
+.mz-cover-teasers{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:3cqw;margin:2.6cqw 6cqw 5.6cqw;padding-top:2.4cqw;border-top:1px solid rgba(220,194,138,.6)}
+.mz-cover-teasers button{all:unset;cursor:pointer;font:600 max(8px,2.15cqw)/1.25 "Manrope",system-ui,sans-serif;color:#fff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mz-cover-teasers button:hover,.mz-cover-teasers button:focus-visible{color:var(--gold-2)}
+/* Contents */
+.mz-contents{display:flex;flex-direction:column;min-height:0;flex:1}
+.mz-contents header{display:flex;align-items:baseline;justify-content:space-between;gap:2cqw;border-bottom:3px double var(--ink);padding-bottom:1.8cqw;margin-bottom:3cqw}
+.mz-contents h2{margin:0;font:700 9.2cqw/1 var(--didone);letter-spacing:-.01em}
+.mz-contents header span{font:italic 500 max(8px,2cqw) "Newsreader",Georgia,serif;color:#6d6155}
+.mz-toc-lead{all:unset;cursor:pointer;display:grid;grid-template-columns:30% 1fr;gap:3.4cqw;align-items:start;padding-bottom:3cqw;border-bottom:1px solid rgba(20,17,15,.2);margin-bottom:2.6cqw}
+.mz-toc-photo{aspect-ratio:4/5;overflow:hidden;background:#ddd}
+.mz-toc-lead small{display:block;font:700 max(7px,1.7cqw) "Manrope",system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--crimson)}
+.mz-toc-lead strong{display:block;font:700 4.4cqw/1.06 var(--didone);margin:1.2cqw 0}
+.mz-toc-lead em{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:italic 400 max(9px,2.4cqw)/1.35 "Newsreader",Georgia,serif;color:#4a4038}
+.mz-toc-lead:hover strong,.mz-toc button:hover span{color:var(--crimson)}
+.mz-toc{columns:2;column-gap:4.5cqw;column-rule:1px solid rgba(20,17,15,.14);flex:1;min-height:0;overflow:hidden}
+.mz-toc section{break-inside:avoid;margin-bottom:2.2cqw}
+.mz-toc h3{margin:0 0 1cqw;font:700 max(7px,1.6cqw) "Manrope",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--crimson)}
+.mz-toc button{all:unset;cursor:pointer;display:grid;grid-template-columns:4.4cqw 1fr;gap:1.4cqw;padding:.9cqw 0;border-bottom:1px dotted rgba(20,17,15,.22);width:100%;box-sizing:border-box}
+.mz-toc button b{font:700 max(9px,2.3cqw)/1.2 var(--didone);color:var(--gold)}
+.mz-toc button span{font:500 max(8.5px,2.05cqw)/1.25 "Newsreader",Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mz-toc-lead:focus-visible,.mz-toc button:focus-visible,.mz-cover-teasers button:focus-visible{outline:2px solid var(--crimson);outline-offset:2px}
+/* The house advertisement */
+.mz-page.mzk-ad{padding:0;background:#07080c}
+.mz-ad{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4cqw;padding:10cqw;color:#fff;text-decoration:none;background:radial-gradient(90% 60% at 50% 38%,#3b0a12 0%,#14060a 55%,#07080c 100%);overflow:hidden}
+.mz-ad-glow{position:absolute;inset:auto -20% -30% -20%;height:70%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 1px,transparent 1px 4cqw),radial-gradient(60% 60% at 50% 100%,rgba(211,19,42,.45),transparent 70%)}
+.mz-ad-logo{position:relative;font-size:4.6cqw}
+.mz-ad-logo .rtv-logo{font-size:inherit}
+.mz-ad-line{position:relative;font:italic 600 8.6cqw/1.02 var(--didone);text-wrap:balance}
+.mz-ad-sub{position:relative;font:400 3cqw/1.4 "Manrope",system-ui,sans-serif;max-width:80%;color:#e8d9d0}
+.mz-ad-btn{position:relative;margin-top:2cqw;padding:2.4cqw 5cqw;border-radius:999px;background:#d3132a;font:700 max(9px,2.5cqw) "Manrope",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 1cqw 4cqw -1cqw rgba(211,19,42,.8)}
+.mz-ad:hover .mz-ad-btn{background:#fff;color:#a70f20}
+.mz-ad-url{position:absolute;bottom:5cqw;font:500 max(8px,1.9cqw) "DM Mono",monospace;letter-spacing:.18em;color:#a99;opacity:.8}
+/* The cover story's spread */
+.mz-page.mzk-feature-photo{padding:0}
+.mz-feature-photo{position:absolute;inset:0;display:block;background:#1a1410;color:#fff;text-decoration:none}
+.mz-feature-photo.plain{background:radial-gradient(120% 80% at 30% 10%,#6d1320,#2a0a10 60%,#120507)}
+.mz-feature-tag{position:absolute;left:6cqw;top:6cqw;padding:1.4cqw 2.6cqw;background:var(--paper);color:var(--crimson);font:700 max(8px,1.8cqw) "Manrope",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase}
+.mz-feature-photo .mz-credit{position:absolute;right:4cqw;bottom:3.6cqw;color:#fff;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.8);max-width:80%;text-align:right}
+/* Story pages */
+.mz-story{display:flex;flex-direction:column;flex:1;min-height:0;color:var(--ink);text-decoration:none;position:relative}
+.mz-kicker{flex:none;font:700 max(7.5px,1.75cqw)/1 "Manrope",system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:var(--crimson);margin-bottom:1.8cqw}
+.mz-h{flex:none;margin:0;font:700 7.2cqw/1.02 var(--didone);letter-spacing:-.012em;text-wrap:balance}
+.mz-story:hover .mz-h,.mz-story:focus-visible .mz-h{color:var(--crimson)}
+.mz-story:focus-visible{outline:2px solid var(--crimson);outline-offset:1.2cqw}
+.mz-dek{flex:none;margin:2.2cqw 0 0;font:italic 400 max(10px,2.9cqw)/1.32 "Newsreader",Georgia,serif;color:#3f362f;text-wrap:pretty}
+.mz-rule{flex:none;display:block;width:12cqw;height:2px;background:var(--gold);margin:3.2cqw 0 2.6cqw}
+.mz-body{flex:1;min-height:0;overflow:hidden;margin-top:2.4cqw;font:400 max(10.5px,2.32cqw)/1.5 "Newsreader",Georgia,serif;color:#221c17;-webkit-mask-image:linear-gradient(180deg,#000 82%,transparent);mask-image:linear-gradient(180deg,#000 82%,transparent);hyphens:auto;text-align:justify}
+.mz-cols{columns:2;column-gap:4.4cqw;column-fill:auto}
+.mz-body p{margin:0 0 1.4cqw}
+.mz-drop::first-letter{float:left;font:700 8.4cqw/.82 var(--didone);color:var(--crimson);padding:.6cqw 1.4cqw 0 0}
+.mz-more{flex:none;margin-top:2.4cqw;align-self:flex-start;font:700 max(8px,1.9cqw) "Manrope",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);border-bottom:2px solid var(--gold);padding-bottom:.6cqw}
+.mz-story:hover .mz-more{color:var(--crimson)}
+.mz-credit{display:block;font:500 max(7px,1.45cqw)/1.3 "Manrope",system-ui,sans-serif;letter-spacing:.04em;color:#7b6f62;margin-top:.8cqw}
+.mz-photo{flex:none;display:block;margin-bottom:3cqw}
+.mz-photo img{height:auto;aspect-ratio:16/10}
+.mz-feature .mz-h{font-size:8.6cqw;margin-top:1cqw}
+.mz-feature .mz-kicker{margin-top:2cqw}
+/* Layout b: a full-bleed photograph with the headline set over it */
+.mz-page:has(.mz-lb:not(.nopic)){padding:0}
+.mz-page:has(.mz-lb:not(.nopic)) .mz-run{position:absolute;z-index:2;left:7cqw;right:7cqw;top:6cqw;color:rgba(255,255,255,.85);border-color:rgba(255,255,255,.4)}
+.mz-page:has(.mz-lb:not(.nopic)) .mz-run b{color:#fff}
+.mz-page:has(.mz-lb:not(.nopic)) .mz-folio{color:rgba(255,255,255,.75);z-index:2}
+.mz-lb:not(.nopic){position:absolute;inset:0;color:#fff}
+.mz-bleed{position:absolute;inset:0}
+.mz-bleed::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,.15) 48%,rgba(0,0,0,.88) 100%)}
+.mz-lb>.mz-credit{position:absolute;z-index:1;right:5cqw;top:12.5cqw;color:rgba(255,255,255,.8);max-width:60%;text-align:right;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.mz-over{position:absolute;left:7cqw;right:7cqw;bottom:11cqw;display:flex;flex-direction:column}
+.mz-over .mz-kicker{color:var(--gold-2)}
+.mz-over .mz-h{font-size:8.4cqw;color:#fff}
+.mz-over .mz-dek{color:#efe6dc}
+.mz-over .mz-more{color:#fff;margin-top:3.4cqw}
+.mz-lb:not(.nopic):hover .mz-h{color:#fff;text-decoration:underline;text-decoration-thickness:.2cqw;text-underline-offset:1cqw}
+/* Layout c: text first, the photograph set into the column */
+.mz-lc:not(.nopic){display:grid;grid-template-columns:1fr 42%;grid-template-rows:auto auto auto 1fr auto;column-gap:4.4cqw;align-content:start}
+.mz-lc:not(.nopic) .mz-photo{grid-column:2;grid-row:1/5;margin:0}
+.mz-lc:not(.nopic) .mz-photo img{aspect-ratio:3/4}
+.mz-lc:not(.nopic) .mz-kicker,.mz-lc:not(.nopic) .mz-h,.mz-lc:not(.nopic) .mz-dek{grid-column:1}
+.mz-lc:not(.nopic) .mz-h{font-size:6.4cqw}
+.mz-lc:not(.nopic) .mz-body{grid-column:1/3;grid-row:4;margin-top:3cqw}
+.mz-lc:not(.nopic) .mz-more{grid-column:1}
+.mz-lc .mz-body{columns:2;column-gap:4.4cqw;column-fill:auto}
+/* The colophon and the back cover */
+.mz-colophon{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5cqw;text-align:center;color:var(--ink)}
+.mz-colophon .mz-mast{width:70%}
+.mz-colophon p{font:italic 400 3cqw/1.5 "Newsreader",Georgia,serif;max-width:76%;color:#4a4038;margin:0}
+.mz-orn{color:var(--gold);font-size:4cqw}
+.mz-page.mzk-back{padding:0;background:#14100d;color:#f3e9da}
+.mz-back{position:absolute;inset:0;display:flex;flex-direction:column;padding:7cqw;gap:4cqw;background:radial-gradient(120% 70% at 50% 0%,#2c221c,#14100d 70%)}
+.mz-back>.mz-mast{color:var(--gold-2)}
+.mz-back h2{margin:0;font:italic 600 5cqw/1 var(--didone);color:#fff;text-align:center}
+.mz-back-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3.4cqw 3cqw}
+.mz-back-grid a{color:#f3e9da;text-decoration:none;display:flex;flex-direction:column;gap:1cqw}
+.mz-mini{container-type:inline-size;position:relative;aspect-ratio:3/4;background:linear-gradient(160deg,#6d1320,#2a0a10);overflow:hidden;box-shadow:0 1.4cqw 3cqw rgba(0,0,0,.5)}
+.mz-mini img{position:absolute;inset:0}
+.mz-mini .mz-mini-mast{position:absolute;left:6%;right:6%;top:5%;width:88%;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.mz-back-grid small{font:600 max(7px,1.6cqw) "Manrope",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-2)}
+.mz-back-grid b{font:500 max(8px,2cqw)/1.25 "Newsreader",Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mz-back-grid a:hover b{text-decoration:underline}
+.mz-back-tag{text-align:center;font:italic 400 3.4cqw "Newsreader",Georgia,serif}
+.mz-back-url{margin-top:auto;text-align:center;font:500 max(8px,1.9cqw) "DM Mono",monospace;letter-spacing:.2em;color:#a99}
+/* The page turning */
+.mz-leaf{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d;transition:transform .95s cubic-bezier(.45,.05,.25,1);z-index:5;will-change:transform}
+.mz-leaf-r{left:50%;transform-origin:0 50%}
+.mz-leaf-l{left:0;transform-origin:100% 50%}
+.mz-leaf-one{left:0;width:100%;transform-origin:0 50%}
+.mz-leaf-r.go{transform:rotateY(-180deg)}
+.mz-leaf-l.go{transform:rotateY(180deg)}
+.mz-leaf-one.mz-turn-fwd.go{transform:rotateY(-170deg)}
+.mz-leaf-one.mz-turn-back{transform:rotateY(-170deg)}
+.mz-leaf-one.mz-turn-back.go{transform:rotateY(0)}
+.mz-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.mz-face.mz-rear{transform:rotateY(180deg)}
+.mz-face .mz-page{box-shadow:none}
+.mz-shade{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .95s ease}
+.mz-front .mz-shade{background:linear-gradient(90deg,rgba(0,0,0,.05),rgba(0,0,0,.35))}
+.mz-leaf-l .mz-front .mz-shade{background:linear-gradient(270deg,rgba(0,0,0,.05),rgba(0,0,0,.35))}
+.mz-rear .mz-shade{background:linear-gradient(270deg,rgba(255,255,255,.18),rgba(0,0,0,0) 40%);opacity:1}
+.mz-leaf.go .mz-front .mz-shade{opacity:1}.mz-leaf.go .mz-rear .mz-shade{opacity:0}
+.mz-leaf-one .mz-rear{background:var(--paper)}
+@media (prefers-reduced-motion:reduce){.mz-leaf{transition:none}}
+@media (max-width:939px){
+  .mz{padding:14px 0 22px}
+  .mz-stage{gap:0;padding:0 12px;position:relative}
+  .mz-nav{position:absolute;z-index:6;bottom:-62px;width:42px;height:42px}
+  .mz-prev{left:16px}.mz-next{right:16px}
+  .mz-book{--pw:min(calc(100vw - 24px),600px)}
+  .mz-bar{margin-top:18px;min-height:42px;padding:0 70px}
+  .mz-hint{display:none}
+}
+/* Past issues, under the reader */
+.mag-past{padding-top:8px;padding-bottom:8px;color:#f3e9da}
+.mag-past h2{font:italic 600 24px "Bodoni Moda",Georgia,serif;margin:36px 0 14px;color:#fff}
+.mag-shelf{display:flex;gap:16px;overflow-x:auto;padding-bottom:10px}
+.mag-mini{container-type:inline-size;position:relative;flex:0 0 120px;aspect-ratio:3/4;background:linear-gradient(160deg,#6d1320,#2a0a10);overflow:hidden;color:#fff;text-decoration:none;box-shadow:0 10px 24px -10px rgba(0,0,0,.8);transition:transform .2s}
+.mag-mini:hover{transform:translateY(-3px)}
+.mag-mini.on{outline:2px solid #dcc28a;outline-offset:3px}
+.mag-mini .mag-photo{position:absolute;inset:0}
+.mag-mini .mag-photo img{width:100%;height:100%;object-fit:cover}
+.mag-mini .mag-mini-mast{position:absolute;z-index:2;left:6%;top:6%;width:88%;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.mag-mini small{position:absolute;z-index:2;left:8px;bottom:6px;font:700 11px "DM Mono",monospace;text-shadow:0 1px 4px #000}
 /* The live channel on the Watch page (the broadcast engine). */
 .tv-watch-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin:10px 0 14px}
 .tv-watch-head h1{margin:4px 0 0;font:700 34px/1.2 var(--serif,"Newsreader",Georgia,serif)}
@@ -2440,3 +2598,44 @@ body.tv-out-raisina::before{display:none}
   .hx-vrail{grid-auto-columns:78%}
   .hx-videos{margin-top:30px}
 }
+
+/* ---------- Raisina TV's mark (src/tvbrand.js) ---------- */
+.rtv-logo{display:inline-flex;align-items:center;gap:.42em;font-size:16px;line-height:1;white-space:nowrap}
+.rtv-logo .rtv-mark{width:2.3em;height:2.3em;flex:none;filter:drop-shadow(0 .12em .3em rgba(125,8,19,.35))}
+.rtv-word{display:inline-flex;align-items:center;gap:.22em}
+.rtv-word b{font:800 1.32em/1 var(--sans);letter-spacing:.06em}
+.rtv-word i{display:inline-grid;place-items:center;height:1.28em;padding:0 .3em;border-radius:.2em;background:#d3132a;color:#fff;font:900 1.05em/1 var(--sans);font-style:normal;letter-spacing:.02em}
+.rtv-dark .rtv-word b{color:#fff}.rtv-light .rtv-word b{color:var(--ink,#0f1422)}
+.rtv-live{display:inline-flex;align-items:center;gap:.35em;margin-left:.2em;padding:.32em .5em;border-radius:.25em;background:#0b0f1c;color:#fff;font:800 .72em/1 var(--mono);letter-spacing:.18em;box-shadow:inset 0 -.14em 0 #e0262f}
+.rtv-live .pulse{width:.55em;height:.55em;border-radius:50%;background:#ff2d38;animation:pulse 1.4s infinite}
+
+/* The TV player's bug and corner logo, in Raisina TV's mark */
+.tv-logo .tv-tile{position:relative;z-index:1;height:100%;width:auto;aspect-ratio:1;flex:none}
+.tv-bug-plate{display:flex;align-items:center;gap:1.4cqw;margin-left:-1.3cqw;padding:0 1.7cqw 0 2.6cqw;border-radius:0 .9cqw .9cqw 0;background:linear-gradient(180deg,#121829,#070a14);box-shadow:inset 0 -.3cqw 0 #e0262f,inset 0 0 0 1px rgba(255,255,255,.06);color:#fff}
+.tv-bug-word{display:flex;align-items:center;gap:.5cqw}
+.tv-bug-word b{font:800 clamp(10px,2.05cqw,40px)/1 var(--sans);letter-spacing:.06em}
+.tv-bug-word i{display:grid;place-items:center;height:clamp(12px,2.55cqw,50px);padding:0 .55cqw;border-radius:.35cqw;background:#d3132a;color:#fff;font:900 clamp(9px,1.75cqw,34px)/1 var(--sans);font-style:normal}
+.tv-bug-plate .tv-bug-live{min-width:0;margin:0;padding:0 0 0 1.3cqw;border-left:1px solid rgba(255,255,255,.18);border-radius:0;background:none;box-shadow:none;gap:.6cqw}
+.tv-bug-plate .tv-bug-live b{font-size:clamp(8px,1.35cqw,26px)}
+.tvp-logo{background:none!important;padding:0!important}
+.tvp-logo .rtv-logo{font-size:11px}
+.hx-tv-blank .rtv-logo{font-size:30px}
+/* The home page's copy of today's cover, in the magazine's own look (src/magreader.js). */
+.hx-mag-cover,.hx-smag .hx-mag-cover{border:0;border-radius:3px;background:radial-gradient(120% 80% at 30% 10%,#6d1320,#2a0a10 60%,#120507);color:#fff;text-decoration:none}
+.hx-mag-cover .hx-mag-photo{position:absolute;inset:0}
+.hx-mag-cover .hx-mag-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,6,5,.6),rgba(8,6,5,0) 30%,rgba(8,6,5,0) 45%,rgba(8,6,5,.88))}
+.hx-mag-top{position:relative;z-index:1;padding:7% 6% 0;color:#fff}
+.hx-mag-cover .hx-mag-mast,.hx-smag .hx-mag-cover .hx-mag-mast{padding:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+.hx-mag-cover .hx-mag-issue,.hx-smag .hx-mag-cover .hx-mag-issue{display:block;margin-top:4px;padding:3px 0;border-top:1px solid rgba(255,255,255,.6);border-bottom:1px solid rgba(255,255,255,.6);color:#fff;font:600 8px/1.1 "Manrope",system-ui,sans-serif;letter-spacing:.18em;text-align:center}
+.hx-mag-cover .hx-mag-lines,.hx-mag-cover.plain .hx-mag-lines,.hx-smag .hx-mag-cover .hx-mag-lines{position:relative;z-index:1;margin-top:auto;flex:none;background:none;color:#fff;padding:0 8% 9%}
+.hx-mag-cover .hx-mag-lines small,.hx-mag-cover.plain .hx-mag-lines small{color:#dcc28a;letter-spacing:.2em}
+.hx-mag-cover .hx-mag-lines b,.hx-smag .hx-mag-cover .hx-mag-lines b{font:800 17px/1.02 "Bodoni Moda",Georgia,serif;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+/* Bodoni's display cut has hairlines too fine for a screen once the type is scaled down: a text cut. */
+.mz-mast text,.mz-mini-mast text,.mag-mini-mast text,.hx-mag-mast text,.mz-h,.mz-cover-line,.mz-contents h2,.mz-toc-lead strong,.mz-toc button b,.mz-drop::first-letter,.mz-ad-line,.mz-back h2,.mag-past h2,.hx-mag-cover .hx-mag-lines b{font-variation-settings:"opsz" 24}
+.mz-run b{font-variation-settings:"opsz" 11}
+.mz-back-list{list-style:none;margin:2cqw auto 0;padding:0;width:80%;display:flex;flex-direction:column}
+.mz-back-list li{border-top:1px solid rgba(220,194,138,.35)}
+.mz-back-list li:last-child{border-bottom:1px solid rgba(220,194,138,.35)}
+.mz-back-list button{all:unset;cursor:pointer;display:block;padding:3cqw 0;text-align:center;font:600 4cqw/1.15 "Bodoni Moda",Georgia,serif;font-variation-settings:"opsz" 24;color:#f3e9da}
+.mz-back-list button:hover,.mz-back-list button:focus-visible{color:#dcc28a}
+.hx-mag-cover .hx-mag-mast{color:#fff}

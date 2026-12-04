@@ -91,17 +91,27 @@ async function stories(env, ids) {
   if (!ids.length) return new Map();
   const q = ids.map(() => "?").join(",");
   const [{ results: rows }, { results: tr }, { results: ph }] = await Promise.all([
-    env.DB.prepare(`SELECT id,slug,kind,title,dek,category,image_url,hero_url,published_at,origin,writer FROM articles WHERE id IN (${q})`).bind(...ids).all(),
-    env.DB.prepare(`SELECT ref,lang,title,dek FROM translations WHERE kind='article' AND ref IN (${q}) AND title<>'' AND status IN ('ready','manual')`).bind(...ids).all(),
+    env.DB.prepare(`SELECT id,slug,kind,title,dek,category,image_url,hero_url,published_at,origin,writer,substr(body,1,2400) AS body FROM articles WHERE id IN (${q})`).bind(...ids).all(),
+    env.DB.prepare(`SELECT ref,lang,title,dek,substr(body,1,2400) AS body FROM translations WHERE kind='article' AND ref IN (${q}) AND title<>'' AND status IN ('ready','manual')`).bind(...ids).all(),
     // The photo found for the story (src/storyphotos.js), when the desk gave it none of its own.
     env.DB.prepare(`SELECT article_id, credit FROM story_photos WHERE url<>'' AND article_id IN (${q})`).bind(...ids).all().catch(() => ({ results: [] }))
   ]);
   const photo = new Map(ph.map(p => [p.article_id, p.credit]));
   const mine = r => realPic(r.hero_url) || realPic(r.image_url);
   const pic = r => mine(r) || (photo.has(r.id) ? `/api/photo/${encodeURIComponent(r.id)}` : "");
-  return new Map(rows.map(r => [r.id, { ...r, pic: pic(r), credit: mine(r) ? "" : photo.get(r.id) || "", tr: Object.fromEntries(tr.filter(x => x.ref === r.id).map(x => [x.lang, { title: x.title, dek: x.dek }])) }]));
+  return new Map(rows.map(r => [r.id, { ...r, pic: pic(r), credit: mine(r) ? "" : photo.get(r.id) || "", lede: lede(r.body), tr: Object.fromEntries(tr.filter(x => x.ref === r.id).map(x => [x.lang, { title: x.title, dek: x.dek, lede: lede(x.body) }])) }]));
 }
-const inLang = (r, lang) => (lang !== "en" && r.tr?.[lang]) || { title: r.title, dek: r.dek };
+const inLang = (r, lang) => (lang !== "en" && r.tr?.[lang]) || { title: r.title, dek: r.dek, lede: r.lede };
+// The opening of a story for its magazine page: its first paragraphs, as plain text, up to ~700 characters.
+export function lede(body) {
+  const paras = String(body || "").replace(/<\/(p|div|h\d|li)>/gi, "\n\n").replace(/<[^>]+>/g, " ")
+    .split(/\n\s*\n/).map(p => p.trim()).filter(p => p && !/^(#|>|[-*] |\||!\[)/.test(p))
+    .map(p => p.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]+/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim()).filter(p => p.length > 1);
+  const out = [];
+  let n = 0;
+  for (const p of paras) { if (n && n + p.length > 700) break; out.push(n + p.length > 900 ? p.slice(0, 700).replace(/\s+\S*$/, "") + "…" : p); n += p.length; }
+  return out;
+}
 
 /* ---------- the cover lines ---------- */
 const COVER_SCHEMA = { type: "OBJECT", properties: Object.fromEntries(LANGS.map(l => [l, { type: "OBJECT", properties: { kicker: { type: "STRING" }, line: { type: "STRING" }, sub: { type: "STRING" }, teasers: { type: "ARRAY", items: { type: "STRING" } } }, required: ["line", "teasers"] }])), required: LANGS };
@@ -117,7 +127,7 @@ export async function writeCover(env, issue) {
   if (!lead) return null;
   const teaserIds = J(issue.items, []).map(i => i.id).filter(id => m.has(id)).slice(0, 4);
   // Without Gemini (or if it fails): the stories' own headlines, in each language.
-  const plain = Object.fromEntries(LANGS.map(l => [l, { kicker: "", line: inLang(lead, l).title, sub: inLang(lead, l).dek || "", teasers: teaserIds.map(id => inLang(m.get(id), l).title), auto: true }]));
+  const plain = Object.fromEntries(LANGS.map(l => [l, { kicker: "", line: inLang(lead, l).title, sub: inLang(lead, l).dek || "", teasers: teaserIds.map(id => inLang(m.get(id), l).title), ids: teaserIds, auto: true }]));
   if (!wireReady(env)) return plain;
   try {
     const text = `Cover story:\nHeadline: ${lead.title}\nStandfirst: ${lead.dek || ""}\n\nOther stories (teasers, in this order):\n${teaserIds.map((id, i) => `${i + 1}. ${m.get(id).title}`).join("\n")}`;
@@ -163,12 +173,12 @@ export async function readerIssue(env, { day = "", lang = "en" } = {}) {
 }
 async function issueOut(env, row, lang) {
   const items = J(row.items, []), m = await stories(env, [row.lead, ...items.map(i => i.id)].filter(Boolean));
-  const card = id => { const r = m.get(id); if (!r) return null; const t = inLang(r, lang); return { id, slug: r.slug, href: storyPath(r), title: t.title, dek: t.dek || "", category: r.category, image: r.pic, credit: r.credit, origin: r.origin, translated: lang === "en" || !!r.tr?.[lang] }; };
+  const card = id => { const r = m.get(id); if (!r) return null; const t = inLang(r, lang); return { id, slug: r.slug, href: storyPath(r), title: t.title, dek: t.dek || "", lede: t.lede || [], category: r.category, image: r.pic, credit: r.credit, origin: r.origin, translated: lang === "en" || !!r.tr?.[lang] }; };
   const lead = card(row.lead);
   const cover = J(row.cover, {})[lang] || J(row.cover, {}).en || null;
   return {
     day: row.id, number: row.number, status: row.status, publishedAt: row.published_at, lang,
-    cover: lead ? { kicker: cover?.kicker || lead.category, line: cover?.line || lead.title, sub: cover?.sub || lead.dek, teasers: cover?.teasers?.length ? cover.teasers : items.slice(0, 4).map(i => card(i.id)?.title).filter(Boolean), image: lead.image, story: lead } : null,
+    cover: lead ? { kicker: cover?.kicker || lead.category, line: cover?.line || lead.title, sub: cover?.sub || lead.dek, teasers: cover?.teasers?.length ? cover.teasers : items.slice(0, 4).map(i => card(i.id)?.title).filter(Boolean), teaserIds: cover?.teasers?.length ? cover.ids || [] : items.slice(0, 4).filter(i => m.has(i.id)).map(i => i.id), image: lead.image, story: lead } : null,
     sections: SECTIONS.map(s => ({ key: s.key, title: s.title[lang] || s.title.en, items: items.filter(i => i.section === s.key).map(i => card(i.id)).filter(Boolean) })).filter(s => s.items.length)
   };
 }
