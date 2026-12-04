@@ -74,20 +74,24 @@ export function titleNames(title) {
 }
 const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-async function findPhoto(env, s) {
+async function findPhoto(env, s, mark = () => {}) {
   delete freeStatus.error; delete freeStatus.commons; delete freeStatus.openverse;
-  const hit = await lookPhoto(env, s);
+  const hit = await lookPhoto(env, s, mark);
   // The free libraries failing is not "no picture": look again next minute.
   if (!hit && (freeStatus.error || (freeStatus.commons && freeStatus.commons !== 200 && freeStatus.openverse !== 200))) throw new Error(`photo libraries: ${freeStatus.error || `commons ${freeStatus.commons}, openverse ${freeStatus.openverse}`}`);
   return hit;
 }
-async function lookPhoto(env, s) {
+async function lookPhoto(env, s, mark) {
   const story = { id: s.id, title: s.title, at: s.published_at };
+  await mark("reports, checked");
   const hit = (await checkedPhotos(env, story, 1, { outlets: true }).catch(() => ({ photos: [] }))).photos[0];
   if (hit) return { ...hit, via: "report" };
+  await mark("reports and search terms");
   const own = (await storyPhotos(env, story, 1).catch(() => []))[0];
   if (own) return { ...own, via: "report or terms" };
+  await mark("names in the headline");
   for (const q of titleNames(s.title)) { const x = (await freePhotos(q, 1))[0]; if (x) return { ...x, via: `name: ${q}` }; }
+  await mark("section scenes");
   const scenes = SECTION_SCENES[s.category] || SECTION_SCENES.Analysis, n = hash(s.id);
   for (let i = 0; i < scenes.length; i++) {
     const got = await freePhotos(scenes[(n + i) % scenes.length], 6);
@@ -96,39 +100,57 @@ async function lookPhoto(env, s) {
   return null;
 }
 
-// Cron: look up the photo of the stories that may carry one (three a minute; a story with nothing
-// found is tried again after six hours, for two days).
-export async function storyPhotosStep(env, n = 3) {
+// Look up the photo of the stories that may carry one, one story at a time, at most once a minute,
+// started by readers opening the magazine (src/worker.js), in its own request, so the long minute
+// cron can't cut it short. A story with nothing found is tried again after six hours, for two days;
+// a lookup that failed or ran out of time, next minute.
+const save = (env, key, v) => env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key, JSON.stringify(v)).run().catch(() => {});
+export async function storyPhotosTick(env) {
+  const now = Date.now();
+  await env.DB.prepare("INSERT OR IGNORE INTO settings (key,value) VALUES ('story_photos:tick','0')").run();
+  const got = await env.DB.prepare("UPDATE settings SET value=? WHERE key='story_photos:tick' AND CAST(value AS INTEGER)<?").bind(String(now), now - 55e3).run();
+  if (!got.meta?.changes) return { done: 0, busy: true };
+  return storyPhotosStep(env, 1);
+}
+export async function storyPhotosStep(env, n = 1) {
   const { ids } = await pictureIds(env);
   if (!ids.size) return { done: 0 };
   const list = [...ids];
   const { results: rows } = await env.DB.prepare(`SELECT a.id, a.title, a.dek, a.category, a.published_at, a.image_url, a.hero_url, p.url, p.checked_at FROM articles a LEFT JOIN story_photos p ON p.article_id=a.id
     WHERE a.id IN (${list.map(() => "?").join(",")})`).bind(...list).all();
   const due = rows.filter(r => !realPic(r.image_url) && !realPic(r.hero_url) && (r.checked_at == null || (!r.url && Date.now() - Date.parse(r.checked_at) > 6 * 3600e3 && Date.now() - Date.parse(r.published_at) < 2 * 864e5)))
-    .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).slice(0, n);
+    // newest first; a story whose lookup failed waits its turn behind the others
+    .sort((a, b) => (fails.get(a.id) || 0) - (fails.get(b.id) || 0) || String(b.published_at).localeCompare(String(a.published_at))).slice(0, n);
   const log = [];
   for (const s of due) {
-    let hit;
-    // A lookup that failed (rather than found nothing) is tried again next minute.
-    try { hit = await findPhoto(env, s); } catch (e) { log.push({ id: s.id, error: String(e?.message || e).slice(0, 160) }); continue; }
-    log.push({ id: s.id, via: hit?.via || "none" });
+    let hit, stage = "";
+    const mark = st => { stage = st; return save(env, "story_photos:now", { id: s.id, title: s.title, stage: st, at: new Date().toISOString() }); };
+    try {
+      hit = await Promise.race([findPhoto(env, s, mark), new Promise((_, no) => setTimeout(() => no(new Error("ran out of time")), 24e3))]);
+    } catch (e) {
+      fails.set(s.id, (fails.get(s.id) || 0) + 1);
+      log.push({ id: s.id, title: s.title, stage, error: String(e?.message || e).slice(0, 160) });
+      continue;
+    }
+    log.push({ id: s.id, title: s.title, via: hit?.via || "none" });
     await env.DB.prepare(`INSERT INTO story_photos (article_id,url,credit,page,checked_at) VALUES (?,?,?,?,?)
       ON CONFLICT(article_id) DO UPDATE SET url=excluded.url, credit=excluded.credit, page=excluded.page, checked_at=excluded.checked_at`)
       .bind(s.id, hit?.url || "", hit?.credit || "", hit?.page || "", new Date().toISOString()).run();
   }
-  if (due.length) await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('story_photos:last',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
-    .bind(JSON.stringify({ at: new Date().toISOString(), log, libraries: { ...freeStatus } })).run().catch(() => {});
+  if (due.length) await save(env, "story_photos:last", { at: new Date().toISOString(), log, libraries: { ...freeStatus } });
   return { done: due.length };
 }
+const fails = new Map();   // (per isolate: enough to stop one bad story holding up the rest)
 
 export async function storyPhotoRoute(env, id, request) {
   // /api/photo/status: how many stories have a picture, and what the last lookup found.
   if (id === "status") {
-    const [c, last] = await Promise.all([
+    const [c, last, cur] = await Promise.all([
       env.DB.prepare("SELECT SUM(url<>'') AS found, SUM(url='') AS none FROM story_photos").first().catch(() => null),
-      env.DB.prepare("SELECT value FROM settings WHERE key='story_photos:last'").first().catch(() => null)
+      env.DB.prepare("SELECT value FROM settings WHERE key='story_photos:last'").first().catch(() => null),
+      env.DB.prepare("SELECT value FROM settings WHERE key='story_photos:now'").first().catch(() => null)
     ]);
-    return new Response(JSON.stringify({ found: c?.found || 0, none: c?.none || 0, last: J(last?.value, null) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    return new Response(JSON.stringify({ found: c?.found || 0, none: c?.none || 0, now: J(cur?.value, null), last: J(last?.value, null) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
   const row = await env.DB.prepare("SELECT url FROM story_photos WHERE article_id=? AND url<>''").bind(id).first().catch(() => null);
   if (!row) return new Response("Not found", { status: 404 });
