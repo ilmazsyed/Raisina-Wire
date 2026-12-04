@@ -107,14 +107,21 @@ async function lookPhoto(env, s, mark) {
 const save = (env, key, v) => env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key, JSON.stringify(v)).run().catch(() => {});
 export async function storyPhotosTick(env) {
   const now = Date.now();
-  await env.DB.prepare("INSERT OR IGNORE INTO settings (key,value) VALUES ('story_photos:tick','0')").run();
-  const got = await env.DB.prepare("UPDATE settings SET value=? WHERE key='story_photos:tick' AND CAST(value AS INTEGER)<?").bind(String(now), now - 55e3).run();
-  if (!got.meta?.changes) return { done: 0, busy: true };
-  return storyPhotosStep(env, 1);
+  try {
+    await env.DB.prepare("INSERT OR IGNORE INTO settings (key,value) VALUES ('story_photos:tick','0')").run();
+    const got = await env.DB.prepare("UPDATE settings SET value=? WHERE key='story_photos:tick' AND CAST(value AS INTEGER)<?").bind(String(now), now - 55e3).run();
+    if (!got.meta?.changes) return { done: 0, busy: true };
+    const r = await storyPhotosStep(env, 1);
+    if (!r.done) await save(env, "story_photos:idle", { at: new Date().toISOString(), ...r });
+    return r;
+  } catch (e) {
+    await save(env, "story_photos:error", { at: new Date().toISOString(), error: String(e?.stack || e).slice(0, 400) });
+    throw e;
+  }
 }
 export async function storyPhotosStep(env, n = 1) {
   const { ids } = await pictureIds(env);
-  if (!ids.size) return { done: 0 };
+  if (!ids.size) return { done: 0, stories: 0 };
   const list = [...ids];
   const { results: rows } = await env.DB.prepare(`SELECT a.id, a.title, a.dek, a.category, a.published_at, a.image_url, a.hero_url, p.url, p.checked_at FROM articles a LEFT JOIN story_photos p ON p.article_id=a.id
     WHERE a.id IN (${list.map(() => "?").join(",")})`).bind(...list).all();
@@ -137,6 +144,7 @@ export async function storyPhotosStep(env, n = 1) {
       ON CONFLICT(article_id) DO UPDATE SET url=excluded.url, credit=excluded.credit, page=excluded.page, checked_at=excluded.checked_at`)
       .bind(s.id, hit?.url || "", hit?.credit || "", hit?.page || "", new Date().toISOString()).run();
   }
+  if (!due.length) return { done: 0, stories: ids.size, rows: rows.length };
   if (due.length) await save(env, "story_photos:last", { at: new Date().toISOString(), log, libraries: { ...freeStatus } });
   return { done: due.length };
 }
@@ -145,12 +153,14 @@ const fails = new Map();   // (per isolate: enough to stop one bad story holding
 export async function storyPhotoRoute(env, id, request) {
   // /api/photo/status: how many stories have a picture, and what the last lookup found.
   if (id === "status") {
-    const [c, last, cur] = await Promise.all([
+    const [c, last, cur, extra] = await Promise.all([
       env.DB.prepare("SELECT SUM(url<>'') AS found, SUM(url='') AS none FROM story_photos").first().catch(() => null),
       env.DB.prepare("SELECT value FROM settings WHERE key='story_photos:last'").first().catch(() => null),
-      env.DB.prepare("SELECT value FROM settings WHERE key='story_photos:now'").first().catch(() => null)
+      env.DB.prepare("SELECT value FROM settings WHERE key='story_photos:now'").first().catch(() => null),
+      env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('story_photos:tick','story_photos:idle','story_photos:error')").all().catch(e => ({ results: [{ key: "read", value: JSON.stringify(String(e)) }] }))
     ]);
-    return new Response(JSON.stringify({ found: c?.found || 0, none: c?.none || 0, now: J(cur?.value, null), last: J(last?.value, null) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    const more = Object.fromEntries((extra.results || []).map(r => [r.key.replace("story_photos:", ""), r.key.endsWith("tick") ? Number(r.value) : J(r.value, r.value)]));
+    return new Response(JSON.stringify({ found: c?.found || 0, none: c?.none || 0, now: J(cur?.value, null), last: J(last?.value, null), ...more }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
   const row = await env.DB.prepare("SELECT url FROM story_photos WHERE article_id=? AND url<>''").bind(id).first().catch(() => null);
   if (!row) return new Response("Not found", { status: 404 });
