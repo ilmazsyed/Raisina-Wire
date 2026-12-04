@@ -19,6 +19,7 @@ async function commonsAll(query, max = 6) {
   Object.entries({ action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrlimit: "10", gsrsearch: `${query} filetype:bitmap`, prop: "imageinfo", iiprop: "url|extmetadata|size|mime", iiurlwidth: "1280" })
     .forEach(([k, v]) => u.searchParams.set(k, v));
   const r = await fetch(u, { headers: { "user-agent": UA, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+  freeStatus.commons = r.status;
   if (!r.ok) return [];
   const out = [];
   const pages = Object.values((await r.json()).query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
@@ -45,6 +46,7 @@ async function openverseAll(query, max = 6) {
   const u = new URL("https://api.openverse.org/v1/images/");
   Object.entries({ q: query, license: "by,by-sa,cc0,pdm", aspect_ratio: "wide", size: "large", mature: "false", page_size: "10" }).forEach(([k, v]) => u.searchParams.set(k, v));
   const r = await fetch(u, { headers: { "user-agent": UA, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+  freeStatus.openverse = r.status;
   if (!r.ok) return [];
   const out = [];
   const words = query.toLowerCase().split(/\s+/).filter(w => w.length >= 4);
@@ -61,9 +63,12 @@ async function openverseAll(query, max = 6) {
 }
 const openverse = async query => (await openverseAll(query, 1))[0] || null;
 // Free-licence photographs for a query: Wikimedia Commons first, then Openverse.
+// (freeStatus: the last answer from each library, for /api/photo/status.)
+export const freeStatus = {};
 export async function freePhotos(query, max = 6) {
-  const out = await commonsAll(query, max).catch(() => []);
-  if (out.length < max) out.push(...(await openverseAll(query, max - out.length).catch(() => [])));
+  const note = e => { freeStatus.error = String(e?.message || e).slice(0, 160); return []; };
+  const out = await commonsAll(query, max).catch(note);
+  if (out.length < max) out.push(...(await openverseAll(query, max - out.length).catch(note)));
   return out;
 }
 
