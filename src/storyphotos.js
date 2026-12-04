@@ -6,7 +6,7 @@
 // older report's photo), credited "Photo: courtesy <publication>". A story with nothing suitable is
 // given a free-licence photograph of its subject (see findPhoto). Looked up in the minute cron, three stories at a time, and
 // served through /api/photo/<id> so publishers that refuse other sites still show.
-import { checkedPhotos, storyPhotos, freePhotos } from "./bulletinimg.js";
+import { checkedPhotos, storyPhotos, freePhotos, freeStatus } from "./bulletinimg.js";
 import { proxyImage } from "./imgproxy.js";
 
 const J = (t, d) => { try { return JSON.parse(t || ""); } catch { return d; } };
@@ -75,16 +75,23 @@ export function titleNames(title) {
 const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 async function findPhoto(env, s) {
+  delete freeStatus.error; delete freeStatus.commons; delete freeStatus.openverse;
+  const hit = await lookPhoto(env, s);
+  // The free libraries failing is not "no picture": look again next minute.
+  if (!hit && (freeStatus.error || (freeStatus.commons && freeStatus.commons !== 200 && freeStatus.openverse !== 200))) throw new Error(`photo libraries: ${freeStatus.error || `commons ${freeStatus.commons}, openverse ${freeStatus.openverse}`}`);
+  return hit;
+}
+async function lookPhoto(env, s) {
   const story = { id: s.id, title: s.title, at: s.published_at };
   const hit = (await checkedPhotos(env, story, 1, { outlets: true }).catch(() => ({ photos: [] }))).photos[0];
-  if (hit) return hit;
+  if (hit) return { ...hit, via: "report" };
   const own = (await storyPhotos(env, story, 1).catch(() => []))[0];
-  if (own) return own;
-  for (const q of titleNames(s.title)) { const x = (await freePhotos(q, 1))[0]; if (x) return x; }
+  if (own) return { ...own, via: "report or terms" };
+  for (const q of titleNames(s.title)) { const x = (await freePhotos(q, 1))[0]; if (x) return { ...x, via: `name: ${q}` }; }
   const scenes = SECTION_SCENES[s.category] || SECTION_SCENES.Analysis, n = hash(s.id);
   for (let i = 0; i < scenes.length; i++) {
     const got = await freePhotos(scenes[(n + i) % scenes.length], 6);
-    if (got.length) return got[n % got.length];
+    if (got.length) return { ...got[n % got.length], via: `scene: ${scenes[(n + i) % scenes.length]}` };
   }
   return null;
 }
@@ -99,16 +106,30 @@ export async function storyPhotosStep(env, n = 3) {
     WHERE a.id IN (${list.map(() => "?").join(",")})`).bind(...list).all();
   const due = rows.filter(r => !realPic(r.image_url) && !realPic(r.hero_url) && (r.checked_at == null || (!r.url && Date.now() - Date.parse(r.checked_at) > 6 * 3600e3 && Date.now() - Date.parse(r.published_at) < 2 * 864e5)))
     .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at))).slice(0, n);
+  const log = [];
   for (const s of due) {
-    const hit = await findPhoto(env, s).catch(() => null);
+    let hit;
+    // A lookup that failed (rather than found nothing) is tried again next minute.
+    try { hit = await findPhoto(env, s); } catch (e) { log.push({ id: s.id, error: String(e?.message || e).slice(0, 160) }); continue; }
+    log.push({ id: s.id, via: hit?.via || "none" });
     await env.DB.prepare(`INSERT INTO story_photos (article_id,url,credit,page,checked_at) VALUES (?,?,?,?,?)
       ON CONFLICT(article_id) DO UPDATE SET url=excluded.url, credit=excluded.credit, page=excluded.page, checked_at=excluded.checked_at`)
       .bind(s.id, hit?.url || "", hit?.credit || "", hit?.page || "", new Date().toISOString()).run();
   }
+  if (due.length) await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('story_photos:last',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    .bind(JSON.stringify({ at: new Date().toISOString(), log, libraries: { ...freeStatus } })).run().catch(() => {});
   return { done: due.length };
 }
 
 export async function storyPhotoRoute(env, id, request) {
+  // /api/photo/status: how many stories have a picture, and what the last lookup found.
+  if (id === "status") {
+    const [c, last] = await Promise.all([
+      env.DB.prepare("SELECT SUM(url<>'') AS found, SUM(url='') AS none FROM story_photos").first().catch(() => null),
+      env.DB.prepare("SELECT value FROM settings WHERE key='story_photos:last'").first().catch(() => null)
+    ]);
+    return new Response(JSON.stringify({ found: c?.found || 0, none: c?.none || 0, last: J(last?.value, null) }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
   const row = await env.DB.prepare("SELECT url FROM story_photos WHERE article_id=? AND url<>''").bind(id).first().catch(() => null);
   if (!row) return new Response("Not found", { status: 404 });
   return proxyImage(request, row.url);
