@@ -123,8 +123,14 @@ export async function storyPhotosStep(env, n = 1) {
   const { ids } = await pictureIds(env);
   if (!ids.size) return { done: 0, stories: 0 };
   const list = [...ids];
-  const { results: rows } = await env.DB.prepare(`SELECT a.id, a.title, a.dek, a.category, a.published_at, a.image_url, a.hero_url, p.url, p.checked_at FROM articles a LEFT JOIN story_photos p ON p.article_id=a.id
-    WHERE a.id IN (${list.map(() => "?").join(",")})`).bind(...list).all();
+  // (D1 takes at most 100 values in one query.)
+  const rows = [];
+  for (let i = 0; i < list.length; i += 80) {
+    const part = list.slice(i, i + 80);
+    const { results } = await env.DB.prepare(`SELECT a.id, a.title, a.dek, a.category, a.published_at, a.image_url, a.hero_url, p.url, p.checked_at FROM articles a LEFT JOIN story_photos p ON p.article_id=a.id
+      WHERE a.id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
+    rows.push(...results);
+  }
   const due = rows.filter(r => !realPic(r.image_url) && !realPic(r.hero_url) && (r.checked_at == null || (!r.url && Date.now() - Date.parse(r.checked_at) > 6 * 3600e3 && Date.now() - Date.parse(r.published_at) < 2 * 864e5)))
     // newest first; a story whose lookup failed waits its turn behind the others
     .sort((a, b) => (fails.get(a.id) || 0) - (fails.get(b.id) || 0) || String(b.published_at).localeCompare(String(a.published_at))).slice(0, n);
