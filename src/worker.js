@@ -2326,9 +2326,27 @@ async function sendDaily(env, slot) {
   return slot;
 }
 
+// Always over https: the sign-in cookie is Secure, so a visit over plain http signs nobody in
+// (the browser drops the cookie). Plain-http requests go to the same address on https, and
+// https answers tell the browser to use https from then on (HSTS; the built files carry the same
+// header from public/_headers). Local development (wrangler dev) stays on http.
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+const HSTS = "max-age=31536000";
+async function siteFetch(request, env, ctx) {
+  const url = new URL(request.url);
+  if (url.protocol === "http:" && !LOCAL_HOST.test(url.hostname)) {
+    url.protocol = "https:";
+    return Response.redirect(url.toString(), ["GET", "HEAD"].includes(request.method) ? 301 : 308);
+  }
+  const res = await routeFetch(request, env, ctx);
+  if (url.protocol !== "https:" || res.status === 101 || res.webSocket || res.headers.has("strict-transport-security")) return res;
+  try { const out = new Response(res.body, res); out.headers.set("strict-transport-security", HSTS); return out; } catch { return res; }
+}
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(scheduled(env)); },
-  async fetch(request, env, ctx) {
+  fetch: siteFetch
+};
+async function routeFetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/.well-known/oauth-")) { try { await ensureSchema(env); const response=await oauthHandle(request,env); if(response)return response; } catch(e) { return err("OAuth service temporarily unavailable.",503); } }
     if (url.pathname === "/mcp") {
@@ -2357,8 +2375,7 @@ export default {
     } catch (e) { /* fall through to the static app */ }
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return new Response("Raisina Wire assets are not built. Run npm run build.", { status: 503 });
-  }
-};
+}
 
 // The owner: the administrator account of ADMIN_EMAIL only.
 function isOwner(env, user) { return !!user && user.role === "admin" && String(user.email || "").trim().toLowerCase() === String(env.ADMIN_EMAIL || "").trim().toLowerCase(); }
