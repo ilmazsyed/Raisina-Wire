@@ -2347,6 +2347,10 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .pill-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .pill-tabs button{border:1px solid var(--line,rgba(0,0,0,.12));background:var(--card,#fff);color:inherit;border-radius:999px;padding:8px 14px;font:600 13px var(--sans,Manrope,sans-serif);cursor:pointer}
 .pill-tabs button[aria-selected=true]{background:var(--red,#b8141f);border-color:var(--red,#b8141f);color:#fff}
+/* Dark mode: the unselected tabs were white pills carrying the page's white text. */
+:root[data-theme=dark] .pill-tabs button{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16);color:#e9ecf3}
+:root[data-theme=dark] .pill-tabs button:hover{background:rgba(255,255,255,.12)}
+:root[data-theme=dark] .pill-tabs button[aria-selected=true]{background:var(--red,#b8141f);border-color:var(--red,#b8141f);color:#fff}
 .tv-safe-start{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:linear-gradient(135deg,#2a0509,#b8141f);color:#fff;font:700 18px Manrope,system-ui,sans-serif;cursor:pointer}
 .tv-safe-start span{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#fff;color:#b8141f;font-size:22px}
 .hl-player{position:relative;background:#000}.hl-player .tvp-bar{display:none}
@@ -2644,3 +2648,5 @@ body.tv-out-raisina::before{display:none}
 .mz-cover-kicker{text-shadow:0 1px 6px rgba(0,0,0,.7)}
 .mz-cover-lines{text-shadow:0 1px 10px rgba(0,0,0,.35);isolation:isolate}
 .mz-cover-lines::before{content:"";position:absolute;inset:-14cqw 0 -4cqw;z-index:-1;background:linear-gradient(180deg,rgba(8,6,5,0),rgba(8,6,5,.45) 40%,rgba(8,6,5,.55));pointer-events:none}
+/* The home page's market tabs wrap onto two lines: no rounded tray behind them. */
+.markets-panel .pill-tabs,:root[data-theme=dark] .markets-panel .pill-tabs{background:none;padding:0;border-radius:0}
