@@ -471,7 +471,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       <div class="tvp-bg"><i class="dots"></i><i class="arc a1"></i><i class="arc a2"></i><i class="sheen"></i></div>
       ${mode === "app" ? `<div class="tvp-ytlayer" hidden><div class="tvs-ytwrap"><div class="tvs-yt"></div></div><div class="tvp-ythold on"><img alt=""><i class="tvp-ytspin"></i><span class="tvp-yttap"><b>▶</b>ভিডিও চালু করতে ছুঁয়ে দিন</span></div><div class="tvp-shield"></div></div>` : ""}
       <div class="tvp-stage"></div>
-      <div class="tvp-lbl"></div><div class="tvp-split" hidden></div><div class="tvp-gfx"></div><div class="tvp-ovl"></div><div class="tvp-cd" hidden></div><div class="tvp-tease" hidden></div><div class="tvp-promo" hidden></div><div class="tvp-cm" hidden></div><div class="tvp-pollb" hidden></div>
+      <div class="tvp-lbl"></div><div class="tvp-split" hidden></div><div class="tvp-gfx"></div><div class="tvp-ovl"></div><div class="tvp-cd" hidden></div><div class="tvp-tease" hidden></div><div class="tvp-promo" hidden></div><div class="tvp-cm" hidden></div><div class="tvp-pollb" hidden></div><div class="tvp-top" hidden></div>
       <div class="tv-bug tv-bug-fixed"><div class="bug-flip"><img class="bug-front" src="${LOGO}" alt=""><div class="bug-back" data-no-tr><i class="bug-dl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4.5 17.5v2h15v-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>DOWNLOAD<br>THE APP</b><small>rashtrix.live</small></div></div></div>
       <div class="tv-mkt" hidden><span class="mkt-label" data-no-tr>MARKETS</span><div class="mkt-track"></div></div>
       <div class="tvp-standby" hidden><img src="${LOGO}" alt=""><b>অনুষ্ঠান একটু পরেই</b><small>আমাদের সঙ্গে থাকুন</small></div>
@@ -2588,6 +2588,24 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   }
   // The poll band: a straight band down the left; the picture eases right into a frame beside it
   // (tv.css .pb-on), with the call to vote under it.
+  // The top stories band's tiles: a video (at most two, never in the light player on phones) or
+  // the picture, moving slowly.
+  function topPic(x, i) {
+    return x.video && !stage.classList.contains("tvp-lite") ? `<video src="${esc(x.video)}" muted autoplay loop playsinline preload="auto"${x.image ? ` poster="${esc(x.image)}"` : ""}></video>`
+      : `<img src="${esc(x.image)}" alt="" referrerpolicy="no-referrer" style="--k:${i % 3}">`;
+  }
+  function topHTML(b) {
+    const xs = b.items, kick = `<span class="tb-kick"><i></i>বড় খবর</span>`;
+    if (b.mode === "low") return `<i class="tb-bar l"></i><i class="tb-bar r"></i>
+      <div class="tb-low"><div class="tb-side"><img src="${LOGO}" alt="">${kick}<small>এই মুহূর্তে</small></div>
+        <div class="tb-tiles">${xs.map((x, i) => `<div class="tb-tile" data-i="${i}" style="--i:${i}"><div class="tb-pic">${topPic(x, i)}</div><b>${esc(x.cap)}</b></div>`).join("")}</div></div>`;
+    if (b.mode === "rail") return `<div class="tb-rtop"></div>
+      <div class="tb-rail"><div class="tb-head">${kick}<small>এই মুহূর্তে</small></div>
+        <ol>${xs.map((x, i) => `<li class="tb-row" data-i="${i}" style="--i:${i}"><div class="tb-pic">${topPic(x, i)}</div><div class="tb-txt"><small>${esc(DESK_BN[x.desk] || "")}</small><b>${esc(x.cap)}</b></div></li>`).join("")}</ol></div>
+      <div class="tb-rcta"><b>আরও খবর</b><span>রাষ্ট্রিক্স অ্যাপে · rashtrix.live</span></div>`;
+    return `<div class="tb-card"><div class="tb-chead">${kick}<em class="tb-n"></em></div>
+      <div class="tb-slides">${xs.map((x, i) => `<div class="tb-slide" data-i="${i}"><div class="tb-pic">${topPic(x, i)}</div><b>${esc(x.cap)}</b></div>`).join("")}</div><i class="tb-timer" style="animation-duration:${b.dur / 1000}s"></i></div>`;
+  }
   function pollBandHTML(id) {
     const p = (st.tv?.polls || []).find(x => x.id === id); if (!p) return "";
     const total = p.counts.reduce((a, b) => a + b, 0), pc = i => total ? Math.round(100 * p.counts[i] / total) : 0, top = Math.max(...p.options.map((_, i) => pc(i)));
@@ -2770,13 +2788,47 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       const k3 = Math.floor(t / 180e3), vidIn = q ? (t - q.start) / 1000 : 0, poll = bandPoll();
       const prBusy = !!$(".tvp-promo") && !$(".tvp-promo").hidden, lbBusy = stage.classList.contains("lb-auto") || !!$(".tvp-lbl")?.innerHTML;
       const fit = channel === "h" && onVideo && !!q?.seg?.ytId && !stage.classList.contains("ad-on") && !stage.classList.contains("bb-on") && !stage.classList.contains("split-on");
-      if (poll && fit && (!st.pollb || st.pollb.k !== k3) && !prBusy && !lbBusy && vidIn >= 6 && t - k3 * 180e3 < 165e3) st.pollb = { k: k3, at: t, id: poll.id };
+      if (poll && fit && (!st.pollb || st.pollb.k !== k3) && !prBusy && !lbBusy && !stage.classList.contains("sb-on") && vidIn >= 6 && t - k3 * 180e3 < 165e3) st.pollb = { k: k3, at: t, id: poll.id };
       const since = st.pollb ? t - st.pollb.at : Infinity, on = fit && st.pollb?.k === k3 && since < 10.7e3;
       const html = on ? pollBandHTML(st.pollb.id) : "", key = on ? `${st.pollb.k}:${html.length}` : "";
       if (pl.dataset.k !== key) { pl.dataset.k = key; pl.hidden = !on; pl.innerHTML = html; }
       if (on) pl.classList.toggle("out", since > 10e3);
       // (the picture eases back as the band slides out)
       stage.classList.toggle("pb-on", on && since < 10e3);
+    }
+    // The top stories band (src/topband.js): three to six of the biggest stories, each a tile with
+    // moving pictures and a caption of three or four words, once every five minutes over a YouTube
+    // video. Rashtrix TV: a band from below (the picture moves up) and a rail on the right (the
+    // picture moves left), taking turns; Rashtrix Shorts: one card that turns from story to story.
+    // Like the poll band, it waits for the L-band, the poll, a promo or an ad, and the L-band sits
+    // out its turn while it is up.
+    const tb = $(".tvp-top");
+    if (tb) {
+      const items = st.tv?.top || [], k5 = Math.floor(t / 300e3), vidIn = q ? (t - q.start) / 1000 : 0;
+      const mode = channel === "v" ? "card" : k5 % 2 ? "rail" : "low";
+      const prBusy = !!$(".tvp-promo") && !$(".tvp-promo").hidden, lbBusy = stage.classList.contains("lb-auto") || !!$(".tvp-lbl")?.innerHTML;
+      const pbBusy = stage.classList.contains("pb-on") || !!(st.pollb && t - st.pollb.at < 11e3);
+      const fit = onVideo && !!q?.seg?.ytId && !stage.classList.contains("ad-on") && !stage.classList.contains("bb-on") && !stage.classList.contains("split-on");
+      if (items.length >= 3 && fit && (!st.topb || st.topb.k !== k5) && !prBusy && !lbBusy && !pbBusy && vidIn >= 6 && t - k5 * 300e3 < 280e3) {
+        const list = items.slice(0, 6), step = mode === "card" ? 3.2 : 1.8;
+        st.topb = { k: k5, at: t, mode, items: list, step, lead: mode === "card" ? 1.2 : 1.6, dur: ((mode === "card" ? 1.6 : 2.6) + list.length * step) * 1000 };
+      }
+      const b = st.topb, since = b ? t - b.at : Infinity, on = fit && b?.k === k5 && since < b.dur + 700;
+      const key = on ? `${b.k}:${b.mode}` : "";
+      if (tb.dataset.k !== key) { tb.dataset.k = key; tb.hidden = !on; tb.className = `tvp-top${on ? ` m-${b.mode}` : ""}`; tb.innerHTML = on ? topHTML(b) : ""; }
+      if (on) {
+        tb.classList.toggle("out", since > b.dur);
+        const hot = Math.min(b.items.length - 1, Math.max(0, Math.floor((since / 1000 - b.lead) / b.step)));
+        if (tb.dataset.hot !== String(hot)) {
+          tb.dataset.hot = String(hot);
+          tb.querySelectorAll("[data-i]").forEach(el => el.classList.toggle("hot", +el.dataset.i === hot));
+          const n = tb.querySelector(".tb-n"); if (n) n.textContent = `${bnDigits(hot + 1)}/${bnDigits(b.items.length)}`;
+        }
+      }
+      const up = on && since < b.dur;
+      stage.classList.toggle("sb-on", on);
+      stage.classList.toggle("sb-low", up && b.mode === "low");
+      stage.classList.toggle("sb-rail", up && b.mode === "rail");
     }
     const pb = $(".tvp-cm");
     if (pb) {
@@ -2795,7 +2847,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     if (pr) {
       const k = Math.floor(t / 300e3), into5 = t - k * 300e3, vidIn = q ? (t - q.start) / 1000 : 0;
       if (!st.promo || st.promo.k !== k) {
-        if (onVideo && !tease && !cdText && vidIn >= 6 && into5 < 240e3 && !(pb && !pb.hidden) && !stage.classList.contains("pb-on")) { const list = promoList(t); if (list.length) st.promo = { k, at: t, x: list[k % list.length] }; }
+        if (onVideo && !tease && !cdText && vidIn >= 6 && into5 < 240e3 && !(pb && !pb.hidden) && !stage.classList.contains("pb-on") && !stage.classList.contains("sb-on")) { const list = promoList(t); if (list.length) st.promo = { k, at: t, x: list[k % list.length] }; }
       }
       const on = st.promo && st.promo.k === k && t - st.promo.at < 10e3 && onVideo;
       const html = on ? promoHTML(st.promo.x) : "";
@@ -2922,7 +2974,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     if (!layer) return;
     const every = Math.max(15, Number(cfg?.every) || 40), secs = Math.max(3, Math.min(every - 5, Number(cfg?.seconds) || 10));
     const e = st.current?.drawnAt ? (Date.now() - st.current.drawnAt) / 1000 : 0, k = Math.floor(e / every), into = e - k * every;
-    if (st.pollb && now() - st.pollb.at < 11e3) st.lbSkip = `${st.current?.drawnAt}:${k}`;
+    if (st.pollb && now() - st.pollb.at < 11e3 || st.topb && now() - st.topb.at < st.topb.dur + 1000) st.lbSkip = `${st.current?.drawnAt}:${k}`;
     const skip = st.lbSkip === `${st.current?.drawnAt}:${k}`;
     const on = channel === "h" && video && cfg?.on !== false && k >= 1 && into < secs && !skip;
     const leaving = channel === "h" && video && cfg?.on !== false && k >= 1 && into >= secs && into < secs + 0.7 && !skip;
