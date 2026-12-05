@@ -65,6 +65,7 @@ import { adPlayed, seedBrandFilm } from "./ads.js";
 import { epaperStep, handleNewsprint, readerEdition, epaperSettings } from "./epaper.js";
 import { handleCharter, charterCheck, getCharter } from "./charter.js";
 import { handleHeads, prepareHeadVoices, headVoiceAgain } from "./headlines.js";
+import { handleTopBand, topCaptionsStep } from "./topband.js";
 import { handleLrd, asrunPost, upNext } from "./liverundown.js";
 import { applyVoice, handleVoice } from "./voicelab.js";
 import { handleStudio } from "./studioapi.js";
@@ -72,7 +73,7 @@ import { handleExtras, tvExtras, weather as kolkataWeather, weatherBrief } from 
 import { rundownHousekeeping, rundownCues } from "./rundown.js";
 export { TvControl } from "./control.js";
 import { shortsList } from "./tvchannel.js";
-import { CHANNELS, tvSettings, saveTvSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins } from "./tvchannel.js";
+import { CHANNELS, tvSettings, saveTvSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins, bulletinPool } from "./tvchannel.js";
 import { parseYouTubeRef, refreshSources, refreshSource, playlistTitle, ytUsage, ytReady, addChannelSource, ownChannel, ownerOf, NOT_OWN } from "./youtube.js";
 import { setGuestWriters, isBuiltIn } from "./writers.js";
 import { recordEvent, audienceReport, countPush } from "./audience.js";
@@ -1391,6 +1392,14 @@ async function api(request, env, ctx) {
     const b = await request.json().catch(() => ({}));
     try { const r = await headVoiceAgain(env, b.text); clearTvCache(); return json(r, 200, { "cache-control": "no-store" }); } catch (e) { return err(e.message || "Could not record it.", 400); }
   }
+  // The top stories band (src/topband.js): its captions, the stories left out, on or off.
+  if (url.pathname === "/api/admin/topband") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const r = await handleTopBand(request, env, { json, err, audit: (...a) => audit(env, user, ...a), pool: await bulletinPool(env), onAir: (await tvState(env, "h")).top });
+    if (request.method === "PUT") clearTvCache();
+    return r;
+  }
   if (url.pathname === "/api/admin/heads") {
     const user = await currentUser(request, env);
     if (!isStaff(user)) return err("Editor access required.", 403);
@@ -2067,6 +2076,7 @@ async function scheduled(env) {
   await step("e-paper", () => epaperStep(env, env.CRON_TEST_NOW ? Date.parse(env.CRON_TEST_NOW) : Date.now()));
   await step("tv links", () => prepareLinks(env));
   // The newsreader's lines for HEADLINES (src/headlines.js).
+  await step("top band captions", async () => topCaptionsStep(env, await bulletinPool(env)));
   await step("headline voices", async () => prepareHeadVoices(env, (await tvState(env, "h")).heads?.items || []));
   // The AVO Breaking Engine: major new stories, their reading and pictures (src/avo.js).
   await step("avo engine", () => avoStep(env));

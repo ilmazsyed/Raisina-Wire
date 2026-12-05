@@ -10,6 +10,7 @@ import { headsSettings, buildHeads, headVoices } from "./headlines.js";
 import { lrdForScreens } from "./liverundown.js";
 import { xplForScreens } from "./explainer.js";
 import { ownTicker } from "./headlines.js";
+import { topStories } from "./topband.js";
 // Rashtrix TV, Phase 2: two channels, each on or off, each with its own secret output address
 // for OBS / vMix.
 //   h  horizontal 1920×1080: long videos, with the full designable jacket (bug, LIVE, clock,
@@ -271,7 +272,7 @@ async function wireStories(env, limit = 20) {
 // (src/labels.js bulletinRank), newest first within each; on a quiet night the newest three of
 // the last twelve hours make it up to three. Each screen then reads the last thirty minutes'
 // stories (src/engine.js bulletinPick).
-async function bulletinPool(env) {
+export async function bulletinPool(env) {
   const since = new Date(Date.now() - 2 * 3600e3).toISOString();
   const { results } = await env.DB.prepare(`SELECT id, title, category, kind, body, published_at, updated_at FROM articles WHERE status='published' AND lang='bn' AND pulled_at IS NULL
     AND kind IN ('rewrite','brief') AND (published_at>=? OR updated_at>=?) ORDER BY published_at DESC LIMIT 60`).bind(since, since).all().catch(() => ({ results: [] }));
@@ -304,6 +305,7 @@ export async function tvState(env, ch) {
   if (top.length) (await env.DB.prepare(`SELECT article_id, url, credit FROM bulletin_images WHERE url<>'' AND article_id IN (${top.map(() => "?").join(",")})`).bind(...top.map(r => r.id)).all().catch(() => ({ results: [] }))).results.forEach(r => pics.set(r.article_id, r));
   const updated = r => r.updated_at && Date.parse(r.updated_at) - Date.parse(r.published_at) > 10 * 60e3 ? r.updated_at : "";
   const picOf = r => pics.has(r.id) ? `/api/tv/bimg/${encodeURIComponent(r.id)}?v=${encodeURIComponent(pics.get(r.id).url.length + (pics.get(r.id).url.split("/").pop() || "").slice(-12))}` : "";
+  const topBand = s.on ? await topStories(env, pool, picOf, avo).catch(() => []) : [];
   const bulletin = top.map(r => ({ title: noDots(r.title), desk: r.category, kind: r.kind, at: r.published_at, upd: updated(r), pri: r.pri, ...lab(r), text: firstWords(r.body), image: picOf(r), credit: cleanCredit(pics.get(r.id)?.credit) }));
   // HEADLINES at :58 and :28 (the Headlines desk, src/headlines.js): the wire's stories by
   // priority, with the desk's changes and its own headlines, each with its newsreader's line.
@@ -341,6 +343,9 @@ export async function tvState(env, ch) {
     // (the desk's own ticker lines (the Headlines desk) first, then the control room's, then the wire's)
     ticker: [...ownTicker(hcfg, ch), ...s.ticker, ...headlines.slice(0, 14).map(h => h.text)],
     headlines, bulletin, heads,
+    // The top stories band (src/topband.js): three to six of the biggest stories, each with a
+    // picture (or a video) and a caption of three or four words.
+    top: topBand,
     // The Live Rundown's changes: fixed items skipped, items put in at a time (src/liverundown.js).
     lrd: s.on ? await lrdForScreens(env, ch).catch(() => null) : null,
     // The app plays its own copy of the order for each viewer, newest video first (src/engine.js).

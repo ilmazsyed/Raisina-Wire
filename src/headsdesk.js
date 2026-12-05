@@ -145,6 +145,7 @@ function draw() {
   </section>
   ${quickPanel()}
   ${tickerPanel()}
+  <section class="panel pd hd-wrap" id="hdTop"><p class="muted">Loading the top stories band…</p></section>
   <section class="panel pd hd-wrap">
     <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">On air, in this order <small class="muted" data-no-tr>${digits(hhmm(nx))} IST · ${digits(list.length)} · ${digits(Math.round(5 + list.reduce((n, x) => n + x.d, 0)))} s</small></h3>
       <div class="row" style="flex-wrap:wrap"><label class="row" style="gap:6px"><input type="checkbox" id="hdLock" ${S.lock ? "checked" : ""}> Lock the list</label>${S.order.length ? `<button class="btn sm" id="hdAutoOrder" type="button">Back to the automatic order</button>` : ""}<button class="btn sm red" id="hdPv" type="button">▶ Preview with sound</button></div></div>
@@ -206,6 +207,35 @@ function draw() {
   </section>
   <div class="hd-bar" hidden><i></i></div>`;
   wire();
+  topPanel();
+}
+
+// The top stories band (src/topband.js): every five minutes over the channels' YouTube videos,
+// three to six of the biggest stories with a caption of three or four words. The desk rewrites a
+// caption, leaves a story out, or turns the band off. Saved at once, on its own.
+async function topPanel() {
+  const el = $("#hdTop"); if (!el) return;
+  let d; try { d = await api("/api/admin/topband"); } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message || "Could not load the top stories band.")}</p>`; return; }
+  el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">Top stories band <small class="muted">· every 5 minutes over YouTube videos</small></h3>
+      <label class="row" style="gap:6px"><input type="checkbox" id="tbOn" ${d.on ? "checked" : ""}> On air</label></div>
+    <p class="muted" style="margin:0">Rashtrix TV: a band from below (the video moves up) and a rail on the right (the video moves left), taking turns. Rashtrix Shorts: one card, story after story. The biggest stories with a picture go on it (3 to 6); each caption is 3 or 4 words, written automatically. Change any caption here.</p>
+    <div class="hd-own">${d.items.map(x => `<div class="hd-row${x.hidden ? " done" : ""}">
+      <div class="stack" style="flex:1;gap:6px;min-width:0">
+        <div class="row" style="gap:8px;flex-wrap:wrap">${x.onAir ? '<span class="tag green">ON THE BAND</span>' : ""}<small class="muted" data-no-tr>${esc(x.desk || "")}</small><small data-no-tr style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(x.title)}</small></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input data-tbcap="${esc(x.id)}" value="${esc(x.cap)}" placeholder="${esc(x.auto)}" maxlength="40" style="flex:1;min-width:200px" data-no-tr ${x.hidden ? "disabled" : ""}>
+          ${x.cap ? `<button class="btn sm" type="button" data-tbreset="${esc(x.id)}">Use the automatic caption</button>` : ""}
+          <button class="btn sm ${x.hidden ? "green" : "red"}" type="button" data-tbhide="${esc(x.id)}">${x.hidden ? "Bring back" : "Leave out"}</button></div>
+      </div></div>`).join("") || '<p class="muted">No stories in the last two hours yet.</p>'}</div>
+    <div class="row"><button class="btn green" type="button" id="tbSave">Save the band</button><small class="muted">An empty caption uses the automatic one (shown greyed).</small></div>`;
+  const hidden = new Set(d.items.filter(x => x.hidden).map(x => x.id));
+  const put = async (extra = {}) => {
+    const caps = {}; $$("[data-tbcap]", el).forEach(i => { if (i.value.trim()) caps[i.dataset.tbcap] = i.value.trim(); });
+    try { await api("/api/admin/topband", { method: "PUT", body: { on: $("#tbOn", el).checked, caps, hidden: [...hidden], ...extra } }); toast("Top stories band saved."); topPanel(); } catch (e) { fail(e); }
+  };
+  $("#tbSave", el).onclick = () => put();
+  $("#tbOn", el).onchange = () => put();
+  $$("[data-tbhide]", el).forEach(b => b.onclick = () => { const id = b.dataset.tbhide; hidden.has(id) ? hidden.delete(id) : hidden.add(id); put(); });
+  $$("[data-tbreset]", el).forEach(b => b.onclick = () => { const id = b.dataset.tbreset; const i = el.querySelector(`[data-tbcap="${CSS.escape(id)}"]`); if (i) i.value = ""; put({ reset: [id] }); });
 }
 
 // The headline a media control belongs to: "o<i>" (the desk's own) or "a<id>" (the wire's).
