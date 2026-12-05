@@ -2639,3 +2639,8 @@ body.tv-out-raisina::before{display:none}
 .mz-back-list button{all:unset;cursor:pointer;display:block;padding:3cqw 0;text-align:center;font:600 4cqw/1.15 "Bodoni Moda",Georgia,serif;font-variation-settings:"opsz" 24;color:#f3e9da}
 .mz-back-list button:hover,.mz-back-list button:focus-visible{color:#dcc28a}
 .hx-mag-cover .hx-mag-mast{color:#fff}
+/* Narrow magazine columns: ragged right reads better than wide justified gaps. */
+.mz-body{text-align:left}
+.mz-cover-kicker{text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.mz-cover-lines{text-shadow:0 1px 10px rgba(0,0,0,.35);isolation:isolate}
+.mz-cover-lines::before{content:"";position:absolute;inset:-14cqw 0 -4cqw;z-index:-1;background:linear-gradient(180deg,rgba(8,6,5,0),rgba(8,6,5,.45) 40%,rgba(8,6,5,.55));pointer-events:none}

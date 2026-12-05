@@ -20,7 +20,7 @@ const UI = {
 };
 
 const ledeHtml = (x, cls = "") => (x.lede || []).map((p, i) => `<p${i === 0 ? ` class="mz-first${cls}"` : ""}>${esc(p)}</p>`).join("") || (x.dek ? `<p class="mz-first${cls}">${esc(x.dek)}</p>` : "");
-const credit = x => x.credit ? `<span class="mz-credit">${esc(x.credit)}</span>` : "";
+const credit = x => x.credit ? `<span class="mz-credit">${esc(x.credit.replace(/\s*\(\s*\)/g, ""))}</span>` : "";
 
 // The pages of an issue, as HTML.
 function buildPages(is, issues, ui, date) {
