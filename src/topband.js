@@ -35,7 +35,7 @@ export const shortCap = title => tidyCap(String(title || "").split(/[:,।;—�
 const isClip = v => /^\/clips\//.test(v) || /^https:\/\/[^\s]+\.(mp4|webm)(\?|$)/i.test(v);
 
 // The band's stories for the screens: [{ id, cap, desk, image, video }], or [] when fewer than three.
-export async function topStories(env, pool, picOf, avo, { force = false } = {}) {
+export async function topStories(env, pool, picOf, avo, { force = false, min = MIN } = {}) {
   const cfg = await cfgOf(env);
   if (cfg.on === false && !force) return [];
   const byAvo = new Map((avo || []).map(a => [a.id, a])), hidden = new Set(cfg.hidden || []);
@@ -50,7 +50,7 @@ export async function topStories(env, pool, picOf, avo, { force = false } = {}) 
     out.push({ id: r.id, cap: cfg.caps?.[r.id] || cfg.auto?.[r.id] || shortCap(r.title), desk: r.category, image, video });
     if (out.length >= MAX) break;
   }
-  return out.length >= MIN ? out : [];
+  return out.length >= min ? out : [];
 }
 
 // Cron: captions for the stories near the top that have none yet (one call for all of them).
@@ -82,12 +82,15 @@ export async function handleTopBand(request, env, { json, err, audit, pool, onAi
     // Push on air now: the band goes on air at once, over whatever is playing, for its usual run.
     // Rashtrix TV as the band from below or the rail on the right; Rashtrix Shorts as the card.
     if (b.push) {
-      const mode = b.push.mode === "rail" ? "rail" : "low";
+      const mode = b.push.mode === "rail" ? "rail" : b.push.mode === "low" ? "low" : "";
+      if (!mode && !b.push.shorts) return err("Tick the lower band, the side band or the Shorts card.", 400);
       const items = (await pushItems()).slice(0, MAX);
-      if (items.length < MIN) return err("Fewer than three stories with a picture in the last twelve hours: there is nothing to push yet.", 409);
+      if (!items.length) return err("No story with a picture in the last day: there is nothing to push yet. Bring back a story or add pictures.", 409);
       const at = new Date().toISOString();
-      await push("h", { mode, at, items });
-      if (b.push.shorts) await push("v", { mode: "card", at, items });
+      for (const [ch, m] of [mode ? ["h", mode] : null, b.push.shorts ? ["v", "card"] : null].filter(Boolean)) {
+        const r = await push(ch, { mode: m, at, items }).catch(e => ({ error: e?.message || String(e) }));
+        if (!r || r.ok === false || r.error) return err(`Could not reach ${ch === "h" ? "Rashtrix TV" : "Rashtrix Shorts"}: ${r?.error || "no answer from the channel's control"}.`, 502);
+      }
       await audit("topband.push", "settings", KEY, { mode, shorts: !!b.push.shorts, stories: items.length });
       return json({ ok: true, mode, stories: items.length }, 200, { "cache-control": "no-store" });
     }
