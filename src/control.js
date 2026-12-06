@@ -142,7 +142,7 @@ export class TvControl {
       case "freeze": s.freeze = a.on ? { on: true, at: iso() } : null; if (a.on) await this.asrun({ label: "FREEZE", graphic: { kind: "freeze" } }, "freeze"); break;
       case "dump": s.dumpAt = now(); s.standby = { on: true, auto: false, reason: "dump" }; await this.asrun({ label: "DUMP", graphic: { kind: "standby" } }, "dump"); break;
       case "standby": s.standby = { on: !!a.on, auto: !!a.auto, reason: String(a.reason || "").slice(0, 120) }; if (a.on) await this.asrun({ label: "Standby", graphic: { kind: "standby" } }, "standby"); break;
-      case "overlay": s.overlay = { ...s.overlay, ...Object.fromEntries(["poll", "results", "comments"].filter(k => k in a).map(k => [k, a[k] || null])) }; break;
+      case "overlay": s.overlay = { ...s.overlay, ...Object.fromEntries(["poll", "results", "comments", "topband"].filter(k => k in a).map(k => [k, a[k] || null])) }; break;
       case "rundown.load": {   // a rundown with its items as scenes (from the Worker)
         const r = a.rundown; if (!r?.items?.length) throw new Error("This rundown has no items.");
         s.rundown = { id: r.id, title: r.title, items: r.items, index: Math.max(0, Math.min(r.items.length - 1, Number(a.index) || 0)), itemStartedAt: now(), auto: a.auto !== false, pausedAt: null };

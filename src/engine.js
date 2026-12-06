@@ -2809,11 +2809,21 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       const prBusy = !!$(".tvp-promo") && !$(".tvp-promo").hidden, lbBusy = stage.classList.contains("lb-auto") || !!$(".tvp-lbl")?.innerHTML;
       const pbBusy = stage.classList.contains("pb-on") || !!(st.pollb && t - st.pollb.at < 11e3);
       const fit = onVideo && !!q?.seg?.ytId && !stage.classList.contains("ad-on") && !stage.classList.contains("bb-on") && !stage.classList.contains("split-on");
-      if (items.length >= 3 && fit && (!st.topb || st.topb.k !== k5) && !prBusy && !lbBusy && !pbBusy && vidIn >= 6 && t - k5 * 300e3 < 280e3) {
+      // Pushed on air from the Headlines desk (the realtime state): it starts at once, over
+      // whatever is playing, for its usual run; the five-minute band then sits out that window.
+      const pu = st.ctl?.overlay?.topband, puAt = Date.parse(pu?.at || "") || 0;
+      if (pu?.items?.length && puAt && st.topPushed !== puAt && t - puAt < 60e3) {
+        st.topPushed = puAt;
+        const pm = channel === "v" ? "card" : pu.mode === "rail" ? "rail" : "low", list = pu.items.slice(0, 6), step = pm === "card" ? 3.2 : 1.8;
+        st.topb = { k: `p${puAt}`, push: true, at: Math.max(puAt, t - 2e3), mode: pm, items: list, step, lead: pm === "card" ? 1.2 : 1.6, dur: ((pm === "card" ? 1.6 : 2.6) + list.length * step) * 1000 };
+        st.topSkip = k5;
+      }
+      const pushOn = !!(st.topb?.push && t - st.topb.at < st.topb.dur + 1000);
+      if (items.length >= 3 && fit && !pushOn && st.topSkip !== k5 && (!st.topb || st.topb.k !== k5) && !prBusy && !lbBusy && !pbBusy && vidIn >= 6 && t - k5 * 300e3 < 280e3) {
         const list = items.slice(0, 6), step = mode === "card" ? 3.2 : 1.8;
         st.topb = { k: k5, at: t, mode, items: list, step, lead: mode === "card" ? 1.2 : 1.6, dur: ((mode === "card" ? 1.6 : 2.6) + list.length * step) * 1000 };
       }
-      const b = st.topb, since = b ? t - b.at : Infinity, on = fit && b?.k === k5 && since < b.dur + 700;
+      const b = st.topb, since = b ? t - b.at : Infinity, on = b?.push ? since < b.dur + 700 : fit && b?.k === k5 && since < b.dur + 700;
       const key = on ? `${b.k}:${b.mode}` : "";
       if (tb.dataset.k !== key) { tb.dataset.k = key; tb.hidden = !on; tb.className = `tvp-top${on ? ` m-${b.mode}` : ""}`; tb.innerHTML = on ? topHTML(b) : ""; }
       if (on) {
