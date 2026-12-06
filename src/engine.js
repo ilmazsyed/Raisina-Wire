@@ -2591,7 +2591,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   // The top stories band's tiles: a video (at most two, never in the light player on phones) or
   // the picture, moving slowly.
   function topPic(x, i) {
-    return x.video && !stage.classList.contains("tvp-lite") ? `<video src="${esc(x.video)}" muted autoplay loop playsinline preload="auto"${x.image ? ` poster="${esc(x.image)}"` : ""}></video>`
+    return x.video && (!stage.classList.contains("tvp-lite") || !x.image) ? `<video src="${esc(x.video)}" muted autoplay loop playsinline preload="auto"${x.image ? ` poster="${esc(x.image)}"` : ""}></video>`
       : `<img src="${esc(x.image)}" alt="" referrerpolicy="no-referrer" style="--k:${i % 3}">`;
   }
   function topHTML(b) {

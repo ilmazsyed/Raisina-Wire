@@ -233,6 +233,14 @@ async function topPanel() {
         <div class="row" style="gap:8px;flex-wrap:wrap"><input data-tbcap="${esc(x.id)}" value="${esc(x.cap)}" placeholder="${esc(x.auto)}" maxlength="40" style="flex:1;min-width:200px" data-no-tr ${x.hidden ? "disabled" : ""}>
           ${x.cap ? `<button class="btn sm" type="button" data-tbreset="${esc(x.id)}">Use the automatic caption</button>` : ""}
           <button class="btn sm ${x.hidden ? "green" : "red"}" type="button" data-tbhide="${esc(x.id)}">${x.hidden ? "Bring back" : "Leave out"}</button></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          ${x.video ? `<video src="${esc(x.video)}" muted autoplay loop playsinline style="width:112px;height:63px;object-fit:cover;border-radius:6px;background:#000"></video>` : x.image || x.shown ? `<img src="${esc(x.image || x.shown)}" alt="" style="width:112px;height:63px;object-fit:cover;border-radius:6px">` : '<span class="tag">NO PICTURE</span>'}
+          <small class="muted">${x.video ? "Your video" : x.image ? "Your picture" : x.shown ? "The story's picture" : "Without a picture it stays off the band"}</small>
+          <label class="btn sm">Picture<input type="file" accept="image/*" data-tbimg="${esc(x.id)}" hidden></label>
+          <label class="btn sm">Video<input type="file" accept="video/mp4,video/quicktime,video/webm" data-tbvid="${esc(x.id)}" hidden></label>
+          <button class="btn sm" type="button" data-tblink="${esc(x.id)}">Link</button>
+          <button class="btn sm" type="button" data-tblib="${esc(x.id)}">Library</button>
+          ${x.image || x.video ? `<button class="btn sm" type="button" data-tbunmedia="${esc(x.id)}">Remove yours</button>` : ""}</div>
       </div></div>`).join("") || '<p class="muted">No stories in the last two hours yet.</p>'}</div>
     <div class="row"><button class="btn green" type="button" id="tbSave">Save the band</button><small class="muted">An empty caption uses the automatic one (shown greyed).</small></div>`;
   const hidden = new Set(d.items.filter(x => x.hidden).map(x => x.id));
@@ -257,6 +265,19 @@ async function topPanel() {
     finally { btn.disabled = false; }
   };
   $("#tbOn", el).onchange = () => put();
+  // The desk's own picture or video for a story on the band (saved at once).
+  const media = Object.fromEntries(d.items.map(x => [x.id, { image: x.image, video: x.video }]));
+  const setMedia = (id, v, said) => { media[id] = { ...media[id], ...v }; put({ media: { [id]: media[id] } }).then(() => said && toast(said)); };
+  $$("[data-tbimg]", el).forEach(f => f.onchange = async () => { const file = f.files[0]; if (!file) return; try { toast("Uploading the picture…"); setMedia(f.dataset.tbimg, { image: await uploadImage(file) }); } catch (e) { fail(e); } });
+  $$("[data-tbvid]", el).forEach(f => f.onchange = async () => { const file = f.files[0]; if (!file) return; try { toast("Uploading the video…"); setMedia(f.dataset.tbvid, { video: await uploadVideo(file, $(".hd-bar")) }); } catch (e) { fail(e); } });
+  $$("[data-tblib]", el).forEach(b => b.onclick = () => libraryPicker({ title: "A video for the story's tile", note: "Video files play muted in the tile.", types: ["clip"], onPick: x => setMedia(b.dataset.tblib, { video: x.url }) }));
+  $$("[data-tblink]", el).forEach(b => b.onclick = () => {
+    const v = prompt("Paste a picture link (https://…jpg, png or webp) or a video file link (https://…mp4). Videos play muted in the tile."); if (!v) return;
+    const u = v.trim(); if (!/^https:\/\//.test(u)) return toast("The link must start with https://", true);
+    if (/youtu\.?be/i.test(u)) return toast("A YouTube link cannot play in a tile: use a video file (MP4) or the Library.", true);
+    setMedia(b.dataset.tblink, /\.(mp4|webm|mov)(\?|$)/i.test(u) ? { video: u } : { image: u });
+  });
+  $$("[data-tbunmedia]", el).forEach(b => b.onclick = () => setMedia(b.dataset.tbunmedia, { image: "", video: "" }));
   $$("[data-tbhide]", el).forEach(b => b.onclick = () => { const id = b.dataset.tbhide; hidden.has(id) ? hidden.delete(id) : hidden.add(id); put(); });
   $$("[data-tbreset]", el).forEach(b => b.onclick = () => { const id = b.dataset.tbreset; const i = el.querySelector(`[data-tbcap="${CSS.escape(id)}"]`); if (i) i.value = ""; put({ reset: [id] }); });
 }
