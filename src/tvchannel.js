@@ -286,11 +286,11 @@ export async function bulletinPool(env) {
 const firstWords = body => wholeSentences(body, 650);
 const memo = new Map();
 // A band pushed on air from the Headlines desk: the band's own stories, or, when the last two
-// hours do not give three with a picture, the biggest of the last twelve hours.
+// hours do not give three with a picture, the biggest of the last day (one story at the least).
 export async function topForPush(env) {
   const own = (await tvState(env, "h")).top || [];
   if (own.length >= 3) return own;
-  const since = new Date(Date.now() - 12 * 3600e3).toISOString();
+  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
   const { results } = await env.DB.prepare(`SELECT id, title, category, kind, body, published_at, updated_at FROM articles WHERE status='published' AND lang='bn' AND pulled_at IS NULL
     AND kind IN ('rewrite','brief') AND (published_at>=? OR updated_at>=?) ORDER BY published_at DESC LIMIT 60`).bind(since, since).all().catch(() => ({ results: [] }));
   const last = r => Math.max(Date.parse(r.published_at) || 0, Date.parse(r.updated_at) || 0);
@@ -298,7 +298,8 @@ export async function topForPush(env) {
   const pics = new Map();
   if (rows.length) (await env.DB.prepare(`SELECT article_id, url FROM bulletin_images WHERE url<>'' AND article_id IN (${rows.map(() => "?").join(",")})`).bind(...rows.map(r => r.id)).all().catch(() => ({ results: [] }))).results.forEach(r => pics.set(r.article_id, r));
   const picOf = r => pics.has(r.id) ? `/api/tv/bimg/${encodeURIComponent(r.id)}?v=${encodeURIComponent(pics.get(r.id).url.length + (pics.get(r.id).url.split("/").pop() || "").slice(-12))}` : "";
-  return topStories(env, rows, picOf, await avoForScreens(env).catch(() => []), { force: true });
+  const wide = await topStories(env, rows, picOf, await avoForScreens(env).catch(() => []), { force: true, min: 1 });
+  return wide.length > own.length ? wide : own;
 }
 export async function tvState(env, ch) {
   const hit = memo.get(ch);
