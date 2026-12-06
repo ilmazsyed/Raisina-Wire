@@ -32,7 +32,9 @@ export function tidyCap(s, words = 4) {
 // Until the model's caption is ready: the headline up to its first break, its first four words.
 export const shortCap = title => tidyCap(String(title || "").split(/[:,।;—–|?!]/u)[0]);
 
-const isClip = v => /^\/clips\//.test(v) || /^https:\/\/[^\s]+\.(mp4|webm)(\?|$)/i.test(v);
+const isClip = v => /^\/clips\//.test(v) || /^https:\/\/[^\s]+\.(mp4|webm|mov)(\?|$)/i.test(v);
+// A picture the desk gave a story: one uploaded here (/media/…, /api/…) or an https link.
+const isPic = v => /^(\/media\/|\/api\/)[^\s"'<>]{1,300}$/.test(v) || /^https:\/\/[^\s"'<>]{4,600}$/.test(v);
 
 // The band's stories for the screens: [{ id, cap, desk, image, video }], or [] when fewer than three.
 export async function topStories(env, pool, picOf, avo, { force = false, min = MIN } = {}) {
@@ -42,11 +44,13 @@ export async function topStories(env, pool, picOf, avo, { force = false, min = M
   const out = [];
   for (const r of pool || []) {
     if (hidden.has(r.id)) continue;
-    const a = byAvo.get(r.id);
-    const image = picOf(r) || a?.images?.[0]?.src || "";
-    if (!image) continue;
-    // (at most two tiles play a video at a time: a phone plays them all at once)
-    const video = out.filter(x => x.video).length < 2 ? (a?.videos || []).find(isClip) || "" : "";
+    const a = byAvo.get(r.id), m = cfg.media?.[r.id] || {};
+    // (the desk's own picture or video comes first)
+    const image = m.image || picOf(r) || a?.images?.[0]?.src || "";
+    if (!image && !m.video) continue;
+    // (at most two tiles play a video of their own at a time: a phone plays them all at once; a
+    // video the desk gave a story always plays)
+    const video = m.video || (out.filter(x => x.video).length < 2 ? (a?.videos || []).find(isClip) || "" : "");
     out.push({ id: r.id, cap: cfg.caps?.[r.id] || cfg.auto?.[r.id] || shortCap(r.title), desk: r.category, image, video });
     if (out.length >= MAX) break;
   }
@@ -74,8 +78,9 @@ export async function topCaptionsStep(env, pool) {
 export async function handleTopBand(request, env, { json, err, audit, pool, onAir, pushItems, push }) {
   const cfg = await load(env);
   if (request.method === "GET") {
-    const air = new Set((onAir || []).map(x => x.id));
-    return json({ on: cfg.on !== false, items: (pool || []).slice(0, 12).map(r => ({ id: r.id, title: r.title, desk: r.category, cap: cfg.caps?.[r.id] || "", auto: cfg.auto?.[r.id] || shortCap(r.title), hidden: (cfg.hidden || []).includes(r.id), onAir: air.has(r.id) })) }, 200, { "cache-control": "no-store" });
+    const air = new Map((onAir || []).map(x => [x.id, x]));
+    return json({ on: cfg.on !== false, items: (pool || []).slice(0, 12).map(r => ({ id: r.id, title: r.title, desk: r.category, cap: cfg.caps?.[r.id] || "", auto: cfg.auto?.[r.id] || shortCap(r.title), hidden: (cfg.hidden || []).includes(r.id), onAir: air.has(r.id),
+      image: cfg.media?.[r.id]?.image || "", video: cfg.media?.[r.id]?.video || "", shown: air.get(r.id)?.image || "" })) }, 200, { "cache-control": "no-store" });
   }
   if (request.method === "PUT") {
     const b = await request.json().catch(() => ({}));
@@ -99,6 +104,16 @@ export async function handleTopBand(request, env, { json, err, audit, pool, onAi
     const next = { ...cfg, on: b.on === undefined ? cfg.on !== false : !!b.on, caps: { ...Object.fromEntries(Object.entries(cfg.caps || {}).slice(-200)), ...caps },
       hidden: (Array.isArray(b.hidden) ? b.hidden : cfg.hidden || []).map(String).filter(id => /^[\w-]{4,60}$/.test(id)).slice(-100) };
     for (const id of Array.isArray(b.reset) ? b.reset : []) delete next.caps[String(id)];
+    // The desk's picture or video for a story ({ id: { image, video } }; empty clears it).
+    if (b.media && typeof b.media === "object") {
+      const media = { ...(cfg.media || {}) };
+      for (const [id, v] of Object.entries(b.media).slice(0, 30)) {
+        if (!/^[\w-]{4,60}$/.test(id)) continue;
+        const image = typeof v?.image === "string" && isPic(v.image.trim()) ? v.image.trim() : "", video = typeof v?.video === "string" && isClip(v.video.trim()) ? v.video.trim() : "";
+        if (image || video) media[id] = { image, video }; else delete media[id];
+      }
+      next.media = Object.fromEntries(Object.entries(media).slice(-100));
+    }
     await save(env, next);
     await audit("topband.update", "settings", KEY, { caps: Object.keys(caps).length, on: next.on });
     return json({ ok: true }, 200, { "cache-control": "no-store" });
