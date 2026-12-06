@@ -35,9 +35,9 @@ export const shortCap = title => tidyCap(String(title || "").split(/[:,।;—�
 const isClip = v => /^\/clips\//.test(v) || /^https:\/\/[^\s]+\.(mp4|webm)(\?|$)/i.test(v);
 
 // The band's stories for the screens: [{ id, cap, desk, image, video }], or [] when fewer than three.
-export async function topStories(env, pool, picOf, avo) {
+export async function topStories(env, pool, picOf, avo, { force = false } = {}) {
   const cfg = await cfgOf(env);
-  if (cfg.on === false) return [];
+  if (cfg.on === false && !force) return [];
   const byAvo = new Map((avo || []).map(a => [a.id, a])), hidden = new Set(cfg.hidden || []);
   const out = [];
   for (const r of pool || []) {
@@ -71,7 +71,7 @@ export async function topCaptionsStep(env, pool) {
 
 // The Headlines desk's panel: GET the stories near the top with their captions; PUT the desk's
 // captions, the stories left out, and on/off.
-export async function handleTopBand(request, env, { json, err, audit, pool, onAir }) {
+export async function handleTopBand(request, env, { json, err, audit, pool, onAir, pushItems, push }) {
   const cfg = await load(env);
   if (request.method === "GET") {
     const air = new Set((onAir || []).map(x => x.id));
@@ -79,6 +79,18 @@ export async function handleTopBand(request, env, { json, err, audit, pool, onAi
   }
   if (request.method === "PUT") {
     const b = await request.json().catch(() => ({}));
+    // Push on air now: the band goes on air at once, over whatever is playing, for its usual run.
+    // Rashtrix TV as the band from below or the rail on the right; Rashtrix Shorts as the card.
+    if (b.push) {
+      const mode = b.push.mode === "rail" ? "rail" : "low";
+      const items = (await pushItems()).slice(0, MAX);
+      if (items.length < MIN) return err("Fewer than three stories with a picture in the last twelve hours: there is nothing to push yet.", 409);
+      const at = new Date().toISOString();
+      await push("h", { mode, at, items });
+      if (b.push.shorts) await push("v", { mode: "card", at, items });
+      await audit("topband.push", "settings", KEY, { mode, shorts: !!b.push.shorts, stories: items.length });
+      return json({ ok: true, mode, stories: items.length }, 200, { "cache-control": "no-store" });
+    }
     const caps = {};
     for (const [id, v] of Object.entries(b.caps && typeof b.caps === "object" ? b.caps : {}).slice(0, 60)) { const c = tidyCap(v); if (/^[\w-]{4,60}$/.test(id) && c) caps[id] = c; }
     const next = { ...cfg, on: b.on === undefined ? cfg.on !== false : !!b.on, caps: { ...Object.fromEntries(Object.entries(cfg.caps || {}).slice(-200)), ...caps },

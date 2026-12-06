@@ -66,6 +66,7 @@ import { epaperStep, handleNewsprint, readerEdition, epaperSettings } from "./ep
 import { handleCharter, charterCheck, getCharter } from "./charter.js";
 import { handleHeads, prepareHeadVoices, headVoiceAgain } from "./headlines.js";
 import { handleTopBand, topCaptionsStep } from "./topband.js";
+import { topForPush } from "./tvchannel.js";
 import { handleLrd, asrunPost, upNext } from "./liverundown.js";
 import { applyVoice, handleVoice } from "./voicelab.js";
 import { handleStudio } from "./studioapi.js";
@@ -1396,7 +1397,8 @@ async function api(request, env, ctx) {
   if (url.pathname === "/api/admin/topband") {
     const user = await currentUser(request, env);
     if (!isStaff(user)) return err("Editor access required.", 403);
-    const r = await handleTopBand(request, env, { json, err, audit: (...a) => audit(env, user, ...a), pool: await bulletinPool(env), onAir: (await tvState(env, "h")).top });
+    const r = await handleTopBand(request, env, { json, err, audit: (...a) => audit(env, user, ...a), pool: await bulletinPool(env), onAir: (await tvState(env, "h")).top,
+      pushItems: () => topForPush(env), push: (ch, args) => ctlCommand(env, ch, "overlay", { topband: args }, user.display_name || user.email) });
     if (request.method === "PUT") clearTvCache();
     return r;
   }

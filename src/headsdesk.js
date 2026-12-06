@@ -217,7 +217,14 @@ async function topPanel() {
   const el = $("#hdTop"); if (!el) return;
   let d; try { d = await api("/api/admin/topband"); } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message || "Could not load the top stories band.")}</p>`; return; }
   el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">Top stories band <small class="muted">· every 5 minutes over YouTube videos</small></h3>
-      <label class="row" style="gap:6px"><input type="checkbox" id="tbOn" ${d.on ? "checked" : ""}> On air</label></div>
+      <div class="row" style="gap:10px"><label class="row" style="gap:6px"><input type="checkbox" id="tbOn" ${d.on ? "checked" : ""}> On air</label><button class="btn red" type="button" id="tbPush">Push on air now</button></div></div>
+    <div class="row hd-push" id="tbPushAsk" hidden style="gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;border:1px solid var(--line,#ddd);border-radius:10px">
+      <b>Push which band on Rashtrix TV now?</b>
+      <button class="btn green" type="button" data-tbpush="low">Lower band (from below)</button>
+      <button class="btn green" type="button" data-tbpush="rail">Side band (rail on the right)</button>
+      <label class="row" style="gap:6px"><input type="checkbox" id="tbPushV" checked> Also Rashtrix Shorts (card)</label>
+      <button class="btn sm" type="button" id="tbPushNo">Cancel</button>
+      <small class="muted" style="flex-basis:100%">It goes on air at once over whatever is playing (not only YouTube videos) and runs its usual length, then the band goes back to every 5 minutes.</small></div>
     <p class="muted" style="margin:0">Rashtrix TV: a band from below (the video moves up) and a rail on the right (the video moves left), taking turns. Rashtrix Shorts: one card, story after story. The biggest stories with a picture go on it (3 to 6); each caption is 3 or 4 words, written automatically. Change any caption here.</p>
     <div class="hd-own">${d.items.map(x => `<div class="hd-row${x.hidden ? " done" : ""}">
       <div class="stack" style="flex:1;gap:6px;min-width:0">
@@ -233,6 +240,13 @@ async function topPanel() {
     try { await api("/api/admin/topband", { method: "PUT", body: { on: $("#tbOn", el).checked, caps, hidden: [...hidden], ...extra } }); toast("Top stories band saved."); topPanel(); } catch (e) { fail(e); }
   };
   $("#tbSave", el).onclick = () => put();
+  const ask = $("#tbPushAsk", el);
+  $("#tbPush", el).onclick = () => { ask.hidden = !ask.hidden; };
+  $("#tbPushNo", el).onclick = () => { ask.hidden = true; };
+  $$("[data-tbpush]", el).forEach(b => b.onclick = async () => {
+    const mode = b.dataset.tbpush;
+    try { const r = await api("/api/admin/topband", { method: "PUT", body: { push: { mode, shorts: $("#tbPushV", el).checked } } }); ask.hidden = true; toast(`On air now: the ${mode === "rail" ? "side band" : "lower band"} with ${r.stories} stories.`); } catch (e) { fail(e); }
+  });
   $("#tbOn", el).onchange = () => put();
   $$("[data-tbhide]", el).forEach(b => b.onclick = () => { const id = b.dataset.tbhide; hidden.has(id) ? hidden.delete(id) : hidden.add(id); put(); });
   $$("[data-tbreset]", el).forEach(b => b.onclick = () => { const id = b.dataset.tbreset; const i = el.querySelector(`[data-tbcap="${CSS.escape(id)}"]`); if (i) i.value = ""; put({ reset: [id] }); });
