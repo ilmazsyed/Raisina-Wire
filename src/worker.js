@@ -2349,6 +2349,24 @@ export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(scheduled(env)); },
   fetch: siteFetch
 };
+// Public read-only feeds that every visitor gets the same copy of: kept at the edge for a few
+// seconds so a busy page does not hit D1 once per reader. Writers see changes within the TTL.
+const EDGE_TTL = { "/api/articles": 20, "/api/home": 20, "/api/tv": 10, "/api/magazine": 30, "/api/live": 15, "/api/media": 30, "/api/writers": 60 };
+async function edgeCached(request, url, ctx, run) {
+  const ttl = EDGE_TTL[url.pathname];
+  if (!ttl || request.method !== "GET" || request.headers.get("authorization")) return run();
+  const key = new Request(url.origin + url.pathname + url.search, { method: "GET" });
+  const cache = caches.default;
+  const hit = await cache.match(key).catch(() => null);
+  if (hit) return hit;
+  const res = await run();
+  if (res.status === 200 && !/no-store/.test(res.headers.get("cache-control") || "")) {
+    const copy = new Response(res.clone().body, res);
+    copy.headers.set("cache-control", `public, max-age=${ttl}`);
+    ctx.waitUntil(cache.put(key, copy).catch(() => {}));
+  }
+  return res;
+}
 async function routeFetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/.well-known/oauth-")) { try { await ensureSchema(env); const response=await oauthHandle(request,env); if(response)return response; } catch(e) { return err("OAuth service temporarily unavailable.",503); } }
@@ -2357,7 +2375,7 @@ async function routeFetch(request, env, ctx) {
       catch (e) { return json({error:"MCP internal error",detail:e.message},500,{"cache-control":"no-store"}); }
     }
     if (url.pathname.startsWith("/api/")) {
-      try { return await api(request,env,ctx); }
+      try { return await edgeCached(request, url, ctx, () => api(request,env,ctx)); }
       catch (e) { return json({error:"Internal API error",detail:e.message},500,{"cache-control":"no-store"}); }
     }
     // One public address for search engines: page visits to the workers.dev copy go to SITE_URL.
