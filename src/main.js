@@ -1802,7 +1802,7 @@ const seenShorts = () => new Set(store.get("rw-seen-shorts", []));
 function shortBubbles(list) {
   const seen = seenShorts();
   return list.map((m, i) => `<button class="short-bubble${seen.has(m.id) ? " seen" : ""}" type="button" data-action="short" data-index="${i}" aria-label="Play: ${esc(m.title)}">
-    <span class="short-ring"><span class="short-face">${thumbImg(m.thumbnailUrl, i < 5)}</span></span><span class="short-name">${esc(m.title)}</span></button>`).join("");
+    <span class="short-ring"><span class="short-face">${thumbImg(m.thumbnailUrl, i < 4)}</span></span><span class="short-name">${esc(m.title)}</span></button>`).join("");
 }
 // The first bubble in the shorts row opens Raisina TV.
 const tvBubble = () => `<a class="short-bubble tv-bubble" href="/tv" aria-label="Raisina TV, live"><span class="short-ring tv-ring"><span class="short-face tv-face">${brandMark("tv-face-mark")}<span class="tv-face-live">LIVE</span></span></span><span class="short-name">Raisina TV</span></a>`;
@@ -1822,7 +1822,7 @@ function renderHomeMedia() {
   const list = $("#homeFilms");
   if (list) {
     const films = (state.media || []).filter(isFilm).slice(0, 10);
-    list.innerHTML = films.length ? films.map((m, i) => `<a class="hx-vcard" href="${esc(mediaUrl(m))}"><span class="hx-vthumb">${thumbImg(thumbOf(m), i < 4)}<span class="hx-vplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span></span><span class="kicker">${esc(m.category || "Explainer")}</span><b>${esc(m.title)}</b></a>`).join("")
+    list.innerHTML = films.length ? films.map((m, i) => `<a class="hx-vcard" href="${esc(mediaUrl(m))}"><span class="hx-vthumb">${thumbImg(thumbOf(m), i < 2)}<span class="hx-vplay" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></span></span><span class="kicker">${esc(m.category || "Explainer")}</span><b>${esc(m.title)}</b></a>`).join("")
       : `<p class="muted" style="font-size:14px">New explainers are added through the week.</p>`;
   }
 }
@@ -1939,7 +1939,7 @@ const thumbOf = m => m.thumbnailUrl || (ytId(m) ? `https://i.ytimg.com/vi/${ytId
 function wCard(m, list, i = 9) {
   const p = progressOf()[m.id], d = durations()[m.id];
   return `<button class="w-card" type="button" data-action="w-open" data-id="${esc(m.id)}" data-list="${esc(list)}">
-    <span class="w-thumb">${thumbImg(thumbOf(m), i < 4)}${d ? `<span class="w-dur">${fmtDur(d)}</span>` : ytId(m) ? "" : `<span class="w-dur" data-dur="${esc(m.id)}" hidden></span>`}${p && p.d ? `<span class="w-prog"><i style="width:${Math.min(100, 100 * p.t / p.d).toFixed(1)}%"></i></span>` : ""}<span class="w-play" aria-hidden="true"></span></span>
+    <span class="w-thumb">${thumbImg(thumbOf(m), i < 2)}${d ? `<span class="w-dur">${fmtDur(d)}</span>` : ytId(m) ? "" : `<span class="w-dur" data-dur="${esc(m.id)}" hidden></span>`}${p && p.d ? `<span class="w-prog"><i style="width:${Math.min(100, 100 * p.t / p.d).toFixed(1)}%"></i></span>` : ""}<span class="w-play" aria-hidden="true"></span></span>
     <span class="w-meta"><span class="kicker">${esc(CAT_NAMES[m.category] || m.category || "Explainer")}</span><b>${esc(m.title)}</b></span></button>`;
 }
 function wRow(key, title, items, extra = "") {

@@ -99,7 +99,12 @@ export function tvControl(cmd) {
   if (cmd === "sound") tvControl(wantSound ? "mute" : "unmute");
 }
 
-async function load() {
+// Posters come as 1920-wide JPGs (~300 KB); the 960-wide WebP next to each is a fifth of that.
+const lightPoster = t => /^\/videos\/[\w.-]+\.jpg$/.test(t || "") ? t.replace(/\.jpg$/, "-md.webp") : (t || "");
+let loading = null;
+// Two parts of the page asking at once share one request.
+const load = () => loading || (loading = loadNow().finally(() => { loading = null; }));
+async function loadNow() {
   try {
     const r = await fetch("/api/tv", { cache: "no-store" });
     if (!r.ok) throw new Error();
@@ -303,7 +308,7 @@ function playStory(i) {
   root.querySelector(".tv-ad").hidden = true;
   root.querySelector(".tv-lower").hidden = true;
   anchor?.hide(); voMute = false; applyMute();
-  if (video.getAttribute("src") !== v.src) { video.src = v.src; video.poster = v.thumb || ""; } else video.currentTime = 0;
+  if (video.getAttribute("src") !== v.src) { video.src = v.src; video.poster = lightPoster(v.thumb); } else video.currentTime = 0;
   video.addEventListener("playing", () => lowerThird(v.category || tr("Explainer"), v.title), { once: true });
   if (!paused) video.play().catch(() => {});
   mediaSession(v.title, v.thumb);
@@ -334,7 +339,7 @@ async function introStory(i) {
   if (!await cover(tok)) return;
   hideSeq();
   root.querySelector(".tv-ad").hidden = true; root.querySelector(".tv-lower").hidden = true;
-  video.pause(); video.src = v.src; video.poster = v.thumb || "";
+  video.pause(); video.src = v.src; video.poster = lightPoster(v.thumb);
   prefetchLines([it.vo, it.out]);
   const who = { key: it.anchor, roster: feed.anchors.roster, pick: it.pick ? tr("EDITOR’S PICK") : "" };
   // Voice over: the explainer's pictures one after another with a Raisina Wire wipe (the film
