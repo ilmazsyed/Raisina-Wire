@@ -10,16 +10,44 @@ const SAVED_CACHE = "rw-saved";    // articles the reader saved for later
 const FONT_CACHE = "rw-fonts";
 const KEEP = [SHELL_CACHE, DATA_CACHE, READ_CACHE, SAVED_CACHE, FONT_CACHE];
 
+// A file the server does not have comes back as the home page (the site answers unknown paths
+// with it), with status 200. Kept under a script's name, that page made the app open blank on
+// every launch, so nothing that is HTML is ever kept for a script, a style sheet or a picture.
+const wantsHtml = path => path === "/" || path.endsWith(".html") || !/\.[a-z0-9]{2,5}$/i.test(path);
+const goodFor = (path, response) => response && response.ok
+  && (wantsHtml(path) || !/text\/html/i.test(response.headers.get("content-type") || ""));
+
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(PRECACHE)));
-  // First install activates at once; later versions wait until the reader chooses to update.
-  if (!self.registration.active) self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    // Each file straight from the server (not the browser's own cache), checked before it is kept;
+    // one that fails stops the install, and the browser tries again on the next visit.
+    await Promise.all(PRECACHE.map(async path => {
+      const response = await fetch(new Request(path, { cache: "reload" }));
+      if (!goodFor(path, response)) throw new Error(`precache ${path}: ${response.status}`);
+      await cache.put(path, response);
+    }));
+  })());
+  // Every new version takes over at once (the reader is never left on an old, broken copy until
+  // they find the Update button); pages already open keep working from the previous copy below.
+  self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => !KEEP.includes(k)).map(k => caches.delete(k)));
+    // The newest older app copy stays one version, for pages that were open when this one arrived.
+    const shells = keys.filter(k => k.startsWith("rw-shell-") && k !== SHELL_CACHE);
+    const previous = shells[shells.length - 1];
+    await Promise.all(keys.filter(k => !KEEP.includes(k) && k !== previous).map(k => caches.delete(k)));
+    // Clear out any page saved under a file's name by the old worker (the blank-app fault).
+    for (const name of [SHELL_CACHE, previous].filter(Boolean)) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        const path = new URL(req.url).pathname;
+        if (!goodFor(path, await cache.match(req))) await cache.delete(req);
+      }
+    }
     await self.clients.claim();
   })());
 });
@@ -85,10 +113,16 @@ async function networkFirst(request, cacheName, { wait = 6000, max = 40 } = {}) 
 }
 
 async function cacheFirst(request, cacheName) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
+  const path = new URL(request.url).pathname;
+  const cached = await (await caches.open(cacheName)).match(request) || await caches.match(request);
+  if (cached && goodFor(path, cached)) return cached;
   const response = await fetch(request);
-  if (response.ok || response.type === "opaque") (await caches.open(cacheName)).put(request, response.clone());
+  if (!goodFor(path, response)) {
+    // The server no longer has this file (an old version's): say so plainly, never hand a page
+    // to the browser as a script.
+    return response.ok ? new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } }) : response;
+  }
+  (await caches.open(cacheName)).put(request, response.clone());
   return response;
 }
 
@@ -122,7 +156,11 @@ self.addEventListener("fetch", event => {
     if (url.pathname.startsWith("/admin")) return;
     event.respondWith((async () => {
       try { return await Promise.race([fetch(request), timeout(5000)]); }
-      catch { return (await caches.match(url.pathname === "/" ? "/" : request)) || caches.match("/"); }
+      catch {
+        // This version's own copy of the page (its scripts are in the same cache), never an older one.
+        const shell = await caches.open(SHELL_CACHE);
+        return (await shell.match(url.pathname === "/" ? "/" : request)) || (await shell.match("/")) || (await caches.match(request)) || Response.error();
+      }
     })());
     return;
   }

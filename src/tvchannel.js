@@ -387,7 +387,9 @@ export async function tvState(env, ch) {
   memo.set(ch, { at: Date.now(), value });
   return value;
 }
-export const clearTvCache = () => memo.clear();
+// The desks call this after a change: this server's copy and this data centre's edge copy go
+// (src/worker.js edgeCached), so the change is on screens at once here and within seconds elsewhere.
+export const clearTvCache = () => { memo.clear(); if (typeof caches !== "undefined") for (const n of ["tv-h", "tv-v", "home"]) caches.default.delete(new Request(`https://edge.rashtrix.live/${n}`)).catch(() => {}); };
 export async function checkKey(env, ch, key) { const s = await tvSettings(env, ch); return !!key && key === s.key; }
 
 /* ---------- Pictures pasted as Google Drive links are copied into the app's storage ---------- */
