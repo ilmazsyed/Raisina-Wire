@@ -28,10 +28,12 @@ async function uploadImage(file) {
 }
 
 async function load() {
-  try { const d = await api("/api/admin/xpl"); S.list = d.explainers; S.cfg = d; drawList(); } catch (e) { fail(e); }
+  try { const d = await api("/api/admin/xpl"); S.list = d.explainers; S.cfg = d;
+    S.shorts = await api("/api/admin/shorts/settings").catch(() => null);
+    drawList(); } catch (e) { fail(e); }
 }
 async function open(id) {
-  try { const d = await api(`/api/admin/xpl/${encodeURIComponent(id)}`); S.cur = d.explainer; S.dirty = false; history.replaceState(null, "", `#${id}`); drawEditor(); } catch (e) { fail(e); }
+  try { const d = await api(`/api/admin/xpl/${encodeURIComponent(id)}`); S.cur = d.explainer; S.dirty = false; if (S.cur.format === "short") S.orient = "v"; history.replaceState(null, "", `#${id}`); drawEditor(); } catch (e) { fail(e); }
 }
 
 /* ---------- left: new explainer and the list ---------- */
@@ -49,7 +51,7 @@ function drawList() {
       <label>Or a published Raisina Wire story<div class="row"><input id="nStoryQ" placeholder="Search stories" value="${esc(f.storyQ || "")}"><button class="btn sm" type="button" id="nStoryFind">Find</button></div></label>
       <div id="nStories" class="xd-stories">${f.story ? `<div class="xd-pick on"><b data-no-tr>${esc(f.story.title)}</b><button class="btn sm" type="button" id="nStoryX">✕</button></div>` : ""}</div>
       <div class="xd-styles">${Object.entries(STYLES).map(([k, s]) => `<button type="button" class="xd-style${f.style === k ? " on" : ""}" data-style="${k}" style="--a:${s.acc};--b:${s.bg};--i:${s.ink}"><i></i><b>${esc(s.name)}</b></button>`).join("")}</div>
-      <div class="row xd-opts"><label>Length<select id="nMin">${[1.5, 2, 2.5].map(m => `<option value="${m}" ${f.minutes == m ? "selected" : ""}>${m} min</option>`).join("")}</select></label>
+      <div class="row xd-opts"><label>Length<select id="nMin">${[1.5, 2, 2.5].map(m => `<option value="${m}" ${f.minutes == m ? "selected" : ""}>${m} min</option>`).join("")}${S.shorts ? `<option value="short" ${f.minutes === "short" ? "selected" : ""}>Short (under 60 s)</option>` : ""}</select></label>
         <label>Voice<select id="nSex"><option value="f" ${f.sex === "f" ? "selected" : ""}>Newsreader (woman)</option><option value="m" ${f.sex === "m" ? "selected" : ""}>Newsreader (man)</option><option value="rec" ${f.sex === "rec" ? "selected" : ""}>Recorded here</option></select></label></div>
       <div class="xd-media"><b>Pictures, videos and bytes</b>
         <div class="xd-mlist">${S.media.map((m, i) => `<div class="xd-m"><span class="tag">${m.kind === "byte" ? "BYTE" : m.kind === "video" ? "VIDEO" : "PICTURE"}</span><small data-no-tr>${esc(m.kind === "byte" ? `${m.name || "—"}${m.role ? `, ${m.role}` : ""} · ${m.secs || "?"} s` : m.note || m.url.split("/").pop())}</small><button class="btn sm" type="button" data-mx="${i}">✕</button></div>`).join("") || `<p class="muted">None yet. The film is made from graphics alone without them.</p>`}</div>
@@ -57,7 +59,8 @@ function drawList() {
       <button class="btn red xd-go" type="button" id="nGo">Write the explainer</button>
       <p class="muted" style="font-size:12px;margin:0">The shot list is written from your source alone, in the house style. Nothing is voiced or aired before you have read it.</p></section>
     <section class="panel xd-list"><h2>Explainers</h2>${groupsBar(S.list, XGROUPS, xRecent, S.grp)}${grouped(S.list, XGROUPS, xRecent, S.grp).map(([k, name, g]) => groupHead(k, name, g.length) + g.map(x => `<button type="button" class="xd-item${S.cur?.id === x.id ? " on" : ""}" data-open="${esc(x.id)}" style="--a:${(STYLES[x.style] || STYLES.politics).acc}">
-      <b data-no-tr>${esc(x.title || "Untitled")}</b><small>${x.inRotation ? '<span class="tag green">IN ROTATION</span> ' : ""}${xRecent(x) ? '<span class="dg-fresh">LAST HOUR</span> ' : ""}${esc((STYLES[x.style] || {}).name || "")} · ${mmss(x.secs)} · ${x.status === "voiced" ? "voiced" : "being made"}${x.aired ? ` · aired ${x.aired}×` : ""} · ${ago(x.createdAt)}</small></button>`).join("")).join("") || `<p class="muted">${S.list.length ? "None here." : "None yet."}</p>`}</section>`;
+      <b data-no-tr>${esc(x.title || "Untitled")}</b><small>${x.format === "short" ? '<span class="tag">SHORT</span> ' : ""}${x.publishedAt ? '<span class="tag green">PUBLISHED</span> ' : ""}${x.inRotation ? '<span class="tag green">IN ROTATION</span> ' : ""}${xRecent(x) ? '<span class="dg-fresh">LAST HOUR</span> ' : ""}${esc((STYLES[x.style] || {}).name || "")} · ${mmss(x.secs)} · ${x.status === "voiced" ? "voiced" : "being made"}${x.aired ? ` · aired ${x.aired}×` : ""} · ${ago(x.createdAt)}</small></button>`).join("")).join("") || `<p class="muted">${S.list.length ? "None here." : "None yet."}</p>`}</section>${shortsPanel()}`;
+  wireShorts();
   const keepForm = () => { f.title = $("#nTitle").value; f.text = $("#nText").value; f.links = $("#nLinks").value; f.storyQ = $("#nStoryQ").value; f.minutes = $("#nMin").value; f.sex = $("#nSex").value; };
   $$("[data-style]").forEach(b => b.onclick = () => { keepForm(); f.style = b.dataset.style; drawList(); });
   $$("[data-open]").forEach(b => b.onclick = () => open(b.dataset.open));
@@ -80,13 +83,34 @@ function drawList() {
     if (!f.text.trim() && !f.links.trim() && !f.story) return toast("Give the source: paste the text, a link, or pick a story.", true);
     b.disabled = true; b.textContent = "Writing the shot list… (up to a minute)";
     try {
-      const d = await api("/api/admin/xpl", { method: "POST", body: { title: f.title, text: f.text, links: f.links.split(/\s+/).filter(Boolean), storyId: f.story?.id || "", style: f.style, minutes: Number(f.minutes), sex: f.sex === "rec" ? "f" : f.sex, media: S.media } });
+      const d = await api("/api/admin/xpl", { method: "POST", body: { title: f.title, text: f.text, links: f.links.split(/\s+/).filter(Boolean), storyId: f.story?.id || "", style: f.style, minutes: Number(f.minutes) || 2, ...(f.minutes === "short" ? { format: "short", seconds: 45 } : {}), sex: f.sex === "rec" ? "f" : f.sex, media: S.media } });
       if (f.sex === "rec") await api(`/api/admin/xpl/${d.id}`, { method: "PUT", body: { voiceMode: "rec" } });
       S.form = { style: f.style, minutes: f.minutes, sex: f.sex }; S.media = [];
       toast("Written. Read every shot before you voice it."); await load(); await open(d.id);
     } catch (err) { fail(err); }
     b.disabled = false; b.textContent = "Write the explainer";
   };
+}
+// The Shorts autopilot (src/shorts.js): a few Shorts a day from the most read new stories.
+function shortsPanel() {
+  const d = S.shorts; if (!d) return "";
+  const s = d.settings;
+  return `<section class="panel xd-auto"><h2>Shorts autopilot</h2>
+    ${d.writer === false ? `<p class="xd-warn">The Gemini key is not set, so Shorts cannot be written.</p>` : ""}
+    <label class="chk"><input type="checkbox" id="saOn" ${s.on ? "checked" : ""}> Make Shorts from the most read new stories</label>
+    <div class="row xd-opts"><label>A day<select id="saPer">${[1, 2, 3, 4, 6, 8, 10, 12].map(n => `<option ${s.perDay === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Length<select id="saSecs">${[30, 40, 45, 50, 55].map(n => `<option value="${n}" ${s.seconds === n ? "selected" : ""}>${n} s</option>`).join("")}</select></label>
+      <label>Voice<select id="saSex"><option value="f" ${s.sex === "f" ? "selected" : ""}>Newsreader (woman)</option><option value="m" ${s.sex === "m" ? "selected" : ""}>Newsreader (man)</option></select></label></div>
+    <label class="chk"><input type="checkbox" id="saPub" ${s.publish ? "checked" : ""}> Publish them straight away (otherwise they wait here for an editor)</label>
+    <p class="muted" style="font-size:12px;margin:0">${d.voice === false ? "The newsreader's voice is not set up, so Shorts run as captions over the channel's music. " : ""}Made between 7 am and 10 pm, spread over the day. ${d.last24h} in the last 24 hours.</p></section>`;
+}
+function wireShorts() {
+  if (!S.shorts) return;
+  const put = async () => {
+    try { const d = await api("/api/admin/shorts/settings", { method: "PUT", body: { on: $("#saOn").checked, publish: $("#saPub").checked, perDay: Number($("#saPer").value), seconds: Number($("#saSecs").value), sex: $("#saSex").value } });
+      S.shorts.settings = d.settings; toast("Saved."); } catch (e) { fail(e); }
+  };
+  ["#saOn", "#saPub", "#saPer", "#saSecs", "#saSex"].forEach(k => { const el = $(k); if (el) el.onchange = put; });
 }
 // A byte: from the Content Library or a link, with the speaker's name, designation and length.
 function byteDialog(use, cur = {}) {
@@ -129,11 +153,11 @@ function drawEditor() {
   $(".xd-main").innerHTML = `<section class="panel xd-head">
       <div class="row" style="flex-wrap:wrap;gap:10px"><label style="flex:1;min-width:260px">Headline (on the NEWS UPDATE band)<input id="eTitle" value="${esc(x.title)}" data-no-tr></label><label>Kicker<input id="eKicker" value="${esc(x.kicker)}" data-no-tr style="width:150px"></label>
         <label>Style<select id="eStyle">${Object.entries(STYLES).map(([k, s]) => `<option value="${k}" ${x.style === k ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
-        <label>Voice<select id="eVoice"><option value="f" ${x.voiceMode === "tts" && x.sex === "f" ? "selected" : ""}>Newsreader (woman)</option><option value="m" ${x.voiceMode === "tts" && x.sex === "m" ? "selected" : ""}>Newsreader (man)</option><option value="rec" ${x.voiceMode === "rec" ? "selected" : ""}>Recorded here</option></select></label></div>
+        <label>Voice<select id="eVoice"><option value="f" ${x.voiceMode === "tts" && x.sex === "f" ? "selected" : ""}>Newsreader (woman)</option><option value="m" ${x.voiceMode === "tts" && x.sex === "m" ? "selected" : ""}>Newsreader (man)</option><option value="none" ${x.voiceMode === "none" ? "selected" : ""}>Captions only (no voice)</option><option value="rec" ${x.voiceMode === "rec" ? "selected" : ""}>Recorded here</option></select></label></div>
       <div class="xd-stats"><span><b>${mmss(tl.total)}</b> in all</span><span><b>${x.shots.length}</b> shots</span><span class="${voiced ? "ok" : "warn"}">${voiced ? "Every line voiced" : `${x.shots.filter(s => s.t !== "byte" && s.say && !s.voice?.url).length} lines without a voice`}</span>${S.dirty ? `<span class="warn">Not saved</span>` : ""}${yt ? `<span class="warn" title="YouTube does not let a browser put its videos in a file">YouTube video: plays on air, not in the download</span>` : ""}</div>
       <div class="row xd-acts"><button class="btn green" id="eSave">Save</button>${x.voiceMode === "tts" ? `<button class="btn" id="eVoiceAll"${S.cfg.voice === false ? " disabled title=\"The newsreader's voice is not set up\"" : ""}>Voice every line</button>` : ""}
         <span class="xd-sep"></span><button class="btn" id="eDlH">Download TV (16:9)</button><button class="btn" id="eDlV">Download Shorts (9:16)</button>
-        <span class="xd-sep"></span><button class="btn red" id="ePlay">Play on air now</button>
+        <span class="xd-sep"></span>${x.format === "short" ? `<button class="btn ${x.publishedAt ? "green" : ""}" id="ePub" title="Published, it is in the app's Shorts and the Shorts channel plays it for a day">${x.publishedAt ? "Published · take out" : "Publish to Shorts"}</button>` : ""}<button class="btn red" id="ePlay">Play on air now</button>
         <button class="btn ${x.inRotation ? "green" : ""}" id="eRot" title="In rotation, the channels play it on their own, about once every 45 minutes on each screen">${x.inRotation ? `In rotation until ${new Date(x.rotationUntil).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })} · take out` : "Put in rotation (24 h)"}</button>
         <span class="spacer" style="flex:1"></span><label class="chk"><input type="checkbox" id="eKeep" ${x.keep ? "checked" : ""}> Keep</label><button class="btn" id="eDel">Delete</button></div>
       <div class="xd-prog" hidden><i></i><span></span></div></section>
@@ -166,7 +190,7 @@ function wireEditor() {
   $("#eTitle").oninput = e => { x.title = e.target.value; mark(); };
   $("#eKicker").oninput = e => { x.kicker = e.target.value; mark(); };
   $("#eStyle").onchange = e => { x.style = e.target.value; mark(); drawEditor(); };
-  $("#eVoice").onchange = e => { const v = e.target.value; x.voiceMode = v === "rec" ? "rec" : "tts"; if (v !== "rec") x.sex = v; mark(); drawEditor(); };
+  $("#eVoice").onchange = e => { const v = e.target.value; x.voiceMode = v === "rec" || v === "none" ? v : "tts"; if (v === "f" || v === "m") x.sex = v; mark(); drawEditor(); };
   $$("[data-f]").forEach(el => el.oninput = () => { setField(x.shots[+el.dataset.i], el.dataset.f, el.value); mark(); });
   $$("[data-type]").forEach(el => el.onchange = () => { x.shots[+el.dataset.type].t = el.value; mark(); drawEditor(); });
   $$("[data-up]").forEach(b => b.onclick = () => { const i = +b.dataset.up; [x.shots[i - 1], x.shots[i]] = [x.shots[i], x.shots[i - 1]]; mark(); drawEditor(); });
@@ -196,6 +220,8 @@ function wireEditor() {
     const ch = prompt("Play it now on which channel? Type TV, Shorts or both.", "TV"); if (ch === null) return;
     const chs = /^tv$/i.test(ch.trim()) ? ["h"] : /^shorts$/i.test(ch.trim()) ? ["v"] : ["h", "v"];
     try { const d = await api(`/api/admin/xpl/${x.id}/play`, { method: "POST", body: { channels: chs } }); toast(`On air now (${mmss(d.seconds)}). The channel goes back to autopilot after it.`); load(); } catch (e) { fail(e); } };
+  $("#ePub")?.addEventListener("click", async () => { if (S.dirty) await save(); const on = !S.cur.publishedAt;
+    try { await api(`/api/admin/shorts/${encodeURIComponent(S.cur.id)}/publish`, { method: "POST", body: { on } }); toast(on ? "Published: in the app's Shorts, and on the Shorts channel for a day." : "Taken out of Shorts."); await open(S.cur.id); await load(); } catch (e) { fail(e); } });
   $("#eDlH").onclick = () => download("h"); $("#eDlV").onclick = () => download("v");
 }
 async function save() {

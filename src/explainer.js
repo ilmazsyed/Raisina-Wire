@@ -17,6 +17,7 @@ import { synthesize, sha256, ttsEnabled } from "./tts.js";
 import { tvVoice, voiceRate, voiceBudget, chargeVoice } from "./bulletinvoice.js";
 import { noDots } from "./sentences.js";
 
+import { SHORT_MAX, fitShort, filmSecs as total } from "./shortfit.js";
 const TYPES = ["kinetic", "number", "versus", "bars", "timeline", "list", "quote", "doc", "map", "photo", "video", "byte"];
 const STYLES = ["politics", "crime", "govt", "soft"];
 const KICKER = { politics: "Politics", crime: "Crime", govt: "Official report", soft: "Good news" };
@@ -46,8 +47,9 @@ export function cleanShot(s) {
   if (s.voice?.url && /^\/(api\/tv\/voice|clips)\//.test(s.voice.url)) o.voice = { url: s.voice.url, secs: Math.max(.5, Math.min(60, num(s.voice.secs))), rec: !!s.voice.rec };
   return o;
 }
-const total = shots => INTRO + OUTRO + shots.reduce((n, s) => n + (s.t === "byte" ? (s.secs || 20) + .8 : s.voice?.secs ? s.voice.secs + GAP : Math.max(2.4, (s.say || "").length / 13 + GAP)), 0);
-const row = (r, full = true) => ({ id: r.id, title: r.title, kicker: r.kicker, style: r.style, status: r.status, voiceMode: r.voice_mode, sex: r.sex, minutes: r.minutes, secs: r.secs, keep: !!r.keep, rotationUntil: r.rotation_until || "", inRotation: !!r.rotation_until && Date.parse(r.rotation_until) > Date.now() && r.status === "voiced", aired: r.aired, lastAired: r.last_aired, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
+export { SHORT_MAX, fitShort };
+const ready = (shots, mode) => shots.length > 0 && (mode === "none" || shots.every(s => s.t === "byte" || !s.say || s.voice?.url));
+const row = (r, full = true) => ({ id: r.id, format: r.format || "explainer", storyId: r.story_id || "", publishedAt: r.published_at || "", title: r.title, kicker: r.kicker, style: r.style, status: r.status, voiceMode: r.voice_mode, sex: r.sex, minutes: r.minutes, secs: r.secs, keep: !!r.keep, rotationUntil: r.rotation_until || "", inRotation: !!r.rotation_until && Date.parse(r.rotation_until) > Date.now() && r.status === "voiced", aired: r.aired, lastAired: r.last_aired, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
   ...(full ? { shots: j(r.shots, "[]"), media: j(r.media, "[]"), source: j(r.source, "{}") } : { shotCount: j(r.shots, "[]").length }) });
 
 /* ---------- writing the shot list ---------- */
@@ -106,14 +108,16 @@ async function sourceFrom(env, b) {
 }
 export async function writeExplainer(env, b, user) {
   if (!wireReady(env)) throw new Error("The Gemini key is not set, so the shot list cannot be written.");
-  const style = STYLES.includes(b.style) ? b.style : "politics", minutes = Math.max(1.5, Math.min(2.5, Number(b.minutes) || 2));
+  const short = b.format === "short";
+  const style = STYLES.includes(b.style) ? b.style : "politics";
+  const minutes = short ? Math.max(20, Math.min(55, Number(b.seconds) || 45)) / 60 : Math.max(1.5, Math.min(2.5, Number(b.minutes) || 2));
   const src = await sourceFrom(env, b);
-  if (src.length < 300) throw new Error("Give more to work from: paste the report's text, a link to it, or pick a story (at least a few paragraphs).");
+  if (src.length < (short ? 200 : 300)) throw new Error("Give more to work from: paste the report's text, a link to it, or pick a story (at least a few paragraphs).");
   const media = (Array.isArray(b.media) ? b.media : []).slice(0, 24).map(m => ({ kind: ["image", "video", "byte"].includes(m?.kind) ? m.kind : "image", url: clean(m?.url, 1500), credit: clean(m?.credit, 120), name: clean(m?.name, 80), role: clean(m?.role, 120), secs: Math.round(num(m?.secs)) || 0, note: clean(m?.note, 200) })).filter(m => /^(https:\/\/|\/(clips|media)\/)/.test(m.url));
   const byteSecs = media.filter(m => m.kind === "byte").reduce((n, m) => n + (m.secs || 20) + .8, 0);
-  const narr = Math.max(40, minutes * 60 - INTRO - OUTRO - byteSecs), shotsWanted = Math.round(narr / 3.6);
+  const narr = Math.max(short ? 14 : 40, minutes * 60 - INTRO - OUTRO - byteSecs), shotsWanted = Math.round(narr / (short ? 3.4 : 3.6));
   const list = media.map((m, i) => `${i + 1}. ${m.kind === "byte" ? `byte: ${m.name}${m.role ? `, ${m.role}` : ""}${m.note ? ` (${m.note})` : ""}, ${m.secs || "about 20"} seconds` : `${m.kind}${m.note ? `: ${m.note}` : ""}${m.credit ? ` (${m.credit})` : ""}`}`).join("\n");
-  const prompt = `Style: ${STYLE_NOTE[style]}
+  const prompt = `${short ? `${SHORT_NOTE}\n` : ""}Style: ${STYLE_NOTE[style]}
 Length: about ${Math.round(minutes * 60)} seconds in all; write about ${shotsWanted} shots of narration (the newsreader reads about 15 characters a second; about ${Math.round(narr * 15)} characters of narration in all)${byteSecs ? `, plus the bytes` : ""}.
 ${title(b)}${media.length ? `Pictures, videos and bytes given by the desk:\n${list}\n` : "No pictures or videos were given: use kinetic, number, versus, bars, timeline, list, quote, doc and map shots.\n"}
 Source:
@@ -130,12 +134,19 @@ ${src.slice(0, 24000)}`;
     if (o.t === "video" && m?.kind === "image") o.t = "photo";
     return cleanShot(o);
   }).filter(s => s.say || s.t === "byte");
-  if (shots.length < 6) throw new Error("The shot list came back too short; try again or give a fuller source.");
+  if (shots.length < (short ? 4 : 6)) throw new Error("The shot list came back too short; try again or give a fuller source.");
   const xid = id();
-  await env.DB.prepare("INSERT INTO xpl_explainers (id,title,kicker,style,minutes,source,media,shots,secs,created_by,sex) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-    .bind(xid, noDots(clean(out.title, 160)) || clean(b.title, 160), clean(out.kicker, 40) || KICKER[style], style, minutes, JSON.stringify({ storyId: b.storyId || "", links: b.links || [], text: String(b.text || "").slice(0, 4000) }), JSON.stringify(media), JSON.stringify(shots), total(shots), user?.display_name || user?.email || "", b.sex === "m" ? "m" : "f").run();
+  const final = short ? fitShort(shots) : shots;
+  await env.DB.prepare("INSERT INTO xpl_explainers (id,title,kicker,style,minutes,source,media,shots,secs,created_by,sex,format,story_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .bind(xid, noDots(clean(out.title, 160)) || clean(b.title, 160), clean(out.kicker, 40) || KICKER[style], style, minutes, JSON.stringify({ storyId: b.storyId || "", links: b.links || [], text: String(b.text || "").slice(0, 4000) }), JSON.stringify(media), JSON.stringify(final), total(final), user?.display_name || user?.email || "", b.sex === "m" ? "m" : "f", short ? "short" : "explainer", clean(b.storyId, 64)).run();
   return xid;
 }
+// A short: one story told in under a minute on a phone held upright.
+const SHORT_NOTE = `This is a SHORT for phones held upright (9:16), under 60 seconds in all: not an explainer.
+- The first shot is the hook: the single most striking fact, as big words (kinetic) or a number.
+- 5 to 10 shots in all; narration lines of 6 to 14 words; words on screen ("text") at most 6 words.
+- Only the story's core: what happened, the one or two key facts or figures, what happens next. Skip the background.
+- No bytes and no videos. The last shot sums up in one line.`;
 const title = b => b.title ? `The desk's working headline: ${clean(b.title, 160)}\n` : "";
 
 /* ---------- the voice ---------- */
@@ -155,9 +166,9 @@ export async function voiceExplainer(env, xid) {
     }));
   }
   if (chars) await chargeVoice(env, chars);
-  const done = shots.every(s => s.t === "byte" || !s.say || s.voice?.url);
-  await env.DB.prepare("UPDATE xpl_explainers SET shots=?, secs=?, status=?, updated_at=? WHERE id=?").bind(JSON.stringify(shots), total(shots), done ? "voiced" : "draft", now(), xid).run();
-  return row({ ...r, shots: JSON.stringify(shots), secs: total(shots), status: done ? "voiced" : "draft" });
+  const fin = r.format === "short" ? fitShort(shots) : shots, done = ready(fin, "tts");
+  await env.DB.prepare("UPDATE xpl_explainers SET shots=?, secs=?, voice_mode='tts', status=?, updated_at=? WHERE id=?").bind(JSON.stringify(fin), total(fin), done ? "voiced" : "draft", now(), xid).run();
+  return row({ ...r, shots: JSON.stringify(fin), secs: total(fin), voice_mode: "tts", status: done ? "voiced" : "draft" });
 }
 
 export async function handleExplainers(request, env, url, user, { json, err, audit, ctlCommand, CHANNELS }) {
@@ -178,9 +189,9 @@ export async function handleExplainers(request, env, url, user, { json, err, aud
       let shots = Array.isArray(b.shots) ? b.shots.slice(0, 60).map(cleanShot) : old;
       // (a line whose words changed loses its old voice; a newsreader's voice is not kept for a recorded film and back)
       shots = shots.map(s => { const o = old.find(x => x.say === s.say && x.voice?.url); if (s.voice?.url && !o && !s.voice.rec) delete s.voice; return s; });
-      const mode = b.voiceMode === "rec" ? "rec" : b.voiceMode === "tts" ? "tts" : r.voice_mode, sex = b.sex === "m" || b.sex === "f" ? b.sex : r.sex;
+      const mode = ["rec", "tts", "none"].includes(b.voiceMode) ? b.voiceMode : r.voice_mode, sex = b.sex === "m" || b.sex === "f" ? b.sex : r.sex;
       if (sex !== r.sex) shots.forEach(s => { if (s.voice && !s.voice.rec) delete s.voice; });
-      const done = shots.length && shots.every(s => s.t === "byte" || !s.say || s.voice?.url);
+      const done = ready(shots, mode);
       await env.DB.prepare("UPDATE xpl_explainers SET title=?, kicker=?, style=?, shots=?, secs=?, voice_mode=?, sex=?, keep=?, status=?, updated_at=? WHERE id=?")
         .bind(noDots(clean(b.title ?? r.title, 160)), clean(b.kicker ?? r.kicker, 40), STYLES.includes(b.style) ? b.style : r.style, JSON.stringify(shots), total(shots), mode, sex, b.keep === undefined ? r.keep : b.keep ? 1 : 0, done ? "voiced" : "draft", now(), xid).run();
       return json({ ok: true, explainer: row(await env.DB.prepare("SELECT * FROM xpl_explainers WHERE id=?").bind(xid).first()) });
@@ -238,7 +249,8 @@ export async function explainerList(env, limit = 100) {
 }
 
 // The explainers in rotation, for the screens (src/tvchannel.js): voiced, and their time not over.
-export async function xplForScreens(env) {
-  const { results } = await env.DB.prepare("SELECT id, title, style, secs, last_aired FROM xpl_explainers WHERE status='voiced' AND rotation_until IS NOT NULL AND rotation_until > ? ORDER BY rotation_until DESC LIMIT 8").bind(now()).all().catch(() => ({ results: [] }));
-  return results.map(r => ({ id: r.id, title: r.title, style: r.style, secs: Math.ceil(r.secs || 0) + 1 })).filter(x => x.secs > 20);
+// (shorts are made for the vertical screen: they play on the vertical channel only)
+export async function xplForScreens(env, ch = "h") {
+  const { results } = await env.DB.prepare(`SELECT id, title, style, secs, last_aired FROM xpl_explainers WHERE status='voiced' AND rotation_until IS NOT NULL AND rotation_until > ?${ch === "v" ? "" : " AND format!='short'"} ORDER BY rotation_until DESC LIMIT 8`).bind(now()).all().catch(() => ({ results: [] }));
+  return results.map(r => ({ id: r.id, title: r.title, style: r.style, secs: Math.ceil(r.secs || 0) + 1 })).filter(x => x.secs > 12);
 }
