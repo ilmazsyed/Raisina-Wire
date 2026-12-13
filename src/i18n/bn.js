@@ -659,4 +659,5 @@ export default {
   "▶ Play now": "▶ এখনই চালান",
   "▶ Play": "▶ চালান",
   "Up next in": "এরপর",
+  "Read the story": "পুরো খবর পড়ুন",
 };

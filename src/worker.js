@@ -54,6 +54,7 @@ import m0051 from "../migrations/0051_rx_story_lang.sql";
 import m0052 from "../migrations/0052_magazine_pool.sql";
 import m0053 from "../migrations/0053_story_photos.sql";
 import m0054 from "../migrations/0054_story_photos_retry.sql";
+import m0055 from "../migrations/0055_rx_shorts.sql";
 import { readerPictures, storyPhotosTick, storyPhotoRoute } from "./storyphotos.js";
 import { handleExplainers, loadDeskIntros } from "./explainers.js";
 import { magazineStep, readerIssue, issueList, handleMagazine } from "./magazine.js";
@@ -61,6 +62,7 @@ import { runWireDesk, wireDeskReport, saveWireSettings, fetchSources, groupItems
 import { handleCharter, charterCheck, getCharter } from "./charter.js";
 import { itemScene } from "./scenes.js";
 import { handleExplainers as handleXpl, explainerForScreens } from "./explainer.js";
+import { handleShorts, shortsStep, shortsForApp } from "./shorts.js";
 import { libraryData, libraryPurge, libraryAvoKeep } from "./library.js";
 import { bulletinImages, bulletinImageRoute } from "./bulletinimg.js";
 import { prepareBulletinVoices, prepareLinks, voiceRoute } from "./bulletinvoice.js";
@@ -147,7 +149,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051], ["0052_magazine_pool.sql", m0052], ["0053_story_photos.sql", m0053], ["0054_story_photos_retry.sql", m0054]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051], ["0052_magazine_pool.sql", m0052], ["0053_story_photos.sql", m0053], ["0054_story_photos_retry.sql", m0054], ["0055_rx_shorts.sql", m0055]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -1224,6 +1226,8 @@ async function api(request, env, ctx) {
     const log = (pub = 1) => env.DB.prepare("INSERT INTO corrections (id,article_id,action,note,public,before_title,before_body,actor_id) VALUES (?,?,?,?,?,?,?,?)").bind(randomId(), id, action, note, pub, c.title, c.body, user.id);
     if (action === "pull") {
       await env.DB.batch([env.DB.prepare("UPDATE articles SET status='archived', pulled_at=?, updated_at=? WHERE id=?").bind(at, at, id), log(0)]);
+      // (a pulled story's Shorts go with it)
+      await env.DB.prepare("UPDATE xpl_explainers SET published_at=NULL, rotation_until=NULL WHERE format='short' AND story_id=?").bind(id).run().catch(() => {});
     } else if (action === "restore") {
       await env.DB.batch([env.DB.prepare("UPDATE articles SET status='published', pulled_at=NULL, published_at=COALESCE(published_at,?), updated_at=? WHERE id=?").bind(at, at, id), log(0)]);
     } else {
@@ -1430,6 +1434,8 @@ async function api(request, env, ctx) {
     return json({ videos }, 200, { "cache-control": "public, max-age=120" });
   }
   // ---- The Shorts tab: YouTube Shorts from the vertical channel's sources.
+  // ---- The Shorts made here (src/shorts.js), for the app's Shorts tab and home row.
+  if (url.pathname === "/api/shorts/made" && request.method === "GET") return json({ shorts: await shortsForApp(env).catch(() => []) }, 200, { "cache-control": "public, max-age=120" });
   if (url.pathname === "/api/shorts" && request.method === "GET") return json({ shorts: await shortsList(env) }, 200, { "cache-control": "public, max-age=60" });
   // ---- Likes for the video on air (the app player's like button). One per device, kept on the
   // device; the server keeps the count.
@@ -1487,6 +1493,12 @@ async function api(request, env, ctx) {
   }
   // A story the desk wrote, checked against the Editorial Charter before it is saved (any editor).
   // ---- The Explainer desk (src/explainer.js)
+  // ---- The Shorts engine (src/shorts.js): stories made into Shorts of under a minute
+  if (url.pathname.startsWith("/api/admin/shorts/")) {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    return handleShorts(request, env, url, user, { json, err, audit });
+  }
   if (url.pathname.startsWith("/api/admin/xpl")) {
     const user = await currentUser(request, env);
     if (!isStaff(user)) return err("Editor access required.", 403);
@@ -2292,6 +2304,7 @@ async function scheduled(env) {
   await step("tv links", () => prepareLinks(env));
   await step("headline voices", async () => prepareHeadVoices(env, (await tvState(env, "h")).heads?.items || []));
   await step("avo engine", () => avoStep(env));
+  await step("shorts engine", () => shortsStep(env, env.CRON_TEST_NOW ? Date.parse(env.CRON_TEST_NOW) : Date.now()));
   await step("content library", () => libraryPurge(env));
   await step("rundowns", () => rundownHousekeeping(env));
   await step("rundown cues", () => rundownCues(env, (ch, cmd, args) => ctlCommand(env, ch, cmd, args, "Bulletin producer", "rundown")));

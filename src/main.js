@@ -1,6 +1,7 @@
 import "./style.css";
 import { editions, NEWSLETTER_URL, AUTHOR } from "./editions.js";
 import { initTV, dockTV, mountPreview, loadTV, tvFeed, tvBusy } from "./tv.js";
+import { mountTV } from "./tvplayer.js";
 import { tvModeHTML, mountTVMode, unmountTVMode, isSmartTV, openWatchOnTV } from "./tvmode.js";
 import { brandMark, skyline, tribar, wordmark } from "./brand.js";
 import { WRITERS, writer, setGuestWriters } from "./writers.js";
@@ -1374,6 +1375,7 @@ async function onAction(e) {
   if (a === "signout") { toggleAccountMenu(false); signOut(); }
   if (a === "listen") toggleListening();
   if (a === "short") openShorts(Number(el.dataset.index) || 0);
+  if (a === "made-short") playMadeShort(el.dataset.id);
   if (a === "play-video") playInline(el.dataset.id);
   if (a === "carousel") { const c = el.closest("section")?.querySelector(".vcarousel"); c?.scrollBy({ left: Number(el.dataset.dir) * c.clientWidth * .85, behavior: "smooth" }); }
   if (a === "copy-link" || a === "copy-quote") { e.preventDefault(); const text = a === "copy-link" ? el.dataset.url : el.closest(".quote-bubble")?.dataset.quote; try { await navigator.clipboard.writeText(text); toast(a === "copy-link" ? "Link copied." : "Quote copied with a link."); } catch { toast("Couldn’t copy. Select and copy instead."); } }
@@ -1789,7 +1791,10 @@ function viewEvents() {
 
 /* ---------- Watch & listen (multimedia from the control room) ---------- */
 async function loadMedia() {
-  try { const r = await fetch("/api/media"); state.media = r.ok ? (await r.json()).items || [] : []; } catch { state.media = []; }
+  await Promise.all([
+    fetch("/api/media").then(async r => { state.media = r.ok ? (await r.json()).items || [] : []; }).catch(() => { state.media = []; }),
+    fetch("/api/shorts/made").then(async r => { state.madeShorts = r.ok ? (await r.json()).shorts || [] : []; }).catch(() => { state.madeShorts = []; })
+  ]);
   if (["tv", "watch"].includes(parseRoute().page)) viewWatch();
   renderHomeMedia();
 }
@@ -1813,11 +1818,10 @@ function videoCard(m) {
 function renderHomeMedia() {
   const rail = $("#shortsRail");
   if (rail) {
-    const list = shorts();
-    rail.hidden = !list.length;
+    const list = shorts(), made = madeShorts();
     const tv = tvFeed()?.on && tvFeed().playlist.length;
-    rail.hidden = !list.length && !tv;
-    rail.innerHTML = list.length || tv ? `<div class="shorts-head"><span class="kicker">Shorts</span><a class="link-gold" href="/tv#shorts">All shorts →</a></div><div class="shorts-row">${tv ? tvBubble() : ""}${shortBubbles(list)}</div>` : "";
+    rail.hidden = !list.length && !made.length && !tv;
+    rail.innerHTML = list.length || made.length || tv ? `<div class="shorts-head"><span class="kicker">Shorts</span><a class="link-gold" href="/tv#shorts">All shorts →</a></div><div class="shorts-row">${tv ? tvBubble() : ""}${madeBubbles(made)}${shortBubbles(list)}</div>` : "";
   }
   const list = $("#homeFilms");
   if (list) {
@@ -1833,6 +1837,37 @@ function playInline(id) {
   host.innerHTML = yt ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1" title="${esc(m.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
     : `<video controls autoplay playsinline src="${esc(m.mediaUrl)}"${m.thumbnailUrl ? ` poster="${esc(m.thumbnailUrl)}"` : ""}></video>`;
   host.querySelector("video")?.play().catch(() => {});
+}
+/* The Shorts made here (src/shorts.js): stories told in under a minute, drawn in the app from their
+   shot list like Raisina TV draws them, one after another; the newest first. */
+const madeShorts = () => (state.madeShorts || []).filter(x => x?.id && x.title);
+function madeBubbles(list) {
+  const seen = seenShorts();
+  return list.map(x => `<button class="short-bubble short-made${seen.has(`x:${x.id}`) ? " seen" : ""}" type="button" data-action="made-short" data-id="${esc(x.id)}" aria-label="Play: ${esc(x.title)}">
+    <span class="short-ring"><span class="short-face made-face"><b>${esc(x.kicker || "News")}</b></span></span><span class="short-name">${esc(x.title)}</span></button>`).join("");
+}
+let madeSV = null;
+function playMadeShort(id) {
+  const list = madeShorts(), i = list.findIndex(x => x.id === id); if (i < 0) return;
+  closeMadeShort();
+  const x = list[i], d = document.createElement("dialog"); d.className = "made-sv";
+  d.innerHTML = `<div class="msv-stage"><div class="msv-screen"></div>
+    <div class="msv-top"><button class="msv-btn" type="button" data-msv="close" aria-label="${esc(tr("Close"))}">✕</button><span style="flex:1"></span>
+      ${x.story ? `<a class="msv-read" href="${esc(withLang(x.story))}">${esc(tr("Read the story"))}</a>` : ""}${shareBtn(x.title, `${location.origin}${withLang(x.story || "/")}`)}</div>
+    ${i < list.length - 1 ? `<button class="msv-next" type="button" data-msv="next" aria-label="${esc(tr("Next short"))}">›</button>` : ""}</div>`;
+  document.body.append(d); d.showModal();
+  { const seen = seenShorts(); seen.add(`x:${id}`); store.set("rw-seen-shorts", [...seen].slice(-200)); }
+  const dur = Math.ceil(Number(x.secs) || 45) + 2;
+  const scene = { layout: "graphic", sources: [], full: true, dur, startAt: Date.now(), key: `app:short:${id}:${Date.now()}`, label: "", graphic: { kind: "explainer", id } };
+  const tv = mountTV(d.querySelector(".msv-screen"), { channel: "v", mode: "scene", sound: true, muted: false, tapUnmute: false, scene });
+  const next = () => { const n = list[i + 1]; closeMadeShort(); if (n) playMadeShort(n.id); };
+  madeSV = { d, tv, t: setTimeout(next, (dur + 1) * 1000) };
+  d.addEventListener("click", e => { const b = e.target.closest("[data-msv]"); if (e.target === d || b?.dataset.msv === "close") closeMadeShort(); else if (b?.dataset.msv === "next") next(); else if (e.target.closest(".msv-read")) closeMadeShort(); });
+  d.addEventListener("cancel", e => { e.preventDefault(); closeMadeShort(); });
+}
+function closeMadeShort() {
+  if (!madeSV) return; const { d, tv, t } = madeSV; madeSV = null;
+  clearTimeout(t); try { tv?.destroy(); } catch { /* gone */ } d.remove();
 }
 /* The shorts player: full screen, one after another, tap the sides to skip, swipe down or Esc to close. */
 let shortsState = null;

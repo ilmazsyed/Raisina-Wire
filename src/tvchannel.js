@@ -351,7 +351,7 @@ export async function tvState(env, ch) {
     // The AVO engine's stories in rotation (src/avo.js); empty when the control room turns it off.
     avoOn: s.avoOn !== false, avo: s.on ? avo : [],
     // The explainers the Explainer desk put in rotation: the running order plays one now and then.
-    xpl: s.on ? await xplForScreens(env).catch(() => []) : [],
+    xpl: s.on ? await xplForScreens(env, ch).catch(() => []) : [],
     // Evergreen videos (explainers, features) marked in the control room: they fill the channel
     // when every fresh video has played within the hour, before anything repeats.
     evergreen: s.on ? evergreen : [],
