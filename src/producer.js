@@ -6,6 +6,8 @@ import { shell, api, toast, fail, esc, $, $$, fmt, parseTime, istDay, istClock, 
 import { ITEM_TYPES, LAYOUTS, timings, autopilotOn } from "./scenes.js";
 import { digits } from "./i18n.js";
 import { libraryPicker } from "./libpick.js";
+import { lightenVideo } from "./lightclip.js";
+import { clipsToFix, fixPanel } from "./clipfix.js";
 
 const S = { ch: "h", day: istDay(), list: [], rd: null, sel: null, clips: [], templates: [], onair: null, archive: false };
 const main = $("main");
@@ -318,11 +320,14 @@ async function loadClips() { try { S.clips = (await api("/api/admin/clips")).cli
 async function clipsDialog() {
   await loadClips();
   const d = dialog(`<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">Clips library</h3><span class="row" style="gap:6px"><button class="btn red" type="button" id="cAll" title="Every clip not kept goes now">Clear all clips</button><button class="btn red" type="button" id="cOld">Delete clips older than 24 hours</button></span></div><p class="muted">MP4 (H.264) plays everywhere. Clips are kept in Cloudflare R2 (10 GB free) and deleted after 30 days unused unless marked “keep”.</p>
-    ${S.clipsInfo ? `<p class="tag amber">${esc(S.clipsInfo)}</p>` : `<div class="grid2"><label>Upload a video<input type="file" id="cf" accept="video/mp4,video/quicktime,video/webm"></label><label>Or paste a Google Drive link<span class="row"><input id="cd" placeholder="https://drive.google.com/file/d/…" style="flex:1"><button class="btn" id="cdGo">Copy</button></span></label></div><div class="bar" hidden><i></i></div><div class="clips-list"></div>`}`);
+    ${S.clipsInfo ? `<p class="tag amber">${esc(S.clipsInfo)}</p>` : `<div class="grid2"><label>Upload a video<input type="file" id="cf" accept="video/mp4,video/quicktime,video/webm"></label><label>Or paste a Google Drive link<span class="row"><input id="cd" placeholder="https://drive.google.com/file/d/…" style="flex:1"><button class="btn" id="cdGo">Copy</button></span></label></div><div class="bar" hidden><i></i></div><section class="panel cfix" hidden></section><div class="clips-list"></div>`}`);
   const draw = () => { const L = $(".clips-list", d); if (!L) return; L.innerHTML = S.clips.map(c => `<div class="clip"><div><b data-no-tr>${esc(c.title)}</b><br><small>${digits((c.bytes / 1048576).toFixed(1))} MB${c.status === "ready" ? "" : ` · ${c.status}`}${c.keep ? " · Keep" : ""}</small></div><div class="row"><a class="btn sm" href="${esc(c.url)}" target="_blank">Play</a><button class="btn sm" data-keep="${c.id}">${c.keep ? "Unkeep" : "Keep"}</button><button class="btn sm" data-del="${c.id}">Delete</button></div></div>`).join("") || `<p class="muted">No clips yet.</p>`;
     $$("[data-keep]", L).forEach(b => b.onclick = async () => { const c = S.clips.find(x => x.id === b.dataset.keep); await api(`/api/admin/clips/${c.id}`, { method: "PUT", body: { keep: !c.keep } }).catch(fail); await loadClips(); draw(); });
     $$("[data-del]", L).forEach(b => b.onclick = async () => { if (!confirm("Delete this clip from storage?")) return; await api(`/api/admin/clips/${b.dataset.del}`, { method: "DELETE" }).catch(fail); await loadClips(); draw(); }); };
   draw();
+  // (clips that would stall or freeze on air, with the button that mends them: src/clipfix.js)
+  const check = async () => { const P = $(".cfix", d); if (!P) return; fixPanel(P, await clipsToFix(S.clips), { upload: (file, title) => uploadClip(new File([file], `${title}.mp4`, { type: file.type }), $(".bar", d)), onDone: async () => { await loadClips(); draw(); setTimeout(check, 1500); } }); };
+  check();
   $("#cAll", d)?.addEventListener("click", async () => { if (!confirm("Clear every clip now? Kept clips stay, and so do clips an ad, an AVO story or a rundown still uses.")) return;
     try { const r = await api("/api/admin/library/clear", { method: "POST", body: { what: ["clips"] } }); toast(`Cleared: ${r.clips} clips.`); await loadClips(); draw(); } catch (e) { fail(e); } });
   $("#cOld", d)?.addEventListener("click", async () => {
@@ -334,6 +339,9 @@ async function clipsDialog() {
 }
 // Big files go up in 20 MB parts (any size, and a dropped connection only repeats one part).
 async function uploadClip(file, bar) {
+  // (made light and ready to stream first: 720p H.264, about 2.5 Mbit/s, the index at the front, so it
+  //  plays at once and never stalls on air; a file that is already so goes up as it is; src/lightclip.js)
+  bar.hidden = false; const lit = await lightenVideo(file, { onProgress: k => { $("i", bar).style.width = `${Math.round(k * 50)}%`; } }); if (lit) file = lit;
   const dur = await new Promise(res => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => res(v.duration || 0); v.onerror = () => res(0); v.src = URL.createObjectURL(file); });
   const start = await api("/api/admin/clips", { method: "POST", body: { title: file.name.replace(/\.\w+$/, ""), filename: file.name, size: file.size, mime: file.type, duration: dur } });
   const parts = [], n = Math.ceil(file.size / start.partSize); bar.hidden = false;
@@ -344,7 +352,8 @@ async function uploadClip(file, bar) {
       while (true) { try { out = await api(`/api/admin/clips/${start.id}/part/${i + 1}`, { method: "PUT", body: blob, raw: true }); break; } catch (e) { if (++tries > 3) throw e; await new Promise(r => setTimeout(r, 1500 * tries)); } }
       parts.push(out.part); $("i", bar).style.width = `${Math.round((i + 1) / n * 100)}%`;
     }
-    await api(`/api/admin/clips/${start.id}/complete`, { method: "POST", body: { parts } });
+    const done = await api(`/api/admin/clips/${start.id}/complete`, { method: "POST", body: { parts } });
+    return { url: done.url };
   } catch (e) { await api(`/api/admin/clips/${start.id}/abort`, { method: "POST" }).catch(() => {}); throw e; }
   finally { setTimeout(() => { bar.hidden = true; }, 800); }
 }

@@ -6,6 +6,7 @@
 import { groupsBar, grouped, groupHead, savedTab, saveTab, within } from "./deskgroups.js";
 import { shell, api, toast, fail, esc, $, $$, istClock } from "./crshell.js";
 import { digits } from "./i18n.js";
+import { lightenVideo } from "./lightclip.js";
 
 const S = { list: [], tab: "all", form: null, edit: null };
 const CH = { h: "Rashtrix TV", v: "Rashtrix Shorts", hv: "TV + Shorts" };
@@ -17,6 +18,9 @@ const len = s => digits(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")
 // A video file from this computer to the clip store (Cloudflare R2), in parts; kept for good.
 async function uploadClip(file, bar, title) {
   if (!/^video\/(mp4|quicktime|webm)$/.test(file.type)) throw new Error("Choose an MP4, MOV or WebM video.");
+  // (made light and ready to stream first: 720p H.264, about 2.5 Mbit/s, the index at the front, so it
+  //  plays at once and never stalls on air; a file that is already so goes up as it is; src/lightclip.js)
+  bar.hidden = false; const lit = await lightenVideo(file, { onProgress: k => { $("i", bar).style.width = `${Math.round(k * 50)}%`; } }); if (lit) file = lit;
   const dur = await new Promise(res => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => { res(Math.round(v.duration || 0)); URL.revokeObjectURL(v.src); }; v.onerror = () => res(0); v.src = URL.createObjectURL(file); });
   const start = await api("/api/admin/clips", { method: "POST", body: { title: title.slice(0, 150), filename: file.name, size: file.size, mime: file.type, duration: dur } });
   const parts = [], n = Math.ceil(file.size / start.partSize); bar.hidden = false;

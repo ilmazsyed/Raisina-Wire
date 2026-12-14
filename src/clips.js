@@ -23,7 +23,14 @@ export async function serveClip(request, env, ctx) {
     const hit = await cache.match(range ? new Request(ck, { headers: { range } }) : ck).catch(() => null);
     if (hit) return hit;
   }
-  const obj = await env.CLIPS.get(key, range ? { range: request.headers } : {});
+  // (a range past the end makes R2 throw: answer 416 with the size, as a player expects)
+  let obj;
+  try { obj = await env.CLIPS.get(key, range ? { range: request.headers } : {}); }
+  catch {
+    const head = await env.CLIPS.head(key).catch(() => null);
+    if (!head) return new Response("Not found", { status: 404 });
+    return new Response(null, { status: 416, headers: { "content-range": `bytes */${head.size}`, "accept-ranges": "bytes" } });
+  }
   if (!obj) return new Response("Not found", { status: 404 });
   const h = new Headers({ "content-type": obj.httpMetadata?.contentType || "video/mp4", "accept-ranges": "bytes", "cache-control": "public, max-age=86400", etag: obj.httpEtag });
   // (the whole clip into the cache, in the background, for the next viewer and the next range)
@@ -36,7 +43,10 @@ export async function serveClip(request, env, ctx) {
     })().catch(() => {}).finally(() => setTimeout(() => caching.delete(key), 60e3)));
   }
   if (range && obj.range) {
-    const { offset = 0, length = obj.size - offset } = obj.range;
+    // (R2 gives a range as {offset, length} or, for "bytes=-N", as {suffix: N}: the last N bytes.
+    //  Read as an offset of 0, a suffix range named the wrong bytes and the player stalled.)
+    const r = obj.range, offset = "suffix" in r ? Math.max(0, obj.size - r.suffix) : r.offset || 0;
+    const length = "suffix" in r ? obj.size - offset : r.length ?? obj.size - offset;
     h.set("content-range", `bytes ${offset}-${offset + length - 1}/${obj.size}`); h.set("content-length", String(length));
     return new Response(obj.body, { status: 206, headers: h });
   }
