@@ -13,6 +13,44 @@ const fixMeta = m => { if (m?.decoderConfig && !m.decoderConfig.colorSpace?.prim
 const SR = 48000;
 // Already light: at most 720 lines and 3.5 Mbit/s.
 export const isLight = (bytes, secs, h = 0) => secs > 0 && bytes * 8 / secs <= 3.5e6 && (!h || h <= 720);
+// Ready to stream as it is: an MP4 (not a QuickTime .mov) whose index (moov) comes before the
+// picture (mdat), in H.264 (never HEVC, which most browsers cannot play) with AAC or no sound.
+// A light file that fails this (a phone's .mov, HEVC, the index at the end, so a player must
+// fetch the whole file before the first frame) stalled or stood black on air: it is re-encoded.
+export async function streamReady(file) {
+  if (!/mp4$/i.test(file.type || "") && !/\.mp4$/i.test(file.name || "")) return false;
+  return mp4Ready(async (a, n) => new Uint8Array(await file.slice(a, a + n).arrayBuffer()), file.size);
+}
+// The same check for a clip already stored, read over byte ranges (a few small requests).
+export async function urlReady(url) {
+  try {
+    const get = async (a, n) => { const r = await fetch(url, { headers: { range: `bytes=${a}-${a + n - 1}` }, cache: "no-store" }); if (!r.ok) throw new Error(String(r.status)); return r; };
+    const first = await get(0, 16), size = Number((first.headers.get("content-range") || "").split("/")[1]) || 0;
+    if (first.status !== 206 || !size) return false;
+    if (/quicktime/i.test(first.headers.get("content-type") || "")) return false;
+    return mp4Ready(async (a, n) => new Uint8Array(await (await get(a, Math.min(n, size - a))).arrayBuffer()), size);
+  } catch { return null; }   // (could not be read: unknown, not "bad")
+}
+async function mp4Ready(read, total) {
+  try {
+    const u32 = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+    const str = (b, i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+    let at = 0, moov = null, n = 0;
+    while (at < total && n++ < 64) {
+      const h = await read(at, Math.min(16, total - at)); if (h.length < 8) break;
+      let size = u32(h, 0); const type = str(h, 4);
+      if (size === 1) size = u32(h, 8) * 2 ** 32 + u32(h, 12); else if (size === 0) size = total - at;
+      if (size < 8) return false;
+      if (type === "ftyp") { const b = await read(at + 8, 4); if (str(b, 0) === "qt  ") return false; }
+      if (type === "mdat" && !moov) return false;              // the index comes after the picture
+      if (type === "moov") { if (size > 32e6) return false; moov = await read(at, size); break; }
+      at += size;
+    }
+    if (!moov) return false;
+    const txt = new TextDecoder("latin1").decode(moov);
+    return txt.includes("avc1") && !/hvc1|hev1|dvh1|av01|vp09/.test(txt) && (!/soun/.test(txt) || txt.includes("mp4a"));
+  } catch { return false; }
+}
 
 export async function lightenVideo(file, opts = {}) {
   const r = await encodeLight(file, opts);
@@ -28,7 +66,7 @@ async function encodeLight(file, { onProgress = () => {} } = {}) {
     await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("This video cannot be read.")); });
     const secs = v.duration || 0, iw = v.videoWidth, ih = v.videoHeight;
     if (!secs || !iw) return null;
-    if (isLight(file.size, secs, Math.min(iw, ih))) return null;
+    if (isLight(file.size, secs, Math.min(iw, ih)) && await streamReady(file)) return null;
     const sc = Math.min(1, 1280 / Math.max(iw, ih), 720 / Math.min(iw, ih)), W = Math.round(iw * sc / 2) * 2, H = Math.round(ih * sc / 2) * 2;
     const vcfg = { codec: "avc1.4d401f", width: W, height: H, bitrate: 2.5e6, framerate: 30 };
     const acfg = { codec: "mp4a.40.2", sampleRate: SR, numberOfChannels: 2, bitrate: 128000 };
@@ -95,7 +133,7 @@ export async function recordLight(file, { onProgress = () => {}, onWhy = () => {
     await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("This video cannot be read.")); });
     const secs = v.duration || 0, iw = v.videoWidth, ih = v.videoHeight;
     if (!secs || !iw) return why("This video cannot be read.");
-    if (isLight(file.size, secs, Math.min(iw, ih))) return null;
+    if (isLight(file.size, secs, Math.min(iw, ih)) && await streamReady(file)) return null;
     const sc = Math.min(1, 1280 / Math.max(iw, ih), 720 / Math.min(iw, ih)), W = Math.round(iw * sc / 2) * 2, H = Math.round(ih * sc / 2) * 2;
     const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H; const c = canvas.getContext("2d", { alpha: false });
     c.fillStyle = "#000"; c.fillRect(0, 0, W, H);

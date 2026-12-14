@@ -9,6 +9,7 @@ import { shell, api, toast, fail, esc, $, $$, fmt, istDay } from "./crshell.js";
 import { mountTV } from "./engine.js";
 import { digits } from "./i18n.js";
 import { lightenVideo } from "./lightclip.js";
+import { clipsToFix, fixPanel } from "./clipfix.js";
 import { libraryPicker } from "./libpick.js";
 import { groupsBar, grouped, groupHead, savedTab, saveTab, within, ago } from "./deskgroups.js";
 // A clip or a YouTube video from the Content Library (its 36 hours, and what is kept).
@@ -69,7 +70,7 @@ async function uploadAudio(file, bar, title) {
 // (never deleted for lack of use, since an AVO uses it), with its length read from the file.
 async function uploadClip(file, bar, title) {
   if (!/^video\/(mp4|quicktime|webm)$/.test(file.type)) throw new Error("Choose an MP4, MOV or WebM video.");
-  // (made light first: 720p, about 2.5 Mbit/s, so it plays at once on a phone's data; src/lightclip.js)
+  // (made light and ready to stream first: 720p H.264, about 2.5 Mbit/s, the index at the front; src/lightclip.js)
   bar.hidden = false; const lit = await lightenVideo(file, { onProgress: k => { $("i", bar).style.width = `${Math.round(k * 50)}%`; } }); if (lit) file = lit;
   const dur = await new Promise(res => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => { res(Math.round(v.duration || 0)); URL.revokeObjectURL(v.src); }; v.onerror = () => res(0); v.src = URL.createObjectURL(file); });
   const start = await api("/api/admin/clips", { method: "POST", body: { title: (title || file.name.replace(/\.\w+$/, "")).slice(0, 150), filename: file.name, size: file.size, mime: file.type, duration: dur } });
@@ -371,41 +372,18 @@ async function load() {
   } catch (e) { fail(e); }
 }
 
-// Videos in AVO stories too heavy for a phone's data (phone footage at full HD, 15–20 Mbit/s): they
-// stall or stand black on air. One button makes each light (720p, about 2.5 Mbit/s) in this
-// browser and puts the light copy in place everywhere the clip is used (src/lightclip.js).
+// Videos and bytes in AVO stories that stall or freeze on air (too heavy for a phone's data, or
+// not ready to stream): one button mends each and puts it in place everywhere (src/clipfix.js).
 let heavyBusy = false;
 async function heavyCheck() {
   const P = $(".ad-heavy"); if (!P || heavyBusy) return;
   const used = new Set(); S.list.filter(x => ["ready", "off", "new"].includes(x.status)).forEach(x => [...(x.videos || []), ...(x.bytes || [])].forEach(v => { const u = typeof v === "string" ? v : v?.url || ""; if (/^\/clips\//.test(u)) used.add(u); }));
   if (!used.size) { P.hidden = true; return; }
   let clips = []; try { clips = (await api("/api/admin/clips")).clips || []; } catch { return; }
-  const heavy = clips.filter(c => c.status === "ready" && used.has(c.url) && (c.duration > 0 ? c.bytes * 8 / c.duration > 3.6e6 : c.bytes > 8e6));
-  P.hidden = !heavy.length; if (!heavy.length) return;
-  P.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><b>${digits(heavy.length)} videos in AVO stories are too heavy for phones</b><br><small class="muted">They were filmed at full HD and stall or go black on mobile data. Make them light: 720p, the same picture, about a sixth of the size.</small></div><button class="btn amber" type="button" id="hvGo">Make them light</button></div><div class="oap-bar" id="hvBar" hidden><i></i></div><small class="muted" id="hvMsg"></small>`;
-  $("#hvGo").onclick = async () => {
-    // (the sound, made available by this tap: Safari plays sound only from a tap)
-    let audio = null; try { audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* none */ }
-    const ask = text => new Promise(res => { const b = document.createElement("button"); b.className = "btn amber"; b.type = "button"; b.textContent = text; $("#hvMsg").after(b); b.onclick = () => { b.remove(); res(); }; });
-    const whys = [];
-    heavyBusy = true; $("#hvGo").disabled = true; const bar = $("#hvBar"); bar.hidden = false; let done = 0, kept = 0;
-    for (const c of heavy) {
-      try {
-        $("#hvMsg").textContent = `${digits(done + 1)} / ${digits(heavy.length)}: ${c.title || "video"}`;
-        const blob = await fetch(c.url).then(r => { if (!r.ok) throw new Error("not found"); return r.blob(); });
-        const file = new File([blob], (c.title || "clip").replace(/[^\w\u0980-\u09FF -]+/g, "").slice(0, 60) + ".mp4", { type: blob.type || "video/mp4" });
-        let why = "";
-        const lit = await lightenVideo(file, { audio, ask, onWhy: t => { why = t; }, onProgress: k => { $("i", bar).style.width = `${Math.round((done + k * .7) / heavy.length * 100)}%`; } });
-        if (!lit) { kept++; done++; whys.push(`${c.title || "video"}: ${why || "it could not be made light."}`); continue; }
-        const up = await uploadClip(lit, $("#hvBar"), c.title || "AVO video");
-        await api("/api/admin/clips/swap", { method: "POST", body: { from: c.url, to: up.url } });
-      } catch (e) { kept++; whys.push(`${c.title || "video"}: ${e?.message || "it could not be saved."}`); }
-      done++; $("i", bar).style.width = `${Math.round(done / heavy.length * 100)}%`;
-    }
-    heavyBusy = false; try { audio?.close(); } catch { /* none */ }
-    toast(kept ? `Done. ${digits(heavy.length - kept)} made light, ${digits(kept)} could not be.` : "Done: every video is light now.");
-    if (whys.length) { $("#hvMsg").textContent = whys.join(" · "); setTimeout(load, 15000); } else load();
-  };
+  heavyBusy = true;
+  const list = await clipsToFix(clips.filter(c => used.has(c.url))).finally(() => { heavyBusy = false; });
+  if (P.querySelector("[data-cfix]:disabled")) return;   // (a mend is running: leave its panel be)
+  fixPanel(P, list, { where: " in AVO stories", upload: (file, title) => { heavyBusy = true; return uploadClip(file, $(".bar", P), title); }, onDone: () => { heavyBusy = false; setTimeout(load, 8000); } });
 }
 
 (async () => {
