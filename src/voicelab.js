@@ -19,6 +19,11 @@ const okRate = r => Math.min(1.35, Math.max(0.85, Math.round((Number(r) || 1.1) 
 let cache = { at: 0, v: null };
 async function stored(env, fresh = false) {
   if (!fresh && Date.now() - cache.at < 60e3) return cache.v;
+  // (after the first read, an old copy answers at once and a fresh one is read in the background)
+  if (!fresh && cache.at) { if (!cache.busy) { cache.busy = true; load(env).finally(() => { cache.busy = false; }); } return cache.v; }
+  return load(env);
+}
+async function load(env) {
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key='tv:voice'").first().catch(() => null);
   cache = { at: Date.now(), v: r ? JSON.parse(r.value || "null") : null };
   return cache.v;

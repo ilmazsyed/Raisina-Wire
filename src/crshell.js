@@ -58,7 +58,13 @@ export async function shell(title, { staff = true } = {}) {
   const tick = () => { clock.textContent = `${digits(istClock())} IST`; };
   tick(); setInterval(tick, 1000);
   if (!staff) return null;
-  const me = await api("/api/auth/me").catch(() => ({}));
+  // (the person signed in is remembered for this tab: a desk opens at once and the sign-in is
+  //  checked again in the background; if it has ended, the desk says so. The server checks every
+  //  request on its own.)
+  let me = null; try { me = JSON.parse(sessionStorage.getItem("cr_me") || "null"); } catch { /* none */ }
+  const check = api("/api/auth/me").catch(() => ({})).then(m => { try { if (m.user) sessionStorage.setItem("cr_me", JSON.stringify(m)); else sessionStorage.removeItem("cr_me"); } catch { /* none */ } return m; });
+  if (me?.user && ["admin", "editor"].includes(me.user.role)) check.then(m => { if (!m.user || !["admin", "editor"].includes(m.user.role)) { try { sessionStorage.removeItem("cr_me"); } catch { /* none */ } location.reload(); } });
+  else me = await check;
   // On a phone: the bottom tab bar and the menu of every screen (with the language switch), and
   // panels that fold. (The prompter is full screen: no tab bar.)
   if (location.pathname !== "/prompter.html") {

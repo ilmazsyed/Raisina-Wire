@@ -380,9 +380,13 @@ async function nrcsDialog() {
   const user = await shell("Bulletin producer");
   if (!user) return;
   main.innerHTML = `<div class="pr"><aside class="pr-list panel"></aside><section class="pr-rd panel"></section><aside class="pr-item panel"></aside></div>`;
-  await Promise.all([api("/api/admin/templates").then(d => { S.templates = d.templates; }).catch(() => {}), loadClips()]);
-  await loadList().catch(fail);
-  drawRundown(); loadOnAir(); setInterval(loadOnAir, 5000);
-  setInterval(loadOnAir, 5000);
+  // (everything the desk needs is asked for at once; the clips list for the item editor loads
+  //  alongside, without holding the desk)
+  S.clips ||= []; loadClips();
+  const tpl = api("/api/admin/templates").then(d => { S.templates = d.templates; }).catch(() => { S.templates ||= []; });
+  const list = api(`/api/admin/rundowns?day=${S.day}`).catch(e => { fail(e); return { rundowns: [] }; });
+  await tpl; const d0 = await list;
+  S.list = (d0.rundowns || []).filter(r => r.channel === S.ch); drawList();
+  drawRundown(); loadOnAir(); setInterval(() => { if (!document.hidden) loadOnAir(); }, 5000);
   const q = new URLSearchParams(location.search).get("rundown"); if (q) openRundown(q).catch(fail);
 })();
