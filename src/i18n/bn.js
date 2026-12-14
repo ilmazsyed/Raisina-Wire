@@ -1380,4 +1380,13 @@ export default {
   "Confirmed.": "পাকা হল।",
   "Reset the sheet to the defaults?": "শিট আগের নিয়মে ফেরাবেন?",
   "Republic Bangla and Calcutta News are never followed.": "রিপাবলিক বাংলা আর ক্যালকাটা নিউজে নজর রাখা হয় না।",
+  "Questions for you": "আপনার কাছে প্রশ্ন",
+  "Yes, raise it": "হ্যাঁ, বাড়ান",
+  "Yes, it may air": "হ্যাঁ, চলুক",
+  "No": "না",
+  "No, keep it off": "না, আটকে রাখুন",
+  "Thinking with": "ভাবছে",
+  "this month": "এ মাসে",
+  "Control room panel": "কন্ট্রোল রুমের প্যানেল",
+  "That question was already answered.": "এই প্রশ্নের উত্তর আগেই দেওয়া হয়েছে।",
 };

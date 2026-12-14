@@ -1701,8 +1701,12 @@ function agentHTML(a) {
   const held = a.held.length ? a.held.map(h => `<div class="ag-held">${bnTitle(h.title)}<small>${h.tier ? `${t(h.tier === "lead" ? "Lead" : "Major")} · ` : ""}${h.lacks.map(l => t(AG_LACK[l] || l)).join(" · ")}</small></div>`).join("") + `<a class="btn btn-light btn-sm" href="/avodesk.html">${t("Open the AVO desk")}</a>` : `<p class="muted">${t("Nothing is held.")}</p>`;
   const chans = a.trend.channels.map(c => `<div class="ag-chan"><b data-no-tr>${esc(c.name)}</b>${c.items.length ? c.items.slice(0, 5).map(x => `<small>${x.live ? `<b>${t("Live now")}</b> · ` : ""}${esc(when(x.at))} · ${bnTitle(x.title)}</small>`).join("") : `<small class="muted">${t("Nothing in the last three hours.")}</small>`}</div>`).join("");
   const gaps = a.trend.gaps.length ? `<h4>${t("Both channels have it, we do not")}</h4>${a.trend.gaps.map(g => `<div class="ag-held">${bnTitle(g.title)}<small>${esc(when(g.at))}${g.live ? ` · ${t("Live now")}` : ""}</small></div>`).join("")}` : "";
-  const v = a.voice;
-  return `<section class="mb-box ag">${head}
+  const v = a.voice, open = (a.asks || []).filter(q => q.status === "open");
+  const BR = { haiku: "Claude Haiku", mistral: "Mistral (free)", rules: "Rules only (no AI)" };
+  const asks = open.length ? `<div class="ag-asks"><h3 class="mb-sec">${t("Questions for you")} (${digits(String(open.length))})</h3>${open.map(q => `<div class="ag-held"><b>${esc(q.kindBn)}</b> ${bnTitle(q.title)}<small>${bnTitle(q.why)}</small>
+      <div class="mb-acts"><button type="button" data-ayes="${esc(q.id)}">${t(q.kind === "caps" ? "Yes, raise it" : "Yes, it may air")}</button><button type="button" data-ano="${esc(q.id)}">${t(q.kind === "caps" ? "No" : "No, keep it off")}</button></div></div>`).join("")}</div>` : "";
+  const brain = `<p class="muted">${t("Thinking with")}: <b data-no-tr>${esc(BR[a.brain?.now] || "")}</b>${a.cfg.brain === "haiku" ? ` · ${t("this month")} <span data-no-tr>$${(a.brain.usage.cost || 0).toFixed(2)} / $${a.cfg.budget}</span>` : ""} · <a href="/agent.html">${t("Control room panel")}</a></p>${a.ai?.note ? `<p class="ag-note">${bnTitle(a.ai.note)}</p>` : ""}`;
+  return `<section class="mb-box ag">${head}${brain}${asks}
     <div class="ag-sheet"><h3>${bnTitle(a.slot.label)}</h3><p>${status}</p>
       <div class="ag-tones"><span>${t("Tone")}</span>${tones}</div>
       <div class="ag-btns"><button class="btn btn-dark btn-sm" type="button" data-ag="confirm">${t("Confirm")}</button><button class="btn btn-light btn-sm" type="button" data-ag="reset">${t("Reset to defaults")}</button></div>
@@ -1729,6 +1733,7 @@ function agentSettingsHTML(a) {
 function bindAgent(v, a) {
   const go = async (fn, done) => { try { await fn(); if (done) toast(tr(done)); } catch (e) { toast(tr(e.message)); return; } viewMyBrief(); };
   v.querySelector('[data-ag="power"]')?.addEventListener("click", () => go(() => agentAPI("settings", { on: !a.cfg.on }), a.cfg.on ? "The agent is off." : "The agent is on."));
+  v.querySelectorAll("[data-ayes],[data-ano]").forEach(b => b.addEventListener("click", () => go(() => agentAPI("ask", { id: b.dataset.ayes || b.dataset.ano, yes: !!b.dataset.ayes }), "Saved.")));
   v.querySelector('[data-ag="confirm"]')?.addEventListener("click", () => go(() => agentAPI("sheet", {}), "Confirmed."));
   v.querySelector('[data-ag="reset"]')?.addEventListener("click", () => { if (confirm(tr("Reset the sheet to the defaults?"))) go(() => agentAPI("sheet", { reset: true }), "Saved."); });
   v.querySelectorAll("[data-tone]").forEach(b => b.addEventListener("click", () => go(() => agentAPI("sheet", { tone: b.dataset.tone }))));

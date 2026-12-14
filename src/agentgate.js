@@ -21,8 +21,22 @@ export const AGENT_DEFAULT = {
     { key: "n18", name: "News18 Bangla", yt: "@News18Bangla", rss: "" }
   ],
   // How close two headlines' meanings must be to count as the same story (0 to 1).
-  match: 0.78
+  match: 0.78,
+  // How much it may do: "advise" (suggests only; the desk's old rules run the screens),
+  // "approve" (each new lead story waits for the owner's yes), "do" (acts and tells).
+  mode: "do",
+  // Its judgment: "mistral" (free), "haiku" (Claude Haiku, paid, the Lean switch) or "rules"
+  // (no AI). Without the key, or over the month's budget, it steps down to the next one.
+  brain: "mistral",
+  budget: 20,                                // Claude Haiku: US dollars a month at most
+  // Minutes before the owner is alerted again about an unanswered question.
+  wait: { unconfirmed: 10, other: 60 },
+  // Rashtrix's own YouTube videos in each half-hour wheel (at :05 and :20).
+  videos: true,
+  // Raisina Wire: its public stories, read to keep one story plan for the two brands.
+  rw: { on: true, url: "https://raisinawire.calibrex.org" }
 };
+export const MODES = ["advise", "approve", "do"], BRAINS = ["mistral", "haiku", "rules"];
 export const TIER_RULES = { lead: { hours: 12, aired: 12 }, major: { hours: 6, aired: 4 } };
 export const TONES = ["normal", "alert", "election", "mourning", "festival"];
 export const SHEET_DEFAULT = { tone: "normal", pins: [], drops: [], issues: [], avoid: [], slot: "", confirmed: false, at: "", reset: true };
@@ -35,7 +49,10 @@ export async function agentCfg(env) {
     r = r && typeof r === "object" ? r : {};
     const caps = { ...AGENT_DEFAULT.caps, ...(r.caps || {}) };
     const channels = (Array.isArray(r.channels) && r.channels.length ? r.channels : AGENT_DEFAULT.channels).filter(c => !BLOCKED_CHANNELS.test(`${c.name} ${c.yt} ${c.rss}`)).slice(0, 2);
-    return { ...AGENT_DEFAULT, ...r, on: r.on === true, caps, channels, match: Number(r.match) > 0.5 && Number(r.match) < 1 ? Number(r.match) : AGENT_DEFAULT.match };
+    return { ...AGENT_DEFAULT, ...r, on: r.on === true, caps, channels, match: Number(r.match) > 0.5 && Number(r.match) < 1 ? Number(r.match) : AGENT_DEFAULT.match,
+      mode: MODES.includes(r.mode) ? r.mode : AGENT_DEFAULT.mode, brain: BRAINS.includes(r.brain) ? r.brain : AGENT_DEFAULT.brain,
+      budget: Number(r.budget) >= 0 ? Number(r.budget) : AGENT_DEFAULT.budget, wait: { ...AGENT_DEFAULT.wait, ...(r.wait || {}) },
+      videos: r.videos !== false, rw: { ...AGENT_DEFAULT.rw, ...(r.rw || {}) } };
   }).catch(() => ({ ...AGENT_DEFAULT }));
   memo = { at: Date.now(), v };
   return v;
@@ -48,6 +65,18 @@ export async function activeSheet(env) {
   const v = read(env, SHEET_KEY).then(r => ({ ...SHEET_DEFAULT, ...(r && typeof r === "object" ? r : {}) })).catch(() => ({ ...SHEET_DEFAULT }));
   sheetMemo = { at: Date.now(), v };
   return v;
+}
+
+// Whether the agent runs the screens: on, and not only advising.
+export const agentLive = cfg => !!cfg?.on && cfg.mode !== "advise";
+// What may not air: the owner's drops, and the stories held for the owner's answer.
+export const offAir = sheet => new Set([...(sheet?.drops || []), ...(sheet?.holds || [])]);
+// The kill switch (the owner's page, the control room panel, Companion): the agent off at once.
+export async function agentSwitch(env, on) {
+  const cur = (await read(env, AGENT_KEY)) || {};
+  await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(AGENT_KEY, JSON.stringify({ ...cur, on: !!on })).run();
+  await env.DB.prepare("INSERT INTO agent_log (id,kind,ref,note) VALUES (?,?,?,?)").bind(crypto.randomUUID(), "settings", "", on ? "agent on" : "kill switch: agent off").run().catch(() => {});
+  forgetAgentCfg();
 }
 
 // What an AVO story lacks for air (empty: it may go).

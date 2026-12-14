@@ -16,7 +16,27 @@
 //   pictures never go anywhere. Republic Bangla and Calcutta News are never followed.
 // - The voice budget: the month's free characters spread over the days left. Over today's share,
 //   only lead stories (and the owner's) are voiced.
-import { AGENT_KEY, SHEET_KEY, AGENT_DEFAULT, BLOCKED_CHANNELS, TONES, SHEET_DEFAULT, TIER_RULES, agentCfg, activeSheet, forgetAgentCfg, avoLacks } from "./agentgate.js";
+//
+// Steps 2 to 5 (the producer):
+// - Judgment (src/agentai.js): every 20 minutes on Mistral's free plan (every 10 on Claude Haiku,
+//   the Lean switch) it reads the top published headlines with the owner's sheet and the charter,
+//   proposes a tier for each and flags what the owner must decide. Without AI it runs on rules.
+// - The approval queue: legal risk, communal violence, unconfirmed news, outside the charter, a
+//   claim in our own voice, election rules or low confidence. The story is held (not aired) until
+//   the owner answers on Telegram, in the app or in the control room. No answer: it stays held.
+// - Autonomy: advise (suggests only), approve (each new lead waits for a yes), do (acts and tells).
+// - The file-photo library: the team's own photos of the regular faces and places, added to a
+//   story that has too few pictures. Video first: Rashtrix's own YouTube videos fill :05 and :20
+//   of each half-hour wheel (the Live Rundown), matched to the stories on air.
+// - Shift reports on Telegram at 08:00, 14:00, 20:00 and 23:00. The kill switch on the owner's
+//   page, the control room panel (agent.html) and Companion.
+// - Raisina Wire: its public stories are read every 15 minutes to keep one story plan for the two
+//   brands (what it leads with that Rashtrix has not got). Nothing is written to Raisina Wire.
+// - The cost meter: Claude Haiku's spend this month against the owner's budget, alerts at 80% and
+//   100%; at 100% the agent steps down to Mistral until the next month.
+import { AGENT_KEY, SHEET_KEY, AGENT_DEFAULT, BLOCKED_CHANNELS, TONES, SHEET_DEFAULT, TIER_RULES, MODES, BRAINS, agentCfg, activeSheet, forgetAgentCfg, avoLacks, agentLive, agentSwitch } from "./agentgate.js";
+import { think, brainOrder, brainState, budgetAlerts } from "./agentai.js";
+import { getCharter, charterPrompt } from "./charter.js";
 import { avoScript, regionOf, screenStory } from "./avo.js";
 import { ytCall, ytUsage, ytReady } from "./youtube.js";
 import { parseFeed } from "./feeds.js";
@@ -64,6 +84,7 @@ async function currentSheet(env, nowMs = Date.now()) {
 async function settle(env, nowMs = Date.now()) {
   const { slot, sheet } = await currentSheet(env, nowMs), last = await get(env, "agent:last_confirmed", null);
   const active = sheet?.confirmed ? { ...sheet, carried: false } : { ...cleanSheet(last || SHEET_DEFAULT), confirmed: false, carried: !!last, slot: new Date(slot.at).toISOString(), kind: slot.kind };
+  active.holds = await heldIds(env).catch(() => []);
   await put(env, SHEET_KEY, active);
   forgetAgentCfg();
   return active;
@@ -128,6 +149,8 @@ export async function sheetEdit(env, b, nowMs = Date.now()) {
 }
 // Telegram's buttons (src/ownerbrief.js telegramHook passes them here).
 export async function agentTelegram(env, data) {
+  const q = String(data || "").match(/^ag:(y|n):([\w-]{8,40})$/);
+  if (q) { const a = await answerAsk(env, q[2], q[1] === "y", "telegram"); return a ? (q[1] === "y" ? "অনুমতি দেওয়া হল।" : "আটকে রাখা হল।") : "এই প্রশ্নের উত্তর আগেই দেওয়া হয়েছে।"; }
   const m = String(data || "").match(/^ag:(ok|reset):(\d+)$/); if (!m) return null;
   const { slot } = await currentSheet(env);
   if (Number(m[2]) !== slot.at) return "এই শিটের সময় পেরিয়ে গেছে।";
@@ -145,9 +168,12 @@ async function candidates(env, nowMs) {
   return results;
 }
 // Every story of the last twelve hours, best first, with why.
-export async function rank(env, cfg, sheet, nowMs = Date.now()) {
+export async function rank(env, cfg, sheet, nowMs = Date.now(), { noAi = false } = {}) {
   const all = await candidates(env, nowMs);
   const trend = await trendScores(env, cfg, all.map(a => a.id)).catch(() => new Map());
+  // The producer's judgment of the last 90 minutes (step 2), and what waits for the owner.
+  const ai = noAi ? null : await get(env, "agent:ai", null), fresh = ai && nowMs - Date.parse(ai.at) < 90 * 60e3 ? ai.picks || {} : {};
+  const held = new Set(sheet.holds || []);
   const pins = new Set(sheet.pins), drops = new Set(sheet.drops);
   const has = (list, text) => list.some(w => text.includes(w));
   return all.filter(a => !drops.has(a.id) && (pins.has(a.id) || !["Entertainment", "Lifestyle"].includes(a.category))).map(a => {
@@ -155,34 +181,58 @@ export async function rank(env, cfg, sheet, nowMs = Date.now()) {
     const t = trend.get(a.id) || { n: 0, live: false, chans: [] }, issue = has(sheet.issues, text), avoid = has(sheet.avoid, text);
     const age = Math.max(0, (nowMs - Date.parse(a.published_at)) / 3600e3);
     const score = Math.round(Math.max(0, 8 - pri) * 2 + Math.min(5, a.outlets || 0) * 2 + (a.alert_state === "sent" ? 6 : 0) + t.n * 6 + (t.live ? 3 : 0)
-      + (issue ? 15 : 0) - (avoid ? 20 : 0) + (pins.has(a.id) ? 100 : 0) - age);
-    return { a, score, pri, trend: t, pinned: pins.has(a.id), issue, avoid };
+      + (issue ? 15 : 0) - (avoid ? 20 : 0) + (pins.has(a.id) ? 100 : 0) - age + (AI_BONUS[fresh[a.id]?.tier] || 0));
+    return { a, score, pri, trend: t, pinned: pins.has(a.id), issue, avoid, ai: fresh[a.id] || null, held: held.has(a.id) };
   }).sort((x, y) => y.score - x.score);
 }
 const LEAD_MIN = 24, MAJOR_MIN = 12, IN_ROTATION_LEADS = 3;
+const AI_BONUS = { lead: 20, major: 10, brief: 0, skip: -15 };
 // Each minute: new lead and major stories for the AVO engine (it voices and pictures them), paced
 // across the day. The rest stay website-only or go out as headline lines.
 async function chooseTiers(env, cfg, sheet, nowMs) {
   const day = istDay(nowMs), hour = istHour(nowMs);
   const used = Object.fromEntries((await env.DB.prepare("SELECT tier, COUNT(*) AS n FROM avo_stories WHERE day=? AND tier IN ('lead','major') GROUP BY tier").bind(day).all()).results.map(r => [r.tier, r.n]));
+  // (a bigger Major limit for today, when the owner said yes to the agent's question)
+  const more = (await env.DB.prepare("SELECT status FROM agent_asks WHERE kind='caps' AND ref=?").bind(`major:${day}`).first().catch(() => null))?.status === "yes" ? 4 : 0;
+  const caps = { ...cfg.caps, major: cfg.caps.major + more };
   const allowed = cap => Math.ceil(cap * Math.min(1, (hour + 2) / 24));
   const ranked = await rank(env, cfg, sheet, nowMs);
+  const asked = new Map((await env.DB.prepare("SELECT ref, status FROM agent_asks WHERE kind='lead' AND at>=datetime('now','-1 day')").all().catch(() => ({ results: [] }))).results.map(r => [r.ref, r.status]));
+  const advised = new Set(cfg.mode === "advise" ? await get(env, "agent:advised", []) : []);
   const have = new Map((await env.DB.prepare(`SELECT article_id, tier, status FROM avo_stories WHERE published_at>=?`).bind(new Date(nowMs - 13 * 3600e3).toISOString()).all()).results.map(r => [r.article_id, r]));
-  let added = 0;
+  let added = 0, askedNow = 0;
   for (const x of ranked) {
     if (added >= 3) break;
     const row = have.get(x.a.id);
     // A pinned story already in rotation as major becomes a lead.
     if (row) { if (x.pinned && row.tier !== "lead" && !["deleted", "pulled"].includes(row.status)) { await env.DB.prepare("UPDATE avo_stories SET tier='lead' WHERE article_id=?").bind(x.a.id).run(); await log(env, "tier", x.a.id, "pinned: lead"); } continue; }
+    if (x.held) continue;
     let tier = null;
-    if (x.pinned || (x.score >= LEAD_MIN && (used.lead || 0) < allowed(cfg.caps.lead))) tier = "lead";
-    else if (x.score >= MAJOR_MIN && (used.major || 0) < allowed(cfg.caps.major)) tier = "major";
+    if (x.pinned || (x.score >= LEAD_MIN && (used.lead || 0) < allowed(caps.lead))) tier = "lead";
+    else if (x.score >= MAJOR_MIN && (used.major || 0) < allowed(caps.major)) tier = "major";
     if (!tier) continue;
+    // Advise only: the agent says what it would do, and does nothing.
+    if (cfg.mode === "advise") {
+      if (!advised.has(x.a.id)) { advised.add(x.a.id); await log(env, "advice", x.a.id, `would make it ${tier} (score ${x.score})${x.ai?.why ? `: ${x.ai.why}` : ""}`); }
+      continue;
+    }
+    // Do with approval: a new lead waits for the owner's yes (the owner's own pins do not).
+    if (cfg.mode === "approve" && tier === "lead" && !x.pinned) {
+      const st = asked.get(x.a.id);
+      if (st === "no") tier = "major";
+      else if (st !== "yes") { if (!st && !askedNow++) await raiseAsk(env, cfg, { kind: "lead", ref: x.a.id, title: x.a.title, why: `স্কোর ${bn(x.score)}${x.ai?.why ? `। ${x.ai.why}` : ""}` }); continue; }
+    }
     const s = avoScript(x.a);
     await env.DB.prepare("INSERT OR IGNORE INTO avo_stories (article_id,title,desk,region,score,script,status,day,published_at,origin,tier) VALUES (?,?,?,?,?,?,'new',?,?,'auto',?)")
       .bind(x.a.id, x.a.title, x.a.category, regionOf(x.a), Math.min(999, x.score), JSON.stringify(s.lines), day, x.a.published_at, tier).run();
     used[tier] = (used[tier] || 0) + 1; added++;
     await log(env, "tier", x.a.id, `${tier} (score ${x.score}${x.trend.n ? `, on ${x.trend.n} channel(s)` : ""}${x.pinned ? ", pinned" : ""}${x.issue ? ", issue" : ""})`);
+  }
+  if (cfg.mode === "advise") await put(env, "agent:advised", [...advised].slice(-300));
+  // A big news day: the Major limit is spent and strong stories wait. The agent asks before raising it.
+  if (cfg.mode !== "advise" && (used.major || 0) >= caps.major && !more) {
+    const waiting = ranked.filter(x => !have.has(x.a.id) && !x.held && x.score >= MAJOR_MIN + 8);
+    if (waiting.length >= 3) await raiseAsk(env, cfg, { kind: "caps", ref: `major:${day}`, title: `আজ বড় খবরের সীমা (${bn(caps.major)}) শেষ`, why: `আরও ${bn(waiting.length)}টি জোরালো খবর অপেক্ষায়: ${waiting.slice(0, 3).map(x => x.a.title).join(" · ")}। সীমা ৪টি বাড়াব?` });
   }
   // Superseded: with more than three leads in rotation, the oldest unpinned one becomes a major.
   const leads = (await env.DB.prepare("SELECT article_id FROM avo_stories WHERE tier='lead' AND status IN ('new','ready') AND published_at>=? ORDER BY published_at DESC").bind(new Date(nowMs - TIER_RULES.lead.hours * 3600e3).toISOString()).all()).results.map(r => r.article_id).filter(id => !sheet.pins.includes(id));
@@ -325,12 +375,25 @@ export async function agentStep(env, nowMs = Date.now()) {
   });
   const sheet = await step("sheet", () => sheetStep(env, nowMs)) || await activeSheet(env);
   await step("trends", () => trendStep(env, cfg, nowMs));
+  await step("judgment", () => aiStep(env, cfg, sheet, nowMs));
+  await step("rules flags", () => rulesFlags(env, cfg, sheet, nowMs));
   const added = await step("tiers", () => chooseTiers(env, cfg, sheet, nowMs));
   await step("voice", () => voiceAgain(env, nowMs));
+  await step("asks", () => askStep(env, cfg, nowMs));
+  await step("file photos", () => photoStep(env, nowMs));
+  await step("wheels", () => wheelStep(env, cfg, nowMs));
+  await step("raisina wire", () => rwStep(env, cfg, nowMs));
+  await step("report", () => reportStep(env, cfg, nowMs));
+  await step("cost meter", async () => {
+    const a = await budgetAlerts(env, cfg, nowMs); if (!a) return;
+    const msg = a.level === "100" ? `Claude Haiku-র এ মাসের বাজেট ($${a.budget}) শেষ। মাসের বাকি দিন এজেন্ট Mistral-এ চলবে।` : `Claude Haiku-র খরচ এ মাসে $${a.cost.toFixed(2)}, বাজেটের ৮০ শতাংশ ($${a.budget})।`;
+    await ownerPush(env, { title: "এজেন্টের খরচ", body: msg, url: "/agent.html" }); await ownerTelegram(env, `<b>এজেন্টের খরচ</b>\n${msg}`); await log(env, "cost", "", `${a.level}%: $${a.cost}`);
+  });
   await step("housekeeping", async () => {
     if (new Date(nowMs).getUTCMinutes() !== 7) return;
     await env.DB.batch([env.DB.prepare("DELETE FROM trend_items WHERE at < ?").bind(new Date(nowMs - 24 * 3600e3).toISOString()),
-      env.DB.prepare("DELETE FROM story_vecs WHERE at < datetime('now','-2 days')"), env.DB.prepare("DELETE FROM agent_log WHERE at < datetime('now','-30 days')")]);
+      env.DB.prepare("DELETE FROM story_vecs WHERE at < datetime('now','-2 days')"), env.DB.prepare("DELETE FROM agent_log WHERE at < datetime('now','-30 days')"),
+      env.DB.prepare("DELETE FROM agent_asks WHERE at < datetime('now','-14 days')")]);
   });
   return { added };
 }
@@ -347,19 +410,31 @@ export async function agentState(env, nowMs = Date.now()) {
     .bind(new Date(nowMs - TIER_RULES.lead.hours * 3600e3).toISOString(), new Date(nowMs - TIER_RULES.major.hours * 3600e3).toISOString()).all();
   const held = rows.map(r => ({ r, x: screenStory(r) })).map(({ r, x }) => ({ id: x.id, title: x.title, tier: r.tier || "", status: r.status, lacks: r.status === "new" ? ["being prepared"] : avoLacks(x) })).filter(h => h.lacks.length);
   const log = (await env.DB.prepare("SELECT at, kind, ref, note FROM agent_log ORDER BY at DESC LIMIT 25").all()).results;
+  const asks = (await env.DB.prepare("SELECT * FROM agent_asks WHERE status='open' OR at>=datetime('now','-1 day') ORDER BY status='open' DESC, at DESC LIMIT 30").all()).results
+    .map(r => ({ id: r.id, at: r.at, kind: r.kind, kindBn: ASK_BN[r.kind] || r.kind, ref: r.ref, title: r.title, why: r.why, source: r.source, status: r.status, answeredAt: r.answered_at, answeredBy: r.answered_by }));
+  const ai = await get(env, "agent:ai", null), rw = await get(env, "agent:rw", null);
   return {
-    cfg: { on: cfg.on, caps: cfg.caps, channels: cfg.channels, match: cfg.match }, tones: TONES, toneBn: TONE_BN,
+    cfg: { on: cfg.on, caps: cfg.caps, channels: cfg.channels, match: cfg.match, mode: cfg.mode, brain: cfg.brain, budget: cfg.budget, wait: cfg.wait, videos: cfg.videos, rw: cfg.rw }, tones: TONES, toneBn: TONE_BN, modes: MODES, brains: BRAINS,
+    brain: await brainState(env, cfg, nowMs), ai: ai ? { at: ai.at, brain: ai.brain, note: ai.note || "", n: ai.n || 0, error: ai.error || "" } : null, asks,
+    rw: rw ? { at: rw.at, error: rw.error || "", lead: (rw.items || []).slice(0, 8), missing: await rwMissing(env, cfg, rw).catch(() => []) } : null,
+    photos: (await env.DB.prepare("SELECT COUNT(*) AS n FROM agent_photos").first().catch(() => null))?.n || 0,
     slot: { kind: slot.kind, at: new Date(slot.at).toISOString(), label: slotLabel(slot.kind) }, sheet, active,
-    ranked: ranked.map(x => ({ id: x.a.id, slug: x.a.slug, title: x.a.title, at: x.a.published_at, score: x.score, trend: x.trend, pinned: x.pinned, dropped: active.drops.includes(x.a.id), issue: x.issue, tier: tiers.get(x.a.id)?.tier || "" })),
+    ranked: ranked.map(x => ({ id: x.a.id, slug: x.a.slug, title: x.a.title, at: x.a.published_at, score: x.score, trend: x.trend, pinned: x.pinned, dropped: active.drops.includes(x.a.id), issue: x.issue, tier: tiers.get(x.a.id)?.tier || "", ai: x.ai, held: x.held })),
     today: { lead: today.lead || 0, major: today.major || 0 }, held,
     trend: cfg.on ? await trendSummary(env, cfg, nowMs).catch(() => ({ channels: [], gaps: [] })) : { channels: [], gaps: [] },
     trendErrors: await get(env, "agent:trend_errors", []), voice: await voiceToday(env, nowMs), log,
-    keys: { youtube: ytReady(env), ai: !!env.AI, voice: !!env.GOOGLE_TTS_API_KEY, telegram: !!env.TELEGRAM_BOT_TOKEN }
+    keys: { youtube: ytReady(env), ai: !!env.AI, voice: !!env.GOOGLE_TTS_API_KEY, telegram: !!env.TELEGRAM_BOT_TOKEN, mistral: !!env.MISTRAL_API_KEY, anthropic: !!env.ANTHROPIC_API_KEY }
   };
 }
 export async function saveAgentCfg(env, b) {
-  const cur = await agentCfg(env), next = { ...cur };
+  const cur = await agentCfg(env), next = { ...cur, caps: { ...cur.caps }, wait: { ...cur.wait }, rw: { ...cur.rw } };
   if (b.on !== undefined) next.on = !!b.on;
+  if (MODES.includes(b.mode)) next.mode = b.mode;
+  if (BRAINS.includes(b.brain)) next.brain = b.brain;
+  if (b.budget !== undefined) { const n = Number(b.budget); if (Number.isFinite(n) && n >= 0) next.budget = Math.min(500, Math.round(n * 100) / 100); }
+  if (b.wait && typeof b.wait === "object") for (const k of ["unconfirmed", "other"]) { const n = Math.round(Number(b.wait[k])); if (Number.isFinite(n)) next.wait[k] = Math.max(5, Math.min(720, n)); }
+  if (b.videos !== undefined) next.videos = !!b.videos;
+  if (b.rw && typeof b.rw === "object") { if (b.rw.on !== undefined) next.rw.on = !!b.rw.on; if (/^https:\/\/[\w.-]+(:\d+)?\/?$/.test(String(b.rw.url || ""))) next.rw.url = String(b.rw.url).replace(/\/$/, ""); }
   if (b.caps && typeof b.caps === "object") for (const k of ["lead", "major", "brief"]) { const n = Math.round(Number(b.caps[k])); if (Number.isFinite(n)) next.caps[k] = Math.max(0, Math.min(k === "brief" ? 40 : 30, n)); }
   if (Array.isArray(b.channels)) {
     const chans = b.channels.slice(0, 2).map((c, i) => ({ key: ["abp", "n18"][i], name: String(c?.name || AGENT_DEFAULT.channels[i].name).trim().slice(0, 40), yt: String(c?.yt || "").trim().slice(0, 120), rss: /^https:\/\//.test(String(c?.rss || "").trim()) ? String(c.rss).trim().slice(0, 300) : "" }));
@@ -367,8 +442,253 @@ export async function saveAgentCfg(env, b) {
     next.channels = chans;
   }
   if (b.match !== undefined) { const m = Number(b.match); if (m > 0.5 && m < 1) next.match = m; }
-  await put(env, AGENT_KEY, { on: next.on, caps: next.caps, channels: next.channels, match: next.match });
+  await put(env, AGENT_KEY, { on: next.on, caps: next.caps, channels: next.channels, match: next.match, mode: next.mode, brain: next.brain, budget: next.budget, wait: next.wait, videos: next.videos, rw: next.rw });
   forgetAgentCfg();
   if (b.on !== undefined) await log(env, "settings", "", next.on ? "agent on" : "agent off");
+  if (b.mode !== undefined || b.brain !== undefined) await log(env, "settings", "", `mode ${next.mode}, brain ${next.brain}`);
   return agentCfg(env);
 }
+
+/* ---------- Step 3: the owner's approval queue ---------- */
+
+const FLAG_KINDS = ["legal", "communal", "unconfirmed", "charter", "claim", "election", "doubt"];
+export const ASK_BN = { legal: "আইনি ঝুঁকি", communal: "সাম্প্রদায়িক", unconfirmed: "নিশ্চিত নয়", charter: "চার্টারের বাইরে", claim: "দাবি নিজেদের গলায়", election: "নির্বাচনী বিধি", doubt: "এজেন্ট নিশ্চিত নয়", caps: "সীমা বাড়ানো", lead: "প্রধান খবর" };
+// Stories held for the owner: a question not answered yet, or answered no. (A lead question only
+// decides the tier; it holds nothing.)
+async function heldIds(env) {
+  const { results } = await env.DB.prepare(`SELECT ref FROM agent_asks WHERE status IN ('open','no') AND ref<>'' AND kind IN (${FLAG_KINDS.map(() => "?").join(",")})`).bind(...FLAG_KINDS).all();
+  return [...new Set(results.map(r => r.ref))];
+}
+async function raiseAsk(env, cfg, { kind, ref = "", title = "", why = "", source = "rules" }) {
+  const id = crypto.randomUUID();
+  const r = await env.DB.prepare("INSERT OR IGNORE INTO agent_asks (id,kind,ref,title,why,source) VALUES (?,?,?,?,?,?)").bind(id, kind, String(ref).slice(0, 80), String(title).slice(0, 300), String(why).slice(0, 600), source).run();
+  if (!r.meta?.changes) return null;
+  await log(env, "ask", ref, `${kind}: ${title}`);
+  await sendAsk(env, cfg, { id, kind, ref, title, why });
+  await env.DB.prepare("UPDATE agent_asks SET alerted_at=?, alerts=1 WHERE id=?").bind(new Date().toISOString(), id).run();
+  if (FLAG_KINDS.includes(kind)) await settle(env);
+  return id;
+}
+async function sendAsk(env, cfg, a, again = false) {
+  const head = `${again ? "আবার মনে করাচ্ছি · " : ""}${ASK_BN[a.kind] || a.kind}`;
+  const held = FLAG_KINDS.includes(a.kind) ? "\nউত্তর না পাওয়া পর্যন্ত খবরটি সম্প্রচারে যাবে না।" : "";
+  await ownerPush(env, { title: `এজেন্টের প্রশ্ন: ${head}`, body: a.title, url: "/mybrief" });
+  await ownerTelegram(env, `<b>এজেন্টের প্রশ্ন · ${esc(head)}</b>\n${esc(a.title)}\n${esc(a.why)}${held}`,
+    [[{ text: a.kind === "caps" ? "হ্যাঁ, বাড়াও" : "হ্যাঁ, চালাও", callback_data: `ag:y:${a.id}` }, { text: a.kind === "caps" ? "না" : "না, আটকে রাখো", callback_data: `ag:n:${a.id}` }], [{ text: "অ্যাপে দেখুন", url: `${site(env)}/mybrief` }]]);
+}
+export async function answerAsk(env, id, yes, by = "") {
+  const r = await env.DB.prepare("UPDATE agent_asks SET status=?, answered_at=?, answered_by=? WHERE id=? AND status='open'").bind(yes ? "yes" : "no", new Date().toISOString(), String(by).slice(0, 80), String(id)).run();
+  if (!r.meta?.changes) return false;
+  const a = await env.DB.prepare("SELECT kind, ref, title FROM agent_asks WHERE id=?").bind(String(id)).first();
+  await log(env, "answer", a?.ref, `${yes ? "yes" : "no"} (${a?.kind}): ${a?.title || ""}`);
+  await settle(env);
+  return true;
+}
+// Each minute: an unanswered question is raised again after the owner's wait (10 minutes for
+// unconfirmed news, an hour otherwise), three times at most. It stays held after that.
+async function askStep(env, cfg, nowMs) {
+  const { results } = await env.DB.prepare("SELECT * FROM agent_asks WHERE status='open' AND alerts<3 ORDER BY at LIMIT 10").all();
+  for (const a of results) {
+    const wait = (a.kind === "unconfirmed" ? cfg.wait.unconfirmed : cfg.wait.other) * 60e3;
+    if (nowMs - Date.parse(a.alerted_at || a.at) < wait) continue;
+    await sendAsk(env, cfg, a, true);
+    await env.DB.prepare("UPDATE agent_asks SET alerted_at=?, alerts=alerts+1 WHERE id=?").bind(new Date(nowMs).toISOString(), a.id).run();
+  }
+}
+// Without AI too: a story about communal violence, or one that may name a victim or a minor,
+// goes to the owner first.
+const RULE_FLAGS = [
+  ["communal", /সাম্প্রদায়িক|দাঙ্গা|গোষ্ঠী\s*সংঘর্ষ|ধর্মীয়\s*উত্তেজনা|communal|riot/i, "সাম্প্রদায়িক হিংসার খবর। চার্টার অনুযায়ী আগে আপনার অনুমতি।"],
+  ["legal", /ধর্ষণ|নির্যাতিতা|নাবালক|নাবালিকা|পকসো|POCSO|rape|minor/i, "নির্যাতিতা বা নাবালকের পরিচয় প্রকাশের ঝুঁকি। আগে আপনার অনুমতি।"]
+];
+async function rulesFlags(env, cfg, sheet, nowMs) {
+  if (new Date(nowMs).getUTCMinutes() % 2) return;
+  // (every story of the last six hours: a weak one can still air in a bulletin or the headlines)
+  const ranked = (await rank(env, cfg, sheet, nowMs)).filter(x => !x.pinned && Date.parse(x.a.published_at) >= nowMs - 6 * 3600e3).slice(0, 40);
+  for (const x of ranked) {
+    const text = `${x.a.title} ${x.a.dek || ""}`;
+    for (const [kind, re, why] of RULE_FLAGS) if (re.test(text)) { await raiseAsk(env, cfg, { kind, ref: x.a.id, title: x.a.title, why }); break; }
+  }
+}
+
+/* ---------- Step 2: the producer's judgment ---------- */
+
+const AI_EVERY = { haiku: 10, mistral: 20 };
+const AI_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["picks", "flags", "note"],
+  properties: {
+    picks: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "tier", "why"], properties: { id: { type: "string" }, tier: { type: "string", enum: ["lead", "major", "brief", "skip"] }, why: { type: "string" } } } },
+    flags: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "kind", "why"], properties: { id: { type: "string" }, kind: { type: "string", enum: FLAG_KINDS }, why: { type: "string" } } } },
+    note: { type: "string" }
+  }
+};
+const TONE_EN = { normal: "normal", alert: "high alert (a big developing story)", election: "election (follow the Election Commission's rules strictly)", mourning: "mourning (restrained, no light stories)", festival: "festival (warm, but news first)" };
+async function aiStep(env, cfg, sheet, nowMs) {
+  const order = await brainOrder(env, cfg, nowMs);
+  if (!order.length) return null;
+  const last = await get(env, "agent:ai", null);
+  if (last && nowMs - Date.parse(last.at) < AI_EVERY[order[0]] * 60e3) return null;
+  const ranked = (await rank(env, cfg, sheet, nowMs, { noAi: true })).slice(0, 20);
+  if (!ranked.length) return null;
+  const day = istDay(nowMs);
+  const used = Object.fromEntries((await env.DB.prepare("SELECT tier, COUNT(*) AS n FROM avo_stories WHERE day=? AND tier IN ('lead','major') GROUP BY tier").bind(day).all()).results.map(r => [r.tier, r.n]));
+  const system = `You are the duty news producer of Rashtrix 24×7 News, a Bengali-language TV news channel in West Bengal, India. You choose which published stories go on air and how big they are. You never write news and you never decide anything the owner must decide.
+
+${charterPrompt(await getCharter(env))}
+The owner's sheet for now (it binds you, under the charter): tone ${TONE_EN[sheet.tone] || "normal"}${sheet.issues?.length ? `; issues to follow all day: ${sheet.issues.join(", ")}` : ""}${sheet.avoid?.length ? `; play down stories about: ${sheet.avoid.join(", ")}` : ""}. A pinned story is the owner's own choice: always lead.
+
+Tiers. lead: the 3 to 5 biggest stories of the day for a Bengal audience, at the top of every bulletin. major: 8 to 12 a day, important but not the top. brief: one headline line. skip: website only. A story that ABP Ananda and News18 Bangla both run, or run live, matters more in Bengal. Today so far: ${used.lead || 0} lead (limit ${cfg.caps.lead}), ${used.major || 0} major (limit ${cfg.caps.major}).
+
+Flags: list a story only when the owner must decide before it airs: legal (it may name an accused, a victim or a minor; contempt of court; defamation), communal (communal or religious violence), unconfirmed (one source or social media only), charter (a subject or kind of story the charter does not cover), claim (it puts a government or opposition claim in our own voice), election (exit polls, the model code, results not yet official), doubt (you are not sure). Do not flag ordinary politics, crime or court news.
+
+Answer with JSON only: {"picks":[{"id","tier","why"}],"flags":[{"id","kind","why"}],"note"}. One pick for every story, "why" in at most 12 words. "note": one sentence for the owner about the news now, in Bengali (standard চলিত বাংলা, plain and short).`;
+  const user = JSON.stringify({ now_ist: new Date(nowMs + IST).toISOString().slice(0, 16).replace("T", " "), stories: ranked.map(x => ({
+    id: x.a.id, title: x.a.title, summary: String(x.a.dek || "").slice(0, 200), desk: x.a.category, hours_ago: Math.round((nowMs - Date.parse(x.a.published_at)) / 360e3) / 10,
+    sources: x.a.outlets || 0, bengali_channels: x.trend.n, live_on_their_air: x.trend.live, pinned: x.pinned, owner_issue: x.issue, alert_sent: x.a.alert_state === "sent" })) });
+  const r = await think(env, cfg, { system, user, schema: AI_SCHEMA }, nowMs);
+  if (!r) { await put(env, "agent:ai", { ...(last || {}), at: new Date(nowMs).toISOString(), brain: "rules", error: "no AI answered" }); return null; }
+  const valid = new Map(ranked.map(x => [x.a.id, x]));
+  const picks = Object.fromEntries((Array.isArray(r.json?.picks) ? r.json.picks : []).filter(p => valid.has(p?.id) && AI_BONUS[p.tier] !== undefined).map(p => [p.id, { tier: p.tier, why: String(p.why || "").slice(0, 160) }]));
+  const flags = (Array.isArray(r.json?.flags) ? r.json.flags : []).filter(f => valid.has(f?.id) && FLAG_KINDS.includes(f.kind) && !valid.get(f.id).pinned).slice(0, 5);
+  await put(env, "agent:ai", { at: new Date(nowMs).toISOString(), brain: r.brain, picks, note: String(r.json?.note || "").slice(0, 300), n: Object.keys(picks).length });
+  for (const f of flags) await raiseAsk(env, cfg, { kind: f.kind, ref: f.id, title: valid.get(f.id).a.title, why: String(f.why || "").slice(0, 400), source: r.brain });
+  await log(env, "judgment", "", `${r.brain}: ${Object.keys(picks).length} stories, ${flags.length} question(s)`);
+  return r.brain;
+}
+
+/* ---------- Step 2: the file-photo library ---------- */
+
+// Every five minutes: a lead or major story with fewer than two pictures and no video gets the
+// team's file photos of the people and places it names.
+async function photoStep(env, nowMs) {
+  if (new Date(nowMs).getUTCMinutes() % 5) return;
+  const photos = (await env.DB.prepare("SELECT id, url, names, credit FROM agent_photos").all()).results
+    .map(p => ({ ...p, words: p.names.split(",").map(w => w.trim().toLowerCase()).filter(w => w.length >= 2) })).filter(p => p.words.length);
+  if (!photos.length) return;
+  const { results } = await env.DB.prepare(`SELECT article_id, title, script, images FROM avo_stories WHERE status='ready' AND tier IN ('lead','major') AND videos='[]' AND published_at>=? AND json_array_length(images)<2 LIMIT 6`)
+    .bind(new Date(nowMs - TIER_RULES.lead.hours * 3600e3).toISOString()).all();
+  for (const r of results) {
+    const text = `${r.title} ${r.script || ""}`.toLowerCase();
+    let imgs = []; try { imgs = JSON.parse(r.images || "[]"); } catch { /* none */ }
+    const seen = new Set(imgs.map(x => x.url)), add = photos.filter(p => !seen.has(p.url) && p.words.some(w => text.includes(w))).slice(0, 3 - imgs.length);
+    if (!add.length) continue;
+    imgs = [...imgs, ...add.map(p => ({ url: p.url, credit: p.credit || "ফাইল ছবি" }))];
+    await env.DB.prepare("UPDATE avo_stories SET images=?, prepared_at=? WHERE article_id=?").bind(JSON.stringify(imgs), new Date(nowMs).toISOString(), r.article_id).run();
+    await log(env, "photo", r.article_id, `${add.length} file photo(s): ${add.map(p => p.names.split(",")[0]).join(", ")}`);
+  }
+}
+export async function agentPhotos(env, b = null, by = "") {
+  if (b?.remove) await env.DB.prepare("DELETE FROM agent_photos WHERE id=?").bind(String(b.remove)).run();
+  else if (b) {
+    const url = String(b.url || "").trim(), names = String(b.names || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 12).join(", ");
+    if (!/^\/media\/[a-f0-9]{8,32}\.\w{3,4}$/.test(url)) throw new Error("Upload the photo first.");
+    if (!names) throw new Error("Write at least one name: who or what is in the photo.");
+    await env.DB.prepare("INSERT INTO agent_photos (id,url,names,credit,added_by) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(), url, names.slice(0, 400), String(b.credit || "").trim().slice(0, 80), String(by).slice(0, 80)).run();
+  }
+  return (await env.DB.prepare("SELECT id, url, names, credit, added_by AS addedBy, at FROM agent_photos ORDER BY at DESC LIMIT 300").all()).results;
+}
+
+/* ---------- Step 2: video first (the Live Rundown's wheels) ---------- */
+
+// In the second quarter of each half-hour, for the next half-hour of each channel: two of
+// Rashtrix's own YouTube videos at :05 and :20 (:35 and :50), the ones closest to the stories on
+// air, else the newest. A half-hour the desk has already planned something into is left alone.
+async function wheelStep(env, cfg, nowMs) {
+  if (!agentLive(cfg) || !cfg.videos) return;
+  const m = new Date(nowMs).getUTCMinutes() % 30;
+  if (m < 10 || m > 25) return;
+  const start = Math.ceil(nowMs / 1800e3) * 1800e3;
+  const used = (await get(env, "agent:vids", [])).filter(v => v.at > nowMs - 6 * 3600e3);
+  const onAir = (await env.DB.prepare(`SELECT s.vec FROM avo_stories a JOIN story_vecs s ON s.article_id=a.article_id WHERE a.tier IN ('lead','major') AND a.status='ready' AND a.published_at>=?`)
+    .bind(new Date(nowMs - TIER_RULES.lead.hours * 3600e3).toISOString()).all()).results.map(r => vecOf(r.vec)).filter(Boolean);
+  for (const ch of ["h", "v"]) {
+    const done = `agent:wheel:${ch}`;
+    if ((await get(env, done, 0)) >= start) continue;
+    const key = `lrd:${ch}`, raw = await get(env, key, {});
+    const adds = Array.isArray(raw.adds) ? raw.adds : [];
+    if (adds.some(a => !a.daily && a.at >= start && a.at < start + 1800e3)) { await put(env, done, start); continue; }
+    const vids = (await env.DB.prepare(`SELECT yt_id, title, duration FROM tv_items WHERE channel=? AND playable=1 AND excluded=0 AND duration BETWEEN 30 AND 900 AND published_at>=? ORDER BY published_at DESC LIMIT 40`)
+      .bind(ch, new Date(nowMs - 7 * 864e5).toISOString()).all().catch(() => ({ results: [] }))).results.filter(v => !used.some(u => u.id === v.yt_id));
+    if (!vids.length) continue;
+    // (the videos' meaning, kept with the stories' as "yt:<id>")
+    const need = vids.map(v => `yt:${v.yt_id}`);
+    const have = new Map((await env.DB.prepare(`SELECT article_id, vec FROM story_vecs WHERE article_id IN (${need.map(() => "?").join(",")})`).bind(...need).all()).results.map(r => [r.article_id, vecOf(r.vec)]));
+    const todo = vids.filter(v => !have.has(`yt:${v.yt_id}`)).slice(0, 20);
+    const tv = await embed(env, todo.map(v => v.title)).catch(() => []);
+    for (const [i, v] of todo.entries()) if (tv[i]) { have.set(`yt:${v.yt_id}`, tv[i]); await env.DB.prepare("INSERT OR REPLACE INTO story_vecs (article_id,vec) VALUES (?,?)").bind(`yt:${v.yt_id}`, JSON.stringify(tv[i])).run(); }
+    const best = vids.map((v, i) => { const vv = have.get(`yt:${v.yt_id}`); return { v, s: (vv ? Math.max(0, ...onAir.map(o => cos(o, vv))) : 0) - i * 0.002 }; }).sort((a, b) => b.s - a.s).slice(0, 2).map(x => x.v);
+    const mine = best.map((v, i) => ({ id: `ag${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`, at: start + (i ? 20 : 5) * 60e3, kind: "video", ref: v.yt_id, title: String(v.title).slice(0, 160), dur: Math.min(v.duration, 480), full: v.duration }));
+    await put(env, key, { ...raw, adds: [...adds, ...mine].sort((a, b) => a.at - b.at).slice(-200) });
+    await put(env, done, start);
+    const lg = await get(env, `lrdlog:${ch}`, []);
+    await put(env, `lrdlog:${ch}`, [{ at: new Date(nowMs).toISOString(), by: "Producer Agent", what: `Videos at ${mine.map(x => new Date(x.at + IST).toISOString().slice(11, 16)).join(" and ")}` }, ...lg].slice(0, 60));
+    for (const x of mine) used.push({ id: x.ref, at: nowMs });
+    await log(env, "wheel", ch, `${mine.length} video(s) for ${new Date(start + IST).toISOString().slice(11, 16)}: ${mine.map(x => x.title).join(" · ")}`);
+  }
+  await put(env, "agent:vids", used.slice(-60));
+}
+
+/* ---------- Step 2: shift reports ---------- */
+
+const REPORT_HOURS = [8, 14, 20, 23];
+async function reportStep(env, cfg, nowMs) {
+  const ist = new Date(nowMs + IST), h = ist.getUTCHours();
+  if (!REPORT_HOURS.includes(h) || ist.getUTCMinutes() < 5) return;
+  const k = `${istDay(nowMs)}:${h}`;
+  if ((await get(env, "agent:report", "")) === k) return;
+  await put(env, "agent:report", k);
+  const since = new Date(nowMs - 6 * 3600e3).toISOString();
+  const tiers = (await env.DB.prepare("SELECT title, tier FROM avo_stories WHERE tier IN ('lead','major') AND status IN ('new','ready') AND published_at>=? ORDER BY tier='lead' DESC, published_at DESC LIMIT 8").bind(since).all()).results;
+  const open = (await env.DB.prepare("SELECT COUNT(*) AS n FROM agent_asks WHERE status='open'").first())?.n || 0;
+  const st = await agentState(env, nowMs).catch(() => null);
+  const ai = await get(env, "agent:ai", null), b = await brainState(env, cfg, nowMs);
+  const lines = [`<b>রাষ্ট্রিক্স · প্রযোজকের রিপোর্ট · ${bn(String(h).padStart(2, "0"))}:০০</b>`, ""];
+  if (ai?.note) lines.push(esc(ai.note), "");
+  lines.push("<b>এখন সম্প্রচারে</b>", ...(tiers.length ? tiers.map(t => `${t.tier === "lead" ? "★" : "•"} ${esc(t.title)}`) : ["প্রধান বা বড় খবর নেই।"]));
+  if (st?.held?.length) lines.push("", `<b>আটকে আছে (আওয়াজ বা ছবি নেই):</b> ${bn(st.held.length)}টি`);
+  if (open) lines.push(`<b>আপনার উত্তরের অপেক্ষায়:</b> ${bn(open)}টি প্রশ্ন`);
+  if (st?.trend?.gaps?.length) lines.push(`<b>দুই চ্যানেলে আছে, আমাদের নেই:</b> ${esc(st.trend.gaps.slice(0, 2).map(g => g.title).join(" · "))}`);
+  if (st?.rw?.missing?.length) lines.push(`<b>রাইসিনা ওয়্যারে আছে, রাষ্ট্রিক্সে নেই:</b> ${esc(st.rw.missing.slice(0, 2).map(g => g.title).join(" · "))}`);
+  if (st?.voice) lines.push("", `আওয়াজ আজ: ${bn(st.voice.used)} / ${bn(st.voice.share)} অক্ষর`);
+  lines.push(`মস্তিষ্ক: ${b.now === "haiku" ? "Claude Haiku" : b.now === "mistral" ? "Mistral (বিনামূল্যে)" : "নিয়ম (AI ছাড়া)"}${cfg.brain === "haiku" ? ` · এ মাসের খরচ $${b.usage.cost.toFixed(2)} / $${cfg.budget}` : ""}`);
+  await ownerTelegram(env, lines.join("\n"), [[{ text: "বিস্তারিত", url: `${site(env)}/mybrief` }]]);
+}
+
+/* ---------- Step 4: Raisina Wire ---------- */
+
+// Every 15 minutes: Raisina Wire's newest public stories (its own API, read only), so the two
+// brands keep one story plan. Matching works across languages (the same Workers AI model).
+async function rwStep(env, cfg, nowMs) {
+  if (!cfg.rw?.on || !/^https:\/\//.test(cfg.rw.url || "")) return;
+  const last = await get(env, "agent:rw", null);
+  if (last && nowMs - Date.parse(last.at) < 15 * 60e3) return;
+  const out = { at: new Date(nowMs).toISOString(), items: [], error: "" };
+  try {
+    const r = await fetch(`${cfg.rw.url}/api/articles`, { headers: { accept: "application/json", "user-agent": "RashtrixAgent/1.0" }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    out.items = (d.articles || []).filter(a => a?.title && Date.parse(a.publishedAt) >= nowMs - 12 * 3600e3).slice(0, 30)
+      .map(a => ({ slug: String(a.slug || "").slice(0, 160), title: String(a.title).slice(0, 300), at: a.publishedAt, desk: a.category || "" }));
+    const need = out.items.map(a => `rw:${a.slug}`);
+    if (need.length) {
+      const have = new Set((await env.DB.prepare(`SELECT article_id FROM story_vecs WHERE article_id IN (${need.map(() => "?").join(",")})`).bind(...need).all()).results.map(r => r.article_id));
+      const todo = out.items.filter(a => !have.has(`rw:${a.slug}`)).slice(0, 30), v = await embed(env, todo.map(a => a.title)).catch(() => []);
+      for (const [i, a] of todo.entries()) if (v[i]) await env.DB.prepare("INSERT OR REPLACE INTO story_vecs (article_id,vec) VALUES (?,?)").bind(`rw:${a.slug}`, JSON.stringify(v[i])).run();
+    }
+  } catch (e) { out.error = String(e.message || e).slice(0, 200); out.items = last?.items || []; }
+  await put(env, "agent:rw", out);
+}
+// Raisina Wire's stories that Rashtrix has nothing on (a lower bar: the languages differ).
+async function rwMissing(env, cfg, rw) {
+  const items = rw?.items || []; if (!items.length) return [];
+  const ids = items.map(a => `rw:${a.slug}`);
+  const vec = new Map((await env.DB.prepare(`SELECT article_id, vec FROM story_vecs WHERE article_id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all()).results.map(r => [r.article_id, vecOf(r.vec)]));
+  const ours = (await env.DB.prepare(`SELECT s.vec FROM story_vecs s JOIN articles a ON a.id=s.article_id WHERE a.published_at>=?`).bind(new Date(Date.now() - 12 * 3600e3).toISOString()).all()).results.map(r => vecOf(r.vec)).filter(Boolean);
+  const bar = cfg.match - 0.06;
+  return items.filter(a => { const v = vec.get(`rw:${a.slug}`); return v && !ours.some(o => cos(o, v) >= bar); }).slice(0, 6)
+    .map(a => ({ ...a, url: `${cfg.rw.url}/article/${encodeURIComponent(a.slug)}` }));
+}
+
+/* ---------- Step 3: the kill switch ---------- */
+
+export const agentKill = (env, on = false) => agentSwitch(env, on);

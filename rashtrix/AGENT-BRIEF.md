@@ -1,8 +1,8 @@
 # The Producer Agent: build brief
 
 The spec for an AI shift producer that runs Rashtrix 24×7 News and Raisina Wire around the clock,
-under the owner's direction. It is a spec only: nothing here is built yet. Decisions are the
-owner's (December 2026). Read `rashtrix/BRIEF.md` and `README.md` first.
+under the owner's direction. Decisions are the owner's (December 2026). Steps 1 to 5 are built
+(section 12); it is off until the owner turns it on at `/mybrief`. Read `rashtrix/BRIEF.md` and `README.md` first.
 
 ## 1. What it is
 
@@ -25,7 +25,7 @@ The agent sits above it and decides when to use it.
 
 | Subject | Decision |
 |---|---|
-| AI brain | **Claude Haiku** via the Anthropic API (about $12–20 a month, prepaid credits), chosen by the owner in December 2026. It is the one paid AI the project uses, and only for the agent. Rules mode runs when there is no key or the credit runs out; the wire desk stays on its free models. Workers AI does the story matching. |
+| AI brain | **Mistral, free** (the Experiment plan, `MISTRAL_API_KEY`). **Lean later**, the owner's option: Claude Haiku via the Anthropic API (prepaid credit, about $12–20 a month), switched on in the agent panel with a monthly budget. Rules mode runs with no key. The wire desk keeps its own free Gemini allowance. Workers AI (free) does the story matching. |
 | Voice | **Free**: Google Chirp 3 HD inside the existing 950,000-character monthly cap. Made to fit by the tier system (section 5). Azure Speech free tier (0.5 million a month) is an optional reserve only. No second Google account or project to multiply free quota. |
 | Media gate | Nothing goes on air without voice **and** a real photo or video. A map or graphic does not count. |
 | Exemptions | Full-screen **breaking cards** (text and music) and **segments** (motion graphics) are exempt. |
@@ -185,18 +185,18 @@ The same pattern repeats from :30. The owner can change the pattern.
 
 ## 9. Free tier and rules mode
 
-- The free Gemini allowance (about 1,020 calls a day across the model chain, reset at midnight
-  Pacific, 13:30 IST) is shared with the wire desk. On free, the agent thinks every 20–30 minutes
-  and leaves the wire most of the allowance.
+- **Mistral's free plan** is the agent's own (not shared with the wire desk). It thinks every 20
+  minutes (about 72 calls a day, far inside the free limits). Mistral's free plan may use what it
+  is sent to train its models, so the agent sends only published headlines, the charter and the
+  owner's sheet: never drafts, sources or legal matters.
 - **Rules mode** when the allowance is spent: the wheels, tiers, reruns, media gate, trend ranking
   by counting and the owner's sheet priorities all keep running. AI judgment and drafted
   escalations stop; the owner gets plain alerts, and breaking news goes out only with approval.
   The channel never goes dark.
-- Gemini free-tier prompts may be used by Google to improve its products. Sensitive drafts are
-  kept short.
-- **Claude Haiku**: the agent thinks with Claude Haiku (about $12–20 a month), every 10 minutes,
-  with no shared quota. A cost meter shows the month's spend. With no key, or no credit left, it
-  falls back to rules mode.
+- **Lean switch, Claude Haiku**: every 10 minutes, about $12–20 a month from prepaid credit. The
+  cost meter shows the month's spend against the owner's budget, alerts at 80% and 100%, and at
+  100% the agent goes back to Mistral until the next month. A brain that fails (quota, key,
+  outage) rests for a while and the next one answers: Haiku → Mistral → rules.
 
 ## 10. What the agent never does
 
@@ -219,7 +219,8 @@ photos or sources on wire rewrites and briefs; Bengali in the house style (`BENG
 
 ## 12. Build order
 
-Each step is deployed and usable before the next.
+Each step is deployed and usable before the next. All five are built; what each one does in the
+code is in `src/agent.js` (top comment).
 
 1. **Rules core**: tiers, reruns, the hour clock, the media gate, the voice budget, the trend watch
    and the 11:00 / 17:00 sheets with edit and reset. No AI needed.
@@ -227,7 +228,28 @@ Each step is deployed and usable before the next.
    holds and swaps, Telegram reports. The file-photo library.
 3. **Escalation queue**, the Calibrex agent panel and the kill switch.
 4. **Raisina Wire link-up** through its scoped API.
-5. **Cost meter** and spend alerts for Claude Haiku.
+5. **Cost meter** and spend alerts for Claude Haiku (the Lean switch).
 
-Keys the owner adds, only when a step needs them: none for step 1; an Anthropic API key for step 2;
-an Azure Speech key and region only if the voice reserve is ever needed.
+Keys the owner adds, only when a step needs them: none for step 1; `MISTRAL_API_KEY` (free) for
+step 2; `ANTHROPIC_API_KEY` (prepaid) only if the Lean switch is wanted; an Azure Speech key and
+region only if the voice reserve is ever needed.
+
+### As built (December 2026)
+
+- **Step 2**: the judgment (`src/agentai.js`) proposes a tier for each of the top 20 published
+  stories and flags what the owner must decide; its tier adds to the rule score (lead +20, major
+  +10, skip −15). The file-photo library (`agent_photos`). Video first: Rashtrix's own YouTube
+  videos at :05 and :20 of each half-hour (Live Rundown adds), matched to the stories on air.
+  Shift reports on Telegram at 08:00, 14:00, 20:00 and 23:00.
+- **Step 3**: the approval queue (`agent_asks`): flagged stories are held off air (bulletins,
+  headlines, AVOs) until the owner answers on Telegram, `/mybrief` or `/agent.html`; reminders at
+  the owner's interval (10 minutes for unconfirmed news, 60 otherwise), three at most. Without AI,
+  rules flag communal violence and possible naming of victims or minors. Autonomy: advise / approve
+  / do (one setting for both channels). The kill switch: `/mybrief`, `/agent.html`, Companion
+  (`agent-off`, `agent-on`). The Calibrex panel is `/agent.html`. Not built: agent suggestions in
+  the PCR preview column, breaking news waiting for approval.
+- **Step 4**: Raisina Wire is read through its public API (`/api/articles`) every 15 minutes: what
+  it leads with, and what Rashtrix has nothing on, in the panel and the shift reports. Nothing is
+  written to Raisina Wire: a scoped agent API on Raisina Wire's own branch line (`main`) is the
+  owner's call and a separate change there.
+- **Step 5**: the cost meter on `/agent.html` and `/mybrief`.

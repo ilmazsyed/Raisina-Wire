@@ -20,7 +20,7 @@ import { proxyImage } from "./imgproxy.js";
 import { ytCall, isoSeconds } from "./youtube.js";
 import { wholeSentences, sentencesIn, noDots } from "./sentences.js";
 import { readLine, voiceKey, tvVoice, voiceRate, voiceBudget, chargeVoice, voiceToday } from "./bulletinvoice.js";
-import { agentCfg, activeSheet, avoMediaOk, TIER_RULES } from "./agentgate.js";
+import { agentCfg, activeSheet, avoMediaOk, agentLive, offAir, TIER_RULES } from "./agentgate.js";
 import { synthesize, sha256, ttsEnabled } from "./tts.js";
 import { checkedPhotos } from "./bulletinimg.js";
 import { placesIn, topicOf } from "./segments.js";
@@ -58,7 +58,7 @@ export function avoScript(a) {
 // Which new stories become AVO stories: the major ones, within each region's share of the day.
 async function choose(env) {
   // (with the Producer Agent on, it chooses the stories and their tiers: src/agent.js)
-  if ((await agentCfg(env)).on) return 0;
+  if (agentLive(await agentCfg(env))) return 0;
   const day = istDay(), hour = new Date(Date.now() + IST).getUTCHours() + new Date(Date.now() + IST).getUTCMinutes() / 60;
   const used = Object.fromEntries((await env.DB.prepare("SELECT region, COUNT(*) AS n FROM avo_stories WHERE day=? AND origin='auto' GROUP BY region").bind(day).all()).results.map(r => [r.region, r.n]));
   const total = Object.values(used).reduce((n, x) => n + x, 0);
@@ -197,7 +197,7 @@ export async function avoStep(env) {
 
 // What the screens get: the stories in rotation, newest first.
 export async function avoForScreens(env) {
-  if ((await agentCfg(env)).on) return agentScreens(env);
+  if (agentLive(await agentCfg(env))) return agentScreens(env);
   const { results } = await env.DB.prepare(`SELECT * FROM avo_stories WHERE status='ready' AND published_at>=? AND aired<? ORDER BY published_at DESC LIMIT 12`)
     .bind(new Date(Date.now() - AVO_HOURS * 3600e3).toISOString(), AVO_MAX_AIRED).all().catch(() => ({ results: [] }));
   // Never an empty AVO segment: with fewer than four in rotation (the day's 45 used, the rest aged
@@ -215,7 +215,7 @@ export async function avoForScreens(env) {
 // photo or video go (the media gate, src/agentgate.js); stories the owner dropped never do; the
 // owner's pinned stories first, then the leads, then the newest.
 async function agentScreens(env) {
-  const now = Date.now(), sheet = await activeSheet(env), drops = new Set(sheet.drops), pins = new Set(sheet.pins);
+  const now = Date.now(), sheet = await activeSheet(env), drops = offAir(sheet), pins = new Set(sheet.pins);
   const { results } = await env.DB.prepare(`SELECT * FROM avo_stories WHERE status='ready' AND (
       (tier='lead' AND published_at>=? AND aired<?) OR (COALESCE(tier,'')<>'lead' AND published_at>=? AND aired<?))
     ORDER BY published_at DESC LIMIT 30`)

@@ -11,7 +11,7 @@ import { lrdForScreens } from "./liverundown.js";
 import { xplForScreens } from "./explainer.js";
 import { ownTicker } from "./headlines.js";
 import { topStories } from "./topband.js";
-import { agentCfg, activeSheet, headOk, bulletinOk } from "./agentgate.js";
+import { agentCfg, activeSheet, headOk, bulletinOk, agentLive, offAir } from "./agentgate.js";
 // Rashtrix TV, Phase 2: two channels, each on or off, each with its own secret output address
 // for OBS / vMix.
 //   h  horizontal 1920×1080: long videos, with the full designable jacket (bug, LIVE, clock,
@@ -349,8 +349,8 @@ export async function tvState(env, ch) {
   // voices the whole lists (bulletinAll, headsAll below), so a story waiting for its voice gets it.
   const ag = await agentCfg(env).catch(() => ({ on: false }));
   let bulletinAir = bulletin, headsAir = heads;
-  if (ag.on) {
-    const sh = await activeSheet(env), drops = new Set(sh.drops), pins = new Set(sh.pins);
+  if (agentLive(ag)) {
+    const sh = await activeSheet(env), drops = offAir(sh), pins = new Set(sh.pins);
     const order = list => [...list.filter(x => pins.has(x.id)), ...list.filter(x => !pins.has(x.id))];
     bulletinAir = order(bulletin.filter(b => !drops.has(b.id) && bulletinOk(b)));
     if (heads) headsAir = { ...heads, items: order(heads.items.filter(x => !drops.has(x.id) && headOk(x))) };

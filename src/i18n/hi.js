@@ -1326,4 +1326,13 @@ export default {
   "Confirmed.": "पक्का हुआ।",
   "Reset the sheet to the defaults?": "शीट पुराने नियम पर लौटाएँ?",
   "Republic Bangla and Calcutta News are never followed.": "रिपब्लिक बांग्ला और कलकत्ता न्यूज़ पर नज़र नहीं रखी जाती।",
+  "Questions for you": "आपके लिए सवाल",
+  "Yes, raise it": "हाँ, बढ़ाएँ",
+  "Yes, it may air": "हाँ, चलने दें",
+  "No": "नहीं",
+  "No, keep it off": "नहीं, रोक कर रखें",
+  "Thinking with": "सोच रहा है",
+  "this month": "इस महीने",
+  "Control room panel": "कंट्रोल रूम पैनल",
+  "That question was already answered.": "इस सवाल का जवाब पहले ही दिया जा चुका है।",
 };
