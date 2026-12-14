@@ -387,7 +387,7 @@ export async function agentStep(env, nowMs = Date.now()) {
   await step("cost meter", async () => {
     const a = await budgetAlerts(env, cfg, nowMs); if (!a) return;
     const msg = a.level === "100" ? `Claude Haiku-র এ মাসের বাজেট ($${a.budget}) শেষ। মাসের বাকি দিন এজেন্ট Mistral-এ চলবে।` : `Claude Haiku-র খরচ এ মাসে $${a.cost.toFixed(2)}, বাজেটের ৮০ শতাংশ ($${a.budget})।`;
-    await ownerPush(env, { title: "এজেন্টের খরচ", body: msg, url: "/agent.html" }); await ownerTelegram(env, `<b>এজেন্টের খরচ</b>\n${msg}`); await log(env, "cost", "", `${a.level}%: $${a.cost}`);
+    await ownerPush(env, { title: "অ্যামির খরচ", body: msg, url: "/agent.html" }); await ownerTelegram(env, `<b>অ্যামির খরচ</b>\n${msg}`); await log(env, "cost", "", `${a.level}%: $${a.cost}`);
   });
   await step("housekeeping", async () => {
     if (new Date(nowMs).getUTCMinutes() !== 7) return;
@@ -473,8 +473,8 @@ async function raiseAsk(env, cfg, { kind, ref = "", title = "", why = "", source
 async function sendAsk(env, cfg, a, again = false) {
   const head = `${again ? "আবার মনে করাচ্ছি · " : ""}${ASK_BN[a.kind] || a.kind}`;
   const held = FLAG_KINDS.includes(a.kind) ? "\nউত্তর না পাওয়া পর্যন্ত খবরটি সম্প্রচারে যাবে না।" : "";
-  await ownerPush(env, { title: `এজেন্টের প্রশ্ন: ${head}`, body: a.title, url: "/mybrief" });
-  await ownerTelegram(env, `<b>এজেন্টের প্রশ্ন · ${esc(head)}</b>\n${esc(a.title)}\n${esc(a.why)}${held}`,
+  await ownerPush(env, { title: `অ্যামির প্রশ্ন: ${head}`, body: a.title, url: "/mybrief" });
+  await ownerTelegram(env, `<b>অ্যামির প্রশ্ন · ${esc(head)}</b>\n${esc(a.title)}\n${esc(a.why)}${held}`,
     [[{ text: a.kind === "caps" ? "হ্যাঁ, বাড়াও" : a.kind === "breaking" ? "হ্যাঁ, এখনই চালাও" : "হ্যাঁ, চালাও", callback_data: `ag:y:${a.id}` }, { text: a.kind === "caps" ? "না" : "না, আটকে রাখো", callback_data: `ag:n:${a.id}` }], [{ text: "অ্যাপে দেখুন", url: `${site(env)}/mybrief` }]]);
 }
 export async function answerAsk(env, id, yes, by = "") {
@@ -644,7 +644,7 @@ async function wheelStep(env, cfg, nowMs) {
     await put(env, key, { ...raw, adds: [...adds, ...mine].sort((a, b) => a.at - b.at).slice(-200) });
     await put(env, done, start);
     const lg = await get(env, `lrdlog:${ch}`, []);
-    await put(env, `lrdlog:${ch}`, [{ at: new Date(nowMs).toISOString(), by: "Producer Agent", what: `Videos at ${mine.map(x => new Date(x.at + IST).toISOString().slice(11, 16)).join(" and ")}` }, ...lg].slice(0, 60));
+    await put(env, `lrdlog:${ch}`, [{ at: new Date(nowMs).toISOString(), by: "Amy", what: `Videos at ${mine.map(x => new Date(x.at + IST).toISOString().slice(11, 16)).join(" and ")}` }, ...lg].slice(0, 60));
     for (const x of mine) used.push({ id: x.ref, at: nowMs });
     await log(env, "wheel", ch, `${mine.length} video(s) for ${new Date(start + IST).toISOString().slice(11, 16)}: ${mine.map(x => x.title).join(" · ")}`);
   }
@@ -665,7 +665,7 @@ async function reportStep(env, cfg, nowMs) {
   const open = (await env.DB.prepare("SELECT COUNT(*) AS n FROM agent_asks WHERE status='open'").first())?.n || 0;
   const st = await agentState(env, nowMs).catch(() => null);
   const ai = await get(env, "agent:ai", null), b = await brainState(env, cfg, nowMs);
-  const lines = [`<b>রাষ্ট্রিক্স · প্রযোজকের রিপোর্ট · ${bn(String(h).padStart(2, "0"))}:০০</b>`, ""];
+  const lines = [`<b>রাষ্ট্রিক্স · অ্যামির রিপোর্ট · ${bn(String(h).padStart(2, "0"))}:০০</b>`, ""];
   if (ai?.note) lines.push(esc(ai.note), "");
   lines.push("<b>এখন সম্প্রচারে</b>", ...(tiers.length ? tiers.map(t => `${t.tier === "lead" ? "★" : "•"} ${esc(t.title)}`) : ["প্রধান বা বড় খবর নেই।"]));
   if (st?.held?.length) lines.push("", `<b>আটকে আছে (আওয়াজ বা ছবি নেই):</b> ${bn(st.held.length)}টি`);

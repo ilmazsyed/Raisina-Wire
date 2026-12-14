@@ -1688,7 +1688,7 @@ const AG_LACK = { voice: "No voice", picture: "No picture", "being prepared": "B
 function agentHTML(a) {
   const t = x => esc(tr(x)), bnTitle = x => `<span data-no-tr lang="bn">${esc(x)}</span>`;
   const when = v => { try { return new Date(v).toLocaleString(LOCALE, { ...IST, hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
-  const head = `<div class="ag-head"><div><div class="kicker">${t("Producer Agent")}</div><b>${t(a.cfg.on ? "On" : "Off")}</b></div>
+  const head = `<div class="ag-head"><img class="amy-av" src="/brand/amy.svg" alt="" width="44" height="44"><div style="flex:1"><div class="kicker">${t("Amy – Bulletin Producer")}</div><b>${t(a.cfg.on ? "On" : "Off")}</b></div>
     <button class="btn ${a.cfg.on ? "btn-light" : "btn-red"} btn-sm" type="button" data-ag="power">${t(a.cfg.on ? "Turn the agent off" : "Turn the agent on")}</button></div>`;
   if (!a.cfg.on) return `<section class="mb-box ag">${head}<p class="muted">${t("The agent is off. Turn it on to start the sheets at 11:00 and 17:00, the story tiers, the media gate and the trend watch.")}</p>${agentSettingsHTML(a)}</section>`;
   const s = a.active, cur = a.sheet;
