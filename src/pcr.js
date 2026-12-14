@@ -8,7 +8,7 @@ import { shell, api, toast, fail, esc, $, $$, fmt, istClock } from "./crshell.js
 import { mountTV } from "./engine.js";
 import { LAYOUTS, TRANSITIONS, autopilotOn } from "./scenes.js";
 import { digits } from "./i18n.js";
-import { loadSourceData, buildSourceList, sourceTile, addSourceDialog, removeSource, clearSources, toggleMute, splitScene } from "./pcrsrc.js";
+import { loadSourceData, buildSourceList, sourceTile, addSourceDialog, removeSource, clearSources, toggleMute, splitScene, avoScene } from "./pcrsrc.js";
 
 const ch = new URLSearchParams(location.search).get("ch") === "v" ? "v" : "h";
 const S = { ctl: null, health: {}, pv: { layout: "full", sources: [], label: "" }, slot: 0, sources: [], D: { inputs: [], clips: [], guests: [], board: { items: [], hidden: [], muted: [] }, lib: null }, edit: false, macros: [], skew: 0 };
@@ -120,6 +120,22 @@ async function take() {
   if (!S.pv.sources?.length && !S.pv.graphic) return toast("Put something in preview first.", true);
   const scene = { ...S.pv, label: S.pv.label || "PCR" };
   await cmd("take", { scene });
+}
+
+/* ---------- the Producer Agent's suggestions (only suggestions: PV loads one into preview) ---------- */
+async function loadSuggest() {
+  let d; try { d = await api(`/api/admin/tv/agent/suggest?ch=${ch}`); } catch { return; }
+  const box = $("#agSug"); if (!box) return;
+  box.hidden = !d.on; if (!d.on) return;
+  S.sug = d;
+  const at = t => digits(istClock(Date.parse(t), false));
+  $("#agSugBody").innerHTML = `${d.breaking ? `<p class="ag-sug-alert"><span class="tag amber">BREAKING WAITING</span> ${digits(d.breaking)} for the owner's approval</p>` : ""}
+    ${d.asks ? `<p class="muted" style="margin:0 0 6px;font-size:12px">${digits(d.asks)} question(s) wait for the owner: those stories stay off air.</p>` : ""}
+    ${d.note ? `<p class="muted" style="margin:0 0 6px;font-size:12px" data-no-tr>${esc(d.note)}</p>` : ""}
+    <ul class="ag-sug-list">${d.stories.map((x, i) => `<li><span>${x.tier === "lead" ? `<span class="tag red">LEAD</span> ` : ""}<b data-no-tr>${esc(x.title)}</b><small class="muted" data-no-tr>${esc(x.why)}</small></span><button class="btn sm green" type="button" data-sgs="${i}">PV</button></li>`).join("") || `<li class="muted">No story to suggest now.</li>`}
+    ${d.videos.map((v, i) => `<li><span><span class="tag">YOUTUBE ${at(v.at)}</span> <b data-no-tr>${esc(v.title)}</b><small class="muted">in the agent's wheel</small></span><button class="btn sm green" type="button" data-sgv="${i}">PV</button></li>`).join("")}</ul>`;
+  $$("[data-sgs]").forEach(b => b.onclick = () => { const x = S.sug.stories[Number(b.dataset.sgs)]; if (!x) return; S.pv = avoScene(x.story); S.slot = 0; updatePreview(); toast("In preview. TAKE to put it on air."); });
+  $$("[data-sgv]").forEach(b => b.onclick = () => { const v = S.sug.videos[Number(b.dataset.sgv)]; if (!v) return; S.pv = { layout: "full", sources: [{ kind: "yt", id: v.id, title: v.title }], label: v.title }; S.slot = 0; updatePreview(); toast("In preview. TAKE to put it on air."); });
 }
 
 /* ---------- the right side: rundown, graphics, delay ---------- */
@@ -268,6 +284,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
     </div><div class="tbar"><button class="btn red take" id="take" data-cmd="take">TAKE</button><button class="btn green auto" id="auto" data-cmd="auto">AUTO</button><p class="muted" style="max-width:150px;font-size:12px">TAKE puts preview on air. AUTO goes back to the rundown (or the running order).</p></div></div>
   </section><aside class="side">
     <div class="panel ap-panel"><button class="ap-switch" id="apSwitch" type="button"><i></i><span><b>AUTOPILOT</b><small id="apState">…</small></span></button></div>
+    <div class="panel ag-sug" id="agSug" hidden data-open><h2>Agent suggests <small class="muted">(load into preview, then TAKE)</small></h2><div id="agSugBody"></div></div>
     <div class="panel" data-open><h2>Breaking</h2><div class="stack"><div id="breakNow"></div><a class="btn red" href="/breaking.html">Breaking desk</a><a class="btn" href="/livefeed.html">LiveFeed desk</a><p class="muted" style="font-size:12px;margin:0">Breaking news goes out from the Breaking desk; the lives and the live split from the LiveFeed desk.</p></div></div>
     <div class="panel" data-open><h2>Rundown</h2><div id="rdTitle"></div><div class="countdown">—</div><p class="muted" id="rdLeft" style="text-align:center;margin:0 0 6px"></p>
       <div class="row" style="margin-bottom:6px"><button class="btn sm" id="rdPrev">◀ Prev (B)</button><button class="btn sm" id="rdNext">Next ▶ (N)</button><button class="btn sm" id="rdSkip">Skip (K)</button><button class="btn sm" id="rdAuto">Auto advance</button><button class="btn sm" id="rdStop">Stop</button><a class="btn sm" href="/producer.html">Producer</a></div><div class="rdlist"></div></div>
@@ -303,4 +320,5 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   document.addEventListener("keydown", onKey);
   pollHealth(); setInterval(pollHealth, 5000); setInterval(tickClock, 250);
   loadGuests(); setInterval(loadGuests, 5000);
+  loadSuggest(); setInterval(loadSuggest, 60000);
 })();

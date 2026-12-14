@@ -50,6 +50,7 @@ import m0048 from "../migrations/0048_epaper_langs.sql";
 import m0049 from "../migrations/0049_explainer_rotation.sql";
 import m0050 from "../migrations/0050_agent.sql";
 import m0051 from "../migrations/0051_agent_producer.sql";
+import m0052 from "../migrations/0052_agent_breaking.sql";
 import { handleExplainers, explainerForScreens } from "./explainer.js";
 import { libraryData, libraryPurge, libraryAvoKeep, libraryClear } from "./library.js";
 import m0037 from "../migrations/0037_hidden_langs.sql";
@@ -87,7 +88,8 @@ import { LANGS, PAGE_LANGS, isLang, localiseArticles, localisePage, PAGES, pageV
 import { mtReady, translateFields, translateBody } from "./mt.js";
 import { vapidKeys, createAlert, drainAlerts } from "./push.js";
 import { briefStep, briefState, briefPick, saveBriefRules, sendBrief, telegramConnect, telegramHook, ownerTelegram } from "./ownerbrief.js";
-import { agentStep, agentState, sheetEdit, saveAgentCfg, agentTelegram, answerAsk, agentPhotos, agentKill } from "./agent.js";
+import { agentStep, agentState, sheetEdit, saveAgentCfg, agentTelegram, answerAsk, agentPhotos, agentKill, onBreakingRelease, holdBreaking, breakingQueue, agentSuggest } from "./agent.js";
+import { agentCfg as agentCfgOf, agentLive as agentIsLive } from "./agentgate.js";
 import { renderPage, sitemap, sitemapPart, newsSitemap, robots, feed, PAGE_PATTERN, APP_ROUTES, epaperPage, tagNamesStep } from "./seo.js";
 
 const JSON_HEADERS = {
@@ -132,7 +134,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0020_oauth.sql", m0020], ["0021_rashtrix.sql", m0021], ["0022_tv.sql", m0022], ["0023_studio.sql", m0023], ["0024_tv_channels.sql", m0024], ["0025_tv_likes.sql", m0025], ["0026_tv_headline.sql", m0026], ["0027_og_cards.sql", m0027], ["0028_tv_vertical.sql", m0028], ["0029_bulletin_images.sql", m0029], ["0030_tv_keep.sql", m0030], ["0031_tv_cutins.sql", m0031], ["0032_avo.sql", m0032], ["0033_avo_manual.sql", m0033], ["0034_avo_pictures.sql", m0034], ["0035_tv_evergreen.sql", m0035], ["0036_avo_updates.sql", m0036], ["0037_hidden_langs.sql", m0037], ["0038_photo_checks.sql", m0038], ["0039_rundown_pcr.sql", m0039], ["0040_avo_bytes.sql", m0040], ["0041_programmes.sql", m0041], ["0042_ads.sql", m0042], ["0043_epaper.sql", m0043], ["0044_avo_extra.sql", m0044], ["0045_source_desk.sql", m0045], ["0046_library.sql", m0046], ["0047_explainers.sql", m0047], ["0048_epaper_langs.sql", m0048], ["0049_explainer_rotation.sql", m0049], ["0050_agent.sql", m0050], ["0051_agent_producer.sql", m0051]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0020_oauth.sql", m0020], ["0021_rashtrix.sql", m0021], ["0022_tv.sql", m0022], ["0023_studio.sql", m0023], ["0024_tv_channels.sql", m0024], ["0025_tv_likes.sql", m0025], ["0026_tv_headline.sql", m0026], ["0027_og_cards.sql", m0027], ["0028_tv_vertical.sql", m0028], ["0029_bulletin_images.sql", m0029], ["0030_tv_keep.sql", m0030], ["0031_tv_cutins.sql", m0031], ["0032_avo.sql", m0032], ["0033_avo_manual.sql", m0033], ["0034_avo_pictures.sql", m0034], ["0035_tv_evergreen.sql", m0035], ["0036_avo_updates.sql", m0036], ["0037_hidden_langs.sql", m0037], ["0038_photo_checks.sql", m0038], ["0039_rundown_pcr.sql", m0039], ["0040_avo_bytes.sql", m0040], ["0041_programmes.sql", m0041], ["0042_ads.sql", m0042], ["0043_epaper.sql", m0043], ["0044_avo_extra.sql", m0044], ["0045_source_desk.sql", m0045], ["0046_library.sql", m0046], ["0047_explainers.sql", m0047], ["0048_epaper_langs.sql", m0048], ["0049_explainer_rotation.sql", m0049], ["0050_agent.sql", m0050], ["0051_agent_producer.sql", m0051], ["0052_agent_breaking.sql", m0052]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -303,6 +305,36 @@ async function uniqueSlug(env, table, wanted, exceptId = null) {
   }
   return `${base.slice(0, 70)}-${randomId().slice(0, 8)}`;
 }
+// A breaking going out on the desk's channels: the card on each, one AVO story (not for a breaking
+// played again from the log), the desk's log and the audit. The agent's approved breaking comes here too.
+async function sendBreaking(env, user, b, chs) {
+  const by = user.display_name || user.email || "desk";
+  let br = null;
+  for (const ch of chs) { br = await setBreaking(env, ch, b); await ctlCommand(env, ch, "breaking", br ? br : { clear: true }, by, "breaking").catch(() => {}); }
+  const avoId = br && !b.replay ? await avoFromBreaking(env, br).catch(() => "") : "";
+  await deskLog(env, { act: br ? "breaking" : "clear", replay: !!b.replay, lines: br?.lines || [], mediaObj: br?.media || null, music: b.music !== false, text: br ? br.lines.join(" · ") : "", media: br?.media?.kind || "", channels: chs, seconds: br?.seconds || 0, by, at: new Date().toISOString(), avoId: avoId || "" });
+  await audit(env, user, br ? "tv.breaking" : "tv.breaking.clear", "tv", chs.join(","), br || {});
+  return br;
+}
+// While the Producer Agent runs the screens, a new breaking from anyone but the owner waits for the
+// owner's yes (agent setting "breaking": "ask"). Clearing a card and playing one again from the log
+// go at once. The answer comes back through answerAsk (Telegram, the owner's page or the panel).
+async function breakingHold(env, user, b, chs) {
+  if (b.replay || isOwner(env, user)) return null;
+  const lines = (Array.isArray(b.lines) ? b.lines : [b.text]).map(x => String(x || "").trim()).filter(Boolean);
+  if (!lines.length) return null;
+  const cfg = await agentCfgOf(env);
+  if (!agentIsLive(cfg) || cfg.breaking !== "ask") return null;
+  const by = user.display_name || user.email;
+  const id = await holdBreaking(env, { body: { ...b, replay: false }, channels: chs, by: { id: user.id, name: by } });
+  return json({ ok: true, pending: true, ask: id || "" });
+}
+onBreakingRelease(async (env, d, answeredBy) => {
+  const u = d.by && typeof d.by === "object" ? d.by : { id: "", name: String(d.by || "desk") };
+  const user = { id: u.id || "agent", display_name: `${u.name} (approved: ${answeredBy})` };
+  await sendBreaking(env, user, d.body || {}, (d.channels || []).filter(c => CHANNELS.includes(c)));
+  clearTvCache();
+});
 async function audit(env, user, action, type, id, details) {
   await env.DB.prepare("INSERT INTO audit_log (id,actor_id,action,target_type,target_id,details) VALUES (?,?,?,?,?,?)").bind(randomId(), user.id, action, type, id, JSON.stringify(details || {})).run();
 }
@@ -1007,7 +1039,7 @@ async function api(request, env, ctx) {
     try {
       if (url.pathname === "/api/owner/agent/sheet" && request.method === "POST") { const a = await sheetEdit(env, b); clearTvCache(); return out({ ok: true, active: a }); }
       if (url.pathname === "/api/owner/agent/settings" && request.method === "POST") { const c = await saveAgentCfg(env, b); await audit(env, user, "owner.agent", "settings", "agent:cfg", { on: c.on, caps: c.caps, mode: c.mode, brain: c.brain, budget: c.budget }); clearTvCache(); return out({ ok: true }); }
-      if (url.pathname === "/api/owner/agent/ask" && request.method === "POST") { const ok = await answerAsk(env, b.id, !!b.yes, user.display_name || user.email || "owner"); if (!ok) return err("That question was already answered.", 409); await audit(env, user, "owner.agent", "ask", String(b.id), { yes: !!b.yes }); clearTvCache(); return out({ ok: true }); }
+      if (url.pathname === "/api/owner/agent/ask" && request.method === "POST") { const ok = await answerAsk(env, b.id, !!b.yes, user.display_name || user.email || "owner"); if (!ok) return err("That question was already answered.", 409); if (ok === "stale") return err("That breaking is over an hour old. It was not sent.", 409); await audit(env, user, "owner.agent", "ask", String(b.id), { yes: !!b.yes }); clearTvCache(); return out({ ok: true }); }
       if (url.pathname === "/api/owner/agent/photos" && request.method === "POST") return out({ ok: true, photos: await agentPhotos(env, b, user.display_name || user.email || "") });
       if (url.pathname === "/api/owner/agent/kill" && request.method === "POST") { await agentKill(env, !!b.on); await audit(env, user, "owner.agent", "kill", "agent:cfg", { on: !!b.on }); clearTvCache(); return out({ ok: true }); }
     } catch (e) { return err(e.message || "Failed.", 400); }
@@ -1535,6 +1567,8 @@ async function api(request, env, ctx) {
         return json({ channels: { h, v }, sources, counts, promos: cards, usage, ready: ytReady(env) }, 200, { "cache-control": "no-store" });
       }
       const [first, second, third] = parts;
+      // The Producer Agent's suggestions for the PCR (pcr.html): stories ready for air, its videos.
+      if (first === "agent" && second === "suggest" && request.method === "GET") return json(await agentSuggest(env, url.searchParams.get("ch") === "v" ? "v" : "h"), 200, { "cache-control": "no-store" });
       // The AVO engine's log for the producer: stories, their state and every airing.
       // The stories that can be sent to the AVO engine: the newest published ones (a search finds older).
       if (first === "avo" && second === "stories" && request.method === "GET") {
@@ -1549,15 +1583,9 @@ async function api(request, env, ctx) {
       if (first === "desk" && second === "breaking" && request.method === "POST") {
         const chs = (Array.isArray(b.channels) ? b.channels : CHANNELS).filter(c => CHANNELS.includes(c));
         if (!chs.length) return err("Choose a channel.");
-        let br = null;
-        try { for (const ch of chs) { br = await setBreaking(env, ch, b); await ctlCommand(env, ch, "breaking", br ? br : { clear: true }, user.display_name || user.email, "breaking").catch(() => {}); } }
-        catch (e) { return err(e.message); }
-        // One AVO story for the breaking (not one per channel), and the desk's log.
-        // (a breaking played again from the log is not made into a second AVO story)
-        const avoId = br && !b.replay ? await avoFromBreaking(env, br).catch(() => "") : "";
-        await deskLog(env, { act: br ? "breaking" : "clear", replay: !!b.replay, lines: br?.lines || [], mediaObj: br?.media || null, music: b.music !== false, text: br ? br.lines.join(" · ") : "", media: br?.media?.kind || "", channels: chs, seconds: br?.seconds || 0, by: user.display_name || user.email, at: new Date().toISOString(), avoId: avoId || "" });
-        await audit(env, user, br ? "tv.breaking" : "tv.breaking.clear", "tv", chs.join(","), br || {});
-        return done({ ok: true, breaking: br });
+        const held = await breakingHold(env, user, b, chs);
+        if (held) return held;
+        try { return done({ ok: true, breaking: await sendBreaking(env, user, b, chs) }); } catch (e) { return err(e.message); }
       }
       // "Clear" on the Breaking desk: the log empties (the last 45 minutes stay: what is on air now).
       if (first === "desk" && second === "log" && request.method === "DELETE") {
@@ -1635,7 +1663,7 @@ async function api(request, env, ctx) {
         if (second === "cutins" && third && request.method === "PUT") { await env.DB.prepare("UPDATE tv_cutins SET active=? WHERE id=? AND channel=?").bind(b.active ? 1 : 0, third, first).run(); await audit(env, user, "tv.cutin.active", "tv", first, { id: third, active: !!b.active }); return done(); }
         if (second === "cutins" && third && request.method === "DELETE") { await env.DB.prepare("DELETE FROM tv_cutins WHERE id=? AND channel=?").bind(third, first).run(); await audit(env, user, "tv.cutin.delete", "tv", first, { id: third }); return done(); }
         if (second === "key" && request.method === "POST") { const key = await newOutputKey(env, first); await audit(env, user, "tv.key", "tv", first, {}); return done({ ok: true, key }); }
-        if (second === "breaking" && request.method === "POST") { const br = await setBreaking(env, first, b); if (br) await avoFromBreaking(env, br).catch(() => {}); await ctlCommand(env, first, "breaking", br ? br : { clear: true }, user.display_name || user.email, "breaking").catch(() => {}); await audit(env, user, br ? "tv.breaking" : "tv.breaking.clear", "tv", first, br || {}); return done({ ok: true, breaking: br }); }
+        if (second === "breaking" && request.method === "POST") { const held = await breakingHold(env, user, b, [first]); if (held) return held; const br = await setBreaking(env, first, b); if (br) await avoFromBreaking(env, br).catch(() => {}); await ctlCommand(env, first, "breaking", br ? br : { clear: true }, user.display_name || user.email, "breaking").catch(() => {}); await audit(env, user, br ? "tv.breaking" : "tv.breaking.clear", "tv", first, br || {}); return done({ ok: true, breaking: br }); }
         if (second === "items" && request.method === "GET") {
           const { results } = await env.DB.prepare("SELECT i.yt_id AS ytId,i.title,i.duration,i.thumb,i.published_at AS publishedAt,i.excluded,i.keep,i.evergreen,i.playable,s.title AS source FROM tv_items i LEFT JOIN tv_sources s ON s.id=i.source_id WHERE i.channel=? ORDER BY i.published_at DESC LIMIT 400").bind(first).all();
           return json({ items: results }, 200, { "cache-control": "no-store" });
@@ -2296,7 +2324,8 @@ async function breakingDesk(env) {
     env.DB.prepare("SELECT id, channel, yt_id, title, live_now, on_air, live_video, last_error, last_refresh FROM tv_sources WHERE kind='live' AND active=1 ORDER BY created_at DESC").all().then(r => r.results).catch(() => []),
     tvSettings(env, "h"), tvSettings(env, "v"), deskSettings(env, "tv:bigbreak", null)]);
   const cur = s => s.breaking && Date.now() - Date.parse(s.breaking.at) < ((s.breaking.total || s.breaking.seconds) + 90) * 1000 ? s.breaking : null;
-  return { desk, log, lives, breaking: { h: cur(h), v: cur(v) }, bigBreak };
+  const waiting = await breakingQueue(env).catch(() => []);
+  return { desk, log, lives, breaking: { h: cur(h), v: cur(v) }, bigBreak, waiting };
 }
 async function saveLiveDesk(env, b, user) {
   const d = await liveDesk(env);

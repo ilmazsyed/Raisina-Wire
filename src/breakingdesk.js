@@ -44,11 +44,20 @@ async function uploadVideo(file, bar) {
   finally { setTimeout(() => { bar.hidden = true; }, 800); }
 }
 
+// While the Producer Agent runs the screens, a breaking from the desk waits for the owner's yes
+// (an hour at most). The desk sees each one and what became of it.
+function waitingHTML(list = []) {
+  if (!list.length) return "";
+  const st = x => x.status === "open" ? `<span class="tag amber">WAITING FOR THE OWNER</span>`
+    : x.status === "yes" ? `<span class="tag green">APPROVED · SENT</span>` : `<span class="tag">${/lapsed/.test(x.answeredBy || "") ? "NO ANSWER IN AN HOUR" : "NOT APPROVED"}</span>`;
+  return `<div class="bd-wait"><b>Breaking waiting for approval</b><ul>${list.map(x => `<li>${st(x)} <b data-no-tr>${esc(x.title)}</b> <small class="muted">${when(String(x.at).includes("T") ? x.at : `${String(x.at).replace(" ", "T")}Z`)}</small></li>`).join("")}</ul></div>`;
+}
 function drawBreak() {
   const d = S.d, on = Object.entries(d.breaking || {}).filter(([, b]) => b);
   const keep = $("#bH") ? { h: $("#bH").checked, v: $("#bV").checked, m: $("#bMusic").checked, sec: $("#bSec").value, link: $("#bLink").value } : null;
   $(".bd-break").innerHTML = `<h2>Break in now</h2>
     ${on.length ? `<div class="bd-onair"><span class="tag red">BREAKING ON AIR</span>${on.map(([ch, b]) => `<span><b data-no-tr>${esc(b.text)}</b> <small class="muted">${CH[ch]} · ${when(b.at)}</small></span>`).join("")}</div>` : ""}
+    ${waitingHTML(d.waiting)}
     <div class="bd-lines">${S.lines.map((t, i) => `<label class="bd-line"><span>${digits(i + 1)}</span><textarea rows="2" maxlength="160" data-bl="${i}" data-no-tr placeholder="${i ? "পরের লাইন (ঐচ্ছিক)" : "ব্রেকিং শিরোনাম লিখুন"}">${esc(t)}</textarea>${i ? `<button class="btn sm" type="button" data-blrm="${i}" aria-label="Remove">✕</button>` : ""}</label>`).join("")}</div>
     <div class="row" style="flex-wrap:wrap">${S.lines.length < 5 ? `<button class="btn sm" type="button" id="bAdd">+ Add a line</button>` : ""}<small class="muted">${digits(S.lines.length)} / ${digits(5)} lines · read back to back, each for the seconds chosen</small></div>
     <div class="bd-media"><b>Picture or video (optional)</b>
@@ -105,7 +114,7 @@ function drawBreak() {
     if (!lines.length) return toast("Write the breaking headline.", true);
     if (!chs.length) return toast("Choose a channel.", true);
     if (!confirm("Break in on every screen now?")) return;
-    try { await api("/api/admin/tv/desk/breaking", { method: "POST", body: { lines, text: lines[0], seconds: Number($("#bSec").value), music: $("#bMusic").checked, channels: chs, media: S.media } }); toast("Breaking news is going out to every screen."); S.lines = [""]; S.media = null; load(); } catch (e) { fail(e); }
+    try { const r = await api("/api/admin/tv/desk/breaking", { method: "POST", body: { lines, text: lines[0], seconds: Number($("#bSec").value), music: $("#bMusic").checked, channels: chs, media: S.media } }); toast(r.pending ? "Sent to the owner for approval. It goes out the moment they say yes." : "Breaking news is going out to every screen."); S.lines = [""]; S.media = null; load(); } catch (e) { fail(e); }
   };
   $("#bClear").onclick = async () => { const chs = chans(); if (!chs.length) return toast("Choose a channel.", true); try { await api("/api/admin/tv/desk/breaking", { method: "POST", body: { clear: true, channels: chs } }); toast("Cleared."); load(); } catch (e) { fail(e); } };
 }

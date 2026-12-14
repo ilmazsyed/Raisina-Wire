@@ -43,8 +43,8 @@ function draw() {
   <div class="grid2">
   <section class="panel"><h2>Questions for you ${open.length ? `<span class="tag red">${open.length}</span>` : ""}</h2>
     ${open.length ? open.map(a => `<div class="ag-ask"><div><span class="tag ${["caps", "lead"].includes(a.kind) ? "amber" : "red"}">${esc(a.kind)}</span> <b lang="bn">${esc(a.title)}</b></div><p lang="bn">${esc(a.why)}</p>
-      <small class="muted">${t(a.at)} · from ${esc(a.source)}${["caps", "lead"].includes(a.kind) ? "" : " · held off air until you answer"}</small>
-      <div class="row"><button class="btn sm green" data-yes="${a.id}" type="button">${a.kind === "caps" ? "Yes, raise it" : "Yes, it may air"}</button><button class="btn sm red" data-no="${a.id}" type="button">${a.kind === "caps" ? "No" : "No, keep it off"}</button></div></div>`).join("") : `<p class="muted">Nothing is waiting for you.</p>`}
+      <small class="muted">${t(a.at)} · from ${esc(a.source)}${["caps", "lead"].includes(a.kind) ? "" : a.kind === "breaking" ? " · goes out the moment you say yes (an hour at most)" : " · held off air until you answer"}</small>
+      <div class="row"><button class="btn sm green" data-yes="${a.id}" type="button">${a.kind === "caps" ? "Yes, raise it" : a.kind === "breaking" ? "Yes, send it now" : "Yes, it may air"}</button><button class="btn sm red" data-no="${a.id}" type="button">${a.kind === "caps" ? "No" : a.kind === "breaking" ? "No, don't send it" : "No, keep it off"}</button></div></div>`).join("") : `<p class="muted">Nothing is waiting for you.</p>`}
     ${done.length ? `<details><summary>Answered today (${done.length})</summary>${done.map(a => `<div class="ag-li"><span class="tag ${a.status === "yes" ? "green" : "red"}">${a.status}</span> <span lang="bn">${esc(a.title)}</span> <small class="muted">${esc(a.kind)} · ${t(a.answeredAt)} · ${esc(a.answeredBy)}</small></div>`).join("")}</details>` : ""}
   </section>
 
@@ -66,6 +66,7 @@ function draw() {
       <label>Alert again, unconfirmed news (minutes)<input type="number" min="5" max="720" name="wu" value="${c.wait.unconfirmed}"></label>
       <label>Alert again, other questions (minutes)<input type="number" min="5" max="720" name="wo" value="${c.wait.other}"></label>
       <label class="ag-chk"><input type="checkbox" name="videos" ${c.videos ? "checked" : ""}> Rashtrix YouTube videos at :05 and :20 of each half-hour</label>
+      <label class="ag-chk"><input type="checkbox" name="breaking" ${c.breaking !== "off" ? "checked" : ""}> Breaking from the desk waits for my yes (yours goes at once; no answer in an hour and it lapses)</label>
       <label class="ag-chk"><input type="checkbox" name="rw" ${c.rw.on ? "checked" : ""}> Read Raisina Wire's stories</label>
       <label>Raisina Wire address<input name="rwurl" value="${esc(c.rw.url)}"></label>
       <div><button class="btn green" type="submit">Save settings</button></div>
@@ -94,9 +95,13 @@ function draw() {
 
   <div class="grid2">
   <section class="panel"><h2>Raisina Wire</h2>
-    ${!c.rw.on ? `<p class="muted">Off.</p>` : !S.rw ? `<p class="muted">Not read yet.</p>` : `<p class="muted">Read ${t(S.rw.at)}${S.rw.error ? ` · <span class="tag amber">${esc(S.rw.error)}</span>` : ""}</p>
+    ${!c.rw.on ? `<p class="muted">Off.</p>` : !S.rw?.at ? `<p class="muted">Not read yet.</p>` : `<p class="muted">Read ${t(S.rw.at)}${S.rw.error ? ` · <span class="tag amber">${esc(S.rw.error)}</span>` : ""}</p>
       <h3>It leads with</h3>${S.rw.lead.map(a => `<div class="ag-li">${esc(a.title)} <small class="muted">${t(a.at)}</small></div>`).join("") || `<p class="muted">No stories in the last twelve hours.</p>`}
       ${S.rw.missing.length ? `<h3>Rashtrix has nothing on</h3>${S.rw.missing.map(a => `<div class="ag-li"><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a></div>`).join("")}` : ""}`}
+    <h3>Desk plan sent to Raisina Wire</h3>${!S.rw?.link ? `<p class="muted">Not linked. Set the secret RW_AGENT_TOKEN on Rashtrix and the same value as RASHTRIX_AGENT_TOKEN on Raisina Wire (README, step 17).</p>`
+      : !S.rw.push ? `<p class="muted">Linked. The first plan goes within fifteen minutes.</p>`
+      : S.rw.push.ok ? `<p class="muted">Sent ${t(S.rw.push.at)}: ${S.rw.push.leads} lead, ${S.rw.push.cover} to cover, ${S.rw.push.holds} held. Raisina Wire's editors see it on their admin page.</p>`
+      : `<p><span class="tag amber">Not sent</span> ${esc(S.rw.push.error)} <small class="muted">${t(S.rw.push.at)}</small></p>`}
   </section>
   <section class="panel"><h2>ABP Ananda and News18 Bangla</h2>
     ${S.trend.channels.map(ch => `<h3>${esc(ch.name)}</h3>${ch.items.slice(0, 4).map(x => `<div class="ag-li" lang="bn">${x.live ? `<span class="tag red">LIVE</span> ` : ""}${esc(x.title)} <small class="muted">${t(x.at)}</small></div>`).join("") || `<p class="muted">Nothing in the last three hours.</p>`}`).join("")}
@@ -120,7 +125,7 @@ function bind() {
   $$("[data-rm]").forEach(b => b.addEventListener("click", () => { if (confirm("Remove this file photo?")) act(() => api("/api/owner/agent/photos", { method: "POST", body: { remove: b.dataset.rm } }), "Removed."); }));
   $("#agCfg")?.addEventListener("submit", e => {
     e.preventDefault(); const f = new FormData(e.target);
-    act(() => api("/api/owner/agent/settings", { method: "POST", body: { mode: f.get("mode"), brain: f.get("brain"), budget: Number(f.get("budget")), wait: { unconfirmed: Number(f.get("wu")), other: Number(f.get("wo")) }, videos: !!f.get("videos"), rw: { on: !!f.get("rw"), url: f.get("rwurl") } } }), "Saved.");
+    act(() => api("/api/owner/agent/settings", { method: "POST", body: { mode: f.get("mode"), brain: f.get("brain"), budget: Number(f.get("budget")), wait: { unconfirmed: Number(f.get("wu")), other: Number(f.get("wo")) }, videos: !!f.get("videos"), breaking: f.get("breaking") ? "ask" : "off", rw: { on: !!f.get("rw"), url: f.get("rwurl") } } }), "Saved.");
   });
   $("#agPhoto")?.addEventListener("submit", e => {
     e.preventDefault(); const f = new FormData(e.target), file = f.get("file");

@@ -407,7 +407,14 @@ rest, whenever you are ready:
        (turn on auto-reload if wanted) → API Keys → **Create Key** →
        `npx wrangler secret put ANTHROPIC_API_KEY`; then choose *Claude Haiku* and a monthly budget
        on `/agent.html`. Over the budget it goes back to Mistral until the next month.
+    4. Optional, the desk plan for Raisina Wire (once Raisina Wire's own update with the plan link is
+       live): make a long random value (`openssl rand -hex 32`), then
+       `npx wrangler secret put RW_AGENT_TOKEN` here and, in Raisina Wire's project,
+       `npx wrangler secret put RASHTRIX_AGENT_TOKEN` with the same value. The panel shows when the
+       last plan went.
     Companion: `/api/companion/h/agent-off?token=…` is the kill switch (`agent-on` turns it back on).
+    While the agent runs the screens, breaking news from the desk waits for the owner's yes (an hour
+    at most); the switch is on `/agent.html`. The PCR shows the agent's suggestions under AUTOPILOT.
 
 Machine translation of English live coverage into Bengali and Hindi uses Cloudflare Workers AI
 (free daily allowance) through the `[ai]` binding; no key needed.

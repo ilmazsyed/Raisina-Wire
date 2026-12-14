@@ -246,10 +246,24 @@ region only if the voice reserve is ever needed.
   the owner's interval (10 minutes for unconfirmed news, 60 otherwise), three at most. Without AI,
   rules flag communal violence and possible naming of victims or minors. Autonomy: advise / approve
   / do (one setting for both channels). The kill switch: `/mybrief`, `/agent.html`, Companion
-  (`agent-off`, `agent-on`). The Calibrex panel is `/agent.html`. Not built: agent suggestions in
-  the PCR preview column, breaking news waiting for approval.
+  (`agent-off`, `agent-on`). The Calibrex panel is `/agent.html`.
+- **Breaking waits for the owner**: while the agent runs the screens (approve or do), a new breaking
+  from anyone but the owner is held as a question (`agent_asks` kind `breaking`, its lines, picture
+  and channels kept in `data`). The owner's yes on Telegram, `/mybrief` or `/agent.html` sends it at
+  once; no answer in an hour and it lapses (a yes after that does not send it). The owner's own
+  breaking, clearing a card and playing one again from the log go at once. The Breaking desk shows
+  what waits and what became of it. A switch on `/agent.html` turns this off.
+- **Agent suggests in the PCR**: a panel in the PCR's right-hand column (`/api/admin/tv/agent/suggest`)
+  lists up to five stories the agent ranks highest that are ready with voice and pictures and have
+  not aired in 45 minutes (with why: lead, live on ABP Ananda or News18 Bangla, the sheet's issues,
+  the AI's reason), and its YouTube videos in the next half-hour. PV loads one into preview; the
+  PCR decides and takes it. Nothing goes on air from the panel by itself.
 - **Step 4**: Raisina Wire is read through its public API (`/api/articles`) every 15 minutes: what
-  it leads with, and what Rashtrix has nothing on, in the panel and the shift reports. Nothing is
-  written to Raisina Wire: a scoped agent API on Raisina Wire's own branch line (`main`) is the
-  owner's call and a separate change there.
+  it leads with, and what Rashtrix has nothing on, in the panel and the shift reports. With the
+  secret `RW_AGENT_TOKEN`, every 15 minutes the agent also sends Raisina Wire a desk plan
+  (`POST /api/agent/plan`, Bearer token): Rashtrix's leads with the reason, the lead and major
+  stories Raisina Wire has nothing on, the stories held for the owner, and the AI's note. Raisina
+  Wire's side (the plan link and a box on its admin overview) is a change on its own branch line,
+  prepared separately and merged into `main` only by the owner. It is a plan for Raisina Wire's
+  editors: nothing is published there by the agent.
 - **Step 5**: the cost meter on `/agent.html` and `/mybrief`.

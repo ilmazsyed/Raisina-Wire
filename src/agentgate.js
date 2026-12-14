@@ -33,6 +33,9 @@ export const AGENT_DEFAULT = {
   wait: { unconfirmed: 10, other: 60 },
   // Rashtrix's own YouTube videos in each half-hour wheel (at :05 and :20).
   videos: true,
+  // Breaking news from the desk waits for the owner's yes while the agent runs the screens
+  // ("ask"), or goes out at once ("off"). The owner's own breaking always goes at once.
+  breaking: "ask",
   // Raisina Wire: its public stories, read to keep one story plan for the two brands.
   rw: { on: true, url: "https://raisinawire.calibrex.org" }
 };
@@ -52,7 +55,7 @@ export async function agentCfg(env) {
     return { ...AGENT_DEFAULT, ...r, on: r.on === true, caps, channels, match: Number(r.match) > 0.5 && Number(r.match) < 1 ? Number(r.match) : AGENT_DEFAULT.match,
       mode: MODES.includes(r.mode) ? r.mode : AGENT_DEFAULT.mode, brain: BRAINS.includes(r.brain) ? r.brain : AGENT_DEFAULT.brain,
       budget: Number(r.budget) >= 0 ? Number(r.budget) : AGENT_DEFAULT.budget, wait: { ...AGENT_DEFAULT.wait, ...(r.wait || {}) },
-      videos: r.videos !== false, rw: { ...AGENT_DEFAULT.rw, ...(r.rw || {}) } };
+      videos: r.videos !== false, breaking: r.breaking === "off" ? "off" : "ask", rw: { ...AGENT_DEFAULT.rw, ...(r.rw || {}) } };
   }).catch(() => ({ ...AGENT_DEFAULT }));
   memo = { at: Date.now(), v };
   return v;
