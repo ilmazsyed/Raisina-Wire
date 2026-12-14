@@ -43,10 +43,14 @@ export async function serveClip(request, env, ctx) {
     })().catch(() => {}).finally(() => setTimeout(() => caching.delete(key), 60e3)));
   }
   if (range && obj.range) {
-    // (R2 gives a range as {offset, length} or, for "bytes=-N", as {suffix: N}: the last N bytes.
-    //  Read as an offset of 0, a suffix range named the wrong bytes and the player stalled.)
-    const r = obj.range, offset = "suffix" in r ? Math.max(0, obj.size - r.suffix) : r.offset || 0;
-    const length = "suffix" in r ? obj.size - offset : r.length ?? obj.size - offset;
+    // (the bytes sent, worked out from the request's own Range header and the file's size, so the
+    //  header always names them correctly: "bytes=a-b", "bytes=a-" and "bytes=-N", the last N)
+    const m = /bytes=(\d*)-(\d*)/.exec(range) || [], size = obj.size, r = obj.range || {};
+    let offset, end;
+    if (m[1] === "" && m[2]) { const n = Math.min(size, +m[2]); offset = size - n; end = size - 1; }
+    else if (m[1] !== undefined && m[1] !== "") { offset = +m[1]; end = m[2] ? Math.min(+m[2], size - 1) : size - 1; }
+    else { offset = Number(r.offset) || 0; end = Number.isFinite(r.length) ? offset + r.length - 1 : size - 1; }
+    const length = end - offset + 1;
     h.set("content-range", `bytes ${offset}-${offset + length - 1}/${obj.size}`); h.set("content-length", String(length));
     return new Response(obj.body, { status: 206, headers: h });
   }
