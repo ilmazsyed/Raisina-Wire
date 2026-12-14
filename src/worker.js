@@ -139,15 +139,21 @@ let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
 }
+// (a new Worker instance used to make three queries in a row here before answering its first
+//  request; now one when every migration is in, and the story fingerprints are filled in after)
 async function migrate(db) {
-  await db.prepare("CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
-  const { results } = await db.prepare("SELECT name FROM d1_migrations").all();
+  let results;
+  try { ({ results } = await db.prepare("SELECT name FROM d1_migrations").all()); }
+  catch {
+    await db.prepare("CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+    ({ results } = await db.prepare("SELECT name FROM d1_migrations").all());
+  }
   const applied = new Set(results.map(r => r.name));
   for (const [name, sql] of MIGRATIONS) {
     if (applied.has(name)) continue;
     await db.batch([...sqlStatements(sql).map(q => db.prepare(q)), db.prepare("INSERT INTO d1_migrations (name) VALUES (?)").bind(name)]);
   }
-  await backfillTextHashes(db);
+  backfillTextHashes(db).catch(() => {});
 }
 // Stories saved before text fingerprints existed get one, so the control room can tell when the
 // original has changed since a translation was written.
@@ -158,7 +164,9 @@ async function backfillTextHashes(db) {
 async function ensureSchema(env) {
   if (!schemaReady) schemaReady = migrate(env.DB).catch(e => { schemaReady = null; throw e; });
   await schemaReady;
-  await refreshWriters(env);
+  // (the writers are read before the first answer; after that they are refreshed in the
+  //  background, so no request waits for them)
+  if (!writersAt) await refreshWriters(env); else refreshWriters(env).catch(() => {});
 }
 // Guest writers (control room → Writers) join the built-in ones; re-read every 30 seconds.
 let writersAt = 0;
@@ -253,11 +261,20 @@ async function currentUser(request, env) {
   const token = getCookie(request, "rw_session");
   if (!token) return null;
   const tokenHash = await sha256(token);
+  // (a desk asks for many things at once and every few seconds: the signed-in person is
+  //  remembered for 15 seconds, so each request does not wait for the database first)
+  const hit = SESS.get(tokenHash); if (hit && Date.now() - hit.at < 15e3) return hit.row;
   const row = await env.DB.prepare(
     "SELECT users.id, users.email, users.display_name, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.token_hash=? AND sessions.expires_at>?"
   ).bind(tokenHash, Math.floor(Date.now()/1000)).first();
+  if (SESS.size > 500) SESS.clear();
+  SESS.set(tokenHash, { at: Date.now(), row: row || null });
   return row || null;
 }
+// (cleared whenever a session ends or a role or password changes on this instance)
+const SESS = new Map();
+// (the control room's library, shared by the desks for 15 seconds: /api/admin/library)
+const LIB = { at: 0, p: null, gen: -1 }; let libGen = 0;
 // Addresses use Latin letters; a Bengali or Hindi headline gets a short "news-…" address unless one is given.
 function slugify(s) { return String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,90) || `news-${randomId().slice(0, 8)}`; }
 function allowedRoles(user, roles) { return user && roles.includes(user.role); }
@@ -546,6 +563,8 @@ async function api(request, env, ctx) {
   }
 
   if (!env.DB) return err("Database is not configured. Add a D1 binding before using account and publishing features.", 503);
+  // (any change made from the control room makes the shared library copy fresh: LIB)
+  if (request.method !== "GET" && url.pathname.startsWith("/api/admin/")) libGen++;
   try { await ensureSchema(env); } catch (e) { return err("The database could not be prepared. Try again shortly.", 503); }
 
   if (url.pathname === "/api/auth/register" && request.method === "POST") {
@@ -589,6 +608,7 @@ async function api(request, env, ctx) {
   if (url.pathname === "/api/auth/logout" && request.method === "POST") {
     const token = getCookie(request,"rw_session");
     if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha256(token)).run();
+    SESS.clear();
     return json({ ok:true },200,{ "set-cookie":cookie("rw_session","",0),"cache-control":"no-store" });
   }
 
@@ -634,6 +654,7 @@ async function api(request, env, ctx) {
       env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id),
       env.DB.prepare("DELETE FROM users WHERE id=?").bind(user.id)
     ]);
+    SESS.clear();
     return json({ ok: true }, 200, { "set-cookie": cookie("rw_session", "", 0), "cache-control": "no-store" });
   }
   if (url.pathname === "/api/auth/password" && request.method === "POST") {
@@ -650,6 +671,7 @@ async function api(request, env, ctx) {
     // Sign out other devices; keep this session.
     const token = getCookie(request, "rw_session");
     await env.DB.prepare("DELETE FROM sessions WHERE user_id=? AND token_hash<>?").bind(user.id, token ? await sha256(token) : "").run();
+    SESS.clear();
     return json({ ok: true }, 200, { "cache-control": "no-store" });
   }
 
@@ -1533,7 +1555,12 @@ async function api(request, env, ctx) {
     if (!isStaff(user)) return err("Editor access required.", 403);
     const parts = url.pathname.split("/").slice(4).map(decodeURIComponent);
     try {
-      if (!parts.length && request.method === "GET") return json(await libraryData(env), 200, { "cache-control": "no-store" });
+      // (the library is large and three desks ask for it: one copy serves every desk for 15 seconds;
+      //  any change to the library, or a new clip, AVO story or source, makes a fresh one)
+      if (!parts.length && request.method === "GET") {
+        if (!LIB.p || Date.now() - LIB.at > 15e3 || LIB.gen !== libGen) { LIB.at = Date.now(); LIB.gen = libGen; LIB.p = libraryData(env).catch(e => { LIB.p = null; throw e; }); }
+        return json(await LIB.p, 200, { "cache-control": "no-store" });
+      }
       // "Clear" on a desk: everything not kept and not still to air goes now.
       if (parts[0] === "clear" && request.method === "POST") {
         const b = await request.json().catch(() => ({}));
@@ -2070,7 +2097,7 @@ async function api(request, env, ctx) {
     const role=String(b.role||"member");
     if(!["member","premium","analyst","editor","admin"].includes(role)) return err("Invalid role.");
     if(id===user.id && role!=="admin") return err("You cannot remove your own administrator role.");
-    await env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(role,id).run();
+    await env.DB.prepare("UPDATE users SET role=? WHERE id=?").bind(role,id).run(); SESS.clear();
     await env.DB.prepare("INSERT INTO audit_log (id,actor_id,action,target_type,target_id,details) VALUES (?,?,?,?,?,?)").bind(randomId(),user.id,"member.role.update","user",id,JSON.stringify({role})).run();
     return json({ok:true},200,{"cache-control":"no-store"});
   }
@@ -2083,6 +2110,7 @@ async function api(request, env, ctx) {
     const m=await env.DB.prepare("SELECT id,email,display_name FROM users WHERE id=?").bind(id).first();
     if(!m) return err("Member not found.",404);
     if(id===user.id||isOwner(env,{email:m.email,role:"admin"})) return err("The owner's own account cannot be deleted.");
+    SESS.clear();
     await env.DB.batch([
       env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(id),
       env.DB.prepare("DELETE FROM push_subscriptions WHERE user_id=?").bind(id),

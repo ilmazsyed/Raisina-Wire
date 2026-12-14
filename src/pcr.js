@@ -318,7 +318,10 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $$("[data-split]").forEach(b => b.onclick = () => splitWithAir(b.dataset.split));
   setInterval(() => reloadSources().catch(() => {}), 60000);
   document.addEventListener("keydown", onKey);
-  pollHealth(); setInterval(pollHealth, 5000); setInterval(tickClock, 250);
-  loadGuests(); setInterval(loadGuests, 5000);
+  // (a hidden tab does not ask the server every five seconds; it catches up when shown again)
+  const seen = f => () => { if (!document.hidden) f(); };
+  pollHealth(); setInterval(seen(pollHealth), 5000); setInterval(seen(tickClock), 250);
+  loadGuests(); setInterval(seen(loadGuests), 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollHealth(); loadGuests(); } });
   loadSuggest(); setInterval(loadSuggest, 60000);
 })();
