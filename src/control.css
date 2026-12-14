@@ -628,6 +628,9 @@ dialog.src-add { width: min(760px, 96vw); }
 .ag-photos figcaption { font-size: 11px; }
 @media (max-width: 800px) { .ag-desk .grid2 { grid-template-columns: 1fr; } }
 
+/* Amy's avatar (public/brand/amy.svg) */
+.amy-av{border-radius:50%;flex:none;vertical-align:middle}
+.amy-title{display:flex;align-items:center;gap:12px}
 /* The Producer Agent's suggestions in the PCR */
 .ag-sug-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .ag-sug-list li{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:6px 8px;border:1px solid var(--line,#333);border-radius:8px}

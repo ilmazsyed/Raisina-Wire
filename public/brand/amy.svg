@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Amy, Bulletin Producer">
+<title>Amy · Bulletin Producer</title>
+<!-- Amy, the Rashtrix bulletin producer (the Producer Agent, src/agent.js). The badge is the
+     Calibrex mark exactly as public/partners/calibrex-mark.svg draws it (never redrawn). -->
+<defs>
+<radialGradient id="amy-bg" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#2a3f8f"/><stop offset=".6" stop-color="#16245a"/><stop offset="1" stop-color="#0a1233"/></radialGradient>
+<linearGradient id="amy-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset=".5" stop-color="#ff9933"/><stop offset="1" stop-color="#e8741a"/></linearGradient>
+<linearGradient id="amy-skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c6a0"/><stop offset="1" stop-color="#dfa77e"/></linearGradient>
+<linearGradient id="amy-hair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2418"/><stop offset="1" stop-color="#1c100a"/></linearGradient>
+<linearGradient id="amy-coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26357a"/><stop offset="1" stop-color="#121b47"/></linearGradient>
+<clipPath id="amy-clip"><circle cx="128" cy="128" r="118"/></clipPath>
+</defs>
+<circle cx="128" cy="128" r="126" fill="url(#amy-ring)"/>
+<circle cx="128" cy="128" r="118" fill="url(#amy-bg)"/>
+<g clip-path="url(#amy-clip)">
+  <!-- soft studio light -->
+  <circle cx="128" cy="96" r="78" fill="#5b7cff" opacity=".18"/>
+  <!-- hair, behind -->
+  <path d="M72 112c0-40 25-66 56-66s56 26 56 66v58c0 10-8 16-18 16H90c-10 0-18-6-18-16z" fill="url(#amy-hair)"/>
+  <!-- shoulders: navy blazer, white shirt, saffron scarf -->
+  <path d="M40 256c4-46 38-70 88-70s84 24 88 70z" fill="url(#amy-coat)"/>
+  <path d="M106 190l22 34 22-34c-7-3-14-4-22-4s-15 1-22 4z" fill="#eef1f6"/>
+  <path d="M108 192c6 10 13 18 20 22 7-4 14-12 20-22l6 4c-7 13-16 22-26 27-10-5-19-14-26-27z" fill="#ff9933"/>
+  <!-- neck and face -->
+  <path d="M114 160h28v30c-8 6-20 6-28 0z" fill="#dfa77e"/>
+  <ellipse cx="128" cy="122" rx="38" ry="44" fill="url(#amy-skin)"/>
+  <!-- fringe -->
+  <path d="M90 116c2-34 18-52 38-52 22 0 38 16 40 46-14-2-30-12-38-26-8 16-24 28-40 32z" fill="url(#amy-hair)"/>
+  <!-- eyes, brows, smile -->
+  <path d="M106 116c4-3 10-3 14 0" stroke="#2a1a12" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M136 116c4-3 10-3 14 0" stroke="#2a1a12" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="113" cy="126" r="4.2" fill="#2a1a12"/><circle cx="143" cy="126" r="4.2" fill="#2a1a12"/>
+  <circle cx="114.4" cy="124.6" r="1.3" fill="#fff"/><circle cx="144.4" cy="124.6" r="1.3" fill="#fff"/>
+  <path d="M117 146c7 6 15 6 22 0" stroke="#a5524a" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <circle cx="104" cy="140" r="6" fill="#e8907a" opacity=".35"/><circle cx="152" cy="140" r="6" fill="#e8907a" opacity=".35"/>
+  <!-- broadcast headset: band, ear cups, mic boom -->
+  <path d="M84 122c0-34 20-58 44-58s44 24 44 58" stroke="#0b1020" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <rect x="76" y="112" width="16" height="28" rx="7" fill="#0b1020"/>
+  <rect x="164" y="112" width="16" height="28" rx="7" fill="#0b1020"/>
+  <rect x="79" y="117" width="10" height="18" rx="4" fill="#ff9933"/>
+  <rect x="167" y="117" width="10" height="18" rx="4" fill="#ff9933"/>
+  <path d="M86 138c2 16 14 24 30 24" stroke="#0b1020" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <rect x="113" y="157" width="12" height="8" rx="4" fill="#ff9933"/>
+  <!-- on-air tally -->
+  <circle cx="200" cy="64" r="9" fill="#e53935"/><circle cx="200" cy="64" r="14" fill="none" stroke="#e53935" stroke-opacity=".45" stroke-width="3"/>
+</g>
+<!-- the Calibrex mark, as public/partners/calibrex-mark.svg draws it -->
+<circle cx="200" cy="200" r="40" fill="#05070d" stroke="#ffffff" stroke-width="4"/>
+<svg x="166" y="166" width="68" height="68" viewBox="9 9 46 46">
+<defs>
+<linearGradient id="cm-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#121a2c"/><stop offset="1" stop-color="#05070d"/></linearGradient>
+<linearGradient id="cm-sa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset=".55" stop-color="#ff9933"/><stop offset="1" stop-color="#e8741a"/></linearGradient>
+<linearGradient id="cm-wh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef1f6"/><stop offset="1" stop-color="#c9d1dd"/></linearGradient>
+<linearGradient id="cm-gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3cb043"/><stop offset="1" stop-color="#138808"/></linearGradient>
+<radialGradient id="cm-nv" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#5b7cff"/><stop offset=".55" stop-color="#1f3a9e"/><stop offset="1" stop-color="#0b1a5c"/></radialGradient>
+</defs>
+<g fill="none" stroke-width="4.5">
+<path d="M47.01 45.52A20.2 20.2 0 1 1 47.01 18.48" stroke="url(#cm-sa)"/>
+<path d="M43.44 42.30A15.4 15.4 0 1 1 43.44 21.70" stroke="url(#cm-wh)"/>
+<path d="M39.88 39.09A10.6 10.6 0 1 1 39.88 24.91" stroke="url(#cm-gr)"/>
+</g>
+<circle cx="32" cy="32" r="3.6" fill="url(#cm-nv)"/>
+<circle cx="32" cy="32" r="5.6" fill="none" stroke="#5b7cff" stroke-opacity=".35" stroke-width=".6"/>
+</svg>
+</svg>

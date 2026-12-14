@@ -34,8 +34,8 @@ function draw() {
   $("main").innerHTML = `<div class="ag-desk">
   <section class="panel ag-top">
     <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
-      <div><h2 style="margin:0">Producer Agent</h2><b class="${c.on ? "ag-on" : "ag-off"}">${c.on ? "ON" : "OFF"}</b> · ${esc(MODE[c.mode])} · thinking with <b>${esc(BRAIN[b.now])}</b>${b.now !== c.brain ? ` <span class="tag amber">${esc(BRAIN[c.brain])} unavailable</span>` : ""}</div>
-      ${c.on ? `<button class="btn red ag-kill" id="agKill" type="button">KILL SWITCH · turn the agent off</button>` : `<button class="btn green" id="agOn" type="button">Turn the agent on</button>`}
+      <div class="amy-title"><img class="amy-av" src="/brand/amy.svg" alt="" width="56" height="56"><div><h2 style="margin:0">Amy <small class="muted">· Bulletin Producer</small></h2><b class="${c.on ? "ag-on" : "ag-off"}">${c.on ? "ON" : "OFF"}</b> · ${esc(MODE[c.mode])} · thinking with <b>${esc(BRAIN[b.now])}</b>${b.now !== c.brain ? ` <span class="tag amber">${esc(BRAIN[c.brain])} unavailable</span>` : ""}</div></div>
+      ${c.on ? `<button class="btn red ag-kill" id="agKill" type="button">KILL SWITCH · turn Amy off</button>` : `<button class="btn green" id="agOn" type="button">Turn Amy on</button>`}
     </div>
     <p class="muted" style="margin:6px 0 0">${esc(MODE_NOTE[c.mode])} Off: the channel goes back to the desk's own rules at once.</p>
   </section>
@@ -118,7 +118,7 @@ function draw() {
 const reload = async () => { [S, { photos: P }] = await Promise.all([api("/api/owner/agent"), api("/api/owner/agent/photos")]); draw(); };
 const act = (fn, msg) => fn().then(() => { if (msg) toast(msg); return reload(); }).catch(fail);
 function bind() {
-  $("#agKill")?.addEventListener("click", () => { if (confirm("Turn the Producer Agent off now? The channel goes back to the desk's own rules.")) act(() => api("/api/owner/agent/kill", { method: "POST", body: { on: false } }), "The agent is off."); });
+  $("#agKill")?.addEventListener("click", () => { if (confirm("Turn Amy off now? The channel goes back to the desk's own rules.")) act(() => api("/api/owner/agent/kill", { method: "POST", body: { on: false } }), "Amy is off."); });
   $("#agOn")?.addEventListener("click", () => act(() => api("/api/owner/agent/kill", { method: "POST", body: { on: true } }), "The agent is on."));
   $$("[data-yes]").forEach(b => b.addEventListener("click", () => act(() => api("/api/owner/agent/ask", { method: "POST", body: { id: b.dataset.yes, yes: true } }), "Answered: yes.")));
   $$("[data-no]").forEach(b => b.addEventListener("click", () => act(() => api("/api/owner/agent/ask", { method: "POST", body: { id: b.dataset.no, yes: false } }), "Answered: no. It stays off air.")));
@@ -134,9 +134,9 @@ function bind() {
 }
 
 (async () => {
-  const me = await shell("Producer Agent");
+  const me = await shell("Amy – Bulletin Producer");
   if (!me) return;
-  if (!me.owner) { $("main").innerHTML = `<div class="cr-denied"><h2>Owner only</h2><p>The Producer Agent panel is for the owner.</p></div>`; return; }
+  if (!me.owner) { $("main").innerHTML = `<div class="cr-denied"><h2>Owner only</h2><p>Amy's panel is for the owner.</p></div>`; return; }
   await reload().catch(fail);
   setInterval(() => { if (!document.hidden && !$("main :focus")) reload().catch(() => {}); }, 60000);
 })();

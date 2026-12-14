@@ -1326,6 +1326,7 @@ export default {
   "With sound": "শব্দসহ",
   // The Producer Agent on /mybrief.
   "Producer Agent": "প্রযোজক এজেন্ট",
+  "Amy – Bulletin Producer": "অ্যামি – বুলেটিন প্রযোজক",
   "On": "চালু",
   "Off": "বন্ধ",
   "Turn the agent off": "এজেন্ট বন্ধ করুন",
