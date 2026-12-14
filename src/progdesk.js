@@ -20,7 +20,7 @@ function draw() {
   const days = [...new Set(L.map(p => dayOf(p.slot)))];
   const today = dayOf(new Date().toISOString());
   $("main").innerHTML = `<section class="panel pd">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2>Segment &amp; bulletin desk <small class="muted">(${S.archived ? "archived" : "today and yesterday"} · ${digits(L.length)})</small></h2><button class="btn sm" id="pdR">Refresh</button></div>
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2>Segment &amp; bulletin desk <small class="muted">(${S.archived ? "archived" : "today and yesterday"} · ${digits(L.length)})</small></h2><span class="row" style="gap:6px"><button class="btn sm" id="pdR">Refresh</button>${S.archived || !L.length ? "" : `<button class="btn sm red" id="pdClear" title="Archive everything in this list (kept, out of the list)">Clear</button>`}</span></div>
     <div class="row ad-filters" style="flex-wrap:wrap;gap:6px">${[["all", "All"], ["headlines", "Headlines"], ["bulletin", "News bulletins"], ["segment", "Segments"]].map(([k, l]) => `<button type="button" class="btn sm ${S.tab === k ? "on" : ""}" data-tab="${k}"><span>${l}</span> <small data-no-tr>${digits(S.list.filter(p => k === "all" || p.kind === k).length)}</small></button>`).join("")}
       <button type="button" class="btn sm ${S.archived ? "on" : ""}" id="pdA">${S.archived ? "Back to today and yesterday" : "Archived"}</button></div>
     <p class="muted" style="margin:0">Every bulletin and segment the channels air is recorded here with its stories. Edit one, play it again at once, archive it (kept, out of this list) or delete it. A story whose words are edited is read without its recorded voice.</p>
@@ -28,6 +28,8 @@ function draw() {
       <div class="pd-list">${L.filter(p => dayOf(p.slot) === d).map(card).join("")}</div>`).join("") || `<p class="muted">${S.archived ? "Nothing archived." : "Nothing recorded yet. Bulletins and segments are recorded as the broadcast output airs them."}</p>`}
   </section>`;
   $("#pdR").onclick = load;
+  $("#pdClear")?.addEventListener("click", async () => { if (!confirm(`Clear the list? The ${L.length} shown are archived: kept (under Archived), out of this list.`)) return;
+    try { for (const p of L) await api(`/api/admin/progs/${p.id}/archive`, { method: "POST", body: { on: true } }); toast("List cleared (archived)."); load(); } catch (e) { fail(e); } });
   $("#pdA").onclick = () => { S.archived = !S.archived; S.open = null; S.edit = null; load(); };
   $$("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; draw(); });
   $$("[data-open]").forEach(b => b.onclick = () => { S.open = S.open === b.dataset.open ? null : b.dataset.open; S.edit = null; draw(); });

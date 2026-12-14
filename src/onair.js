@@ -3,20 +3,63 @@
 // screen, sponsors for the ad box with the proof-of-play report, and the audit log report.
 import { shell, api, toast, fail, esc, $, $$, istDay, printDoc } from "./crshell.js";
 import { digits } from "./i18n.js";
+import { loadSourceData, buildSourceList, sourceTile, addSourceDialog, removeSource, clearSources, toggleMute, splitScene } from "./pcrsrc.js";
 
-const TABS = { polls: "Polls", results: "Results", comments: "Comments", sponsors: "Sponsors", reports: "Reports" };
-let tab = new URLSearchParams(location.search).get("tab") || "polls";
+const TABS = { switcher: "Switcher", polls: "Polls", results: "Results", comments: "Comments", sponsors: "Sponsors", reports: "Reports" };
+let tab = new URLSearchParams(location.search).get("tab") || "switcher";
 const CH = { h: "Rashtrix TV", v: "Rashtrix Shorts" };
 const ctl = (ch, cmd, args) => api(`/api/ctl/${ch}/cmd`, { method: "POST", body: { cmd, args } });
 const chButtons = (attr, id, label) => Object.entries(CH).map(([c, n]) => `<button class="btn sm" data-${attr}="${id}" data-ch="${c}">${label} · ${n}</button>`).join("");
 
+let program = null, sw = null;
 async function draw() {
+  program?.destroy?.(); program = null; if (sw) { clearInterval(sw.timer); sw = null; }
   $("main").innerHTML = `<div style="padding:12px" class="stack"><div class="row">${Object.entries(TABS).map(([k, n]) => `<button class="btn ${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div><div id="body" class="stack"></div></div>`;
   $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; history.replaceState(null, "", `?tab=${tab}`); draw(); });
   try { await VIEWS[tab]($("#body")); } catch (e) { fail(e); }
 }
 
 const VIEWS = {
+  // The switcher: what is on air, the channel's source grid (the PCR's, src/pcrsrc.js) and quick
+  // takes: a source full screen, or split with what is on air, with its sound or muted.
+  async switcher(el) {
+    const ch = new URLSearchParams(location.search).get("ch") === "v" ? "v" : "h";
+    const st = sw = { ch, D: await loadSourceData(ch), sel: -1, edit: false, ctl: null, list: [], timer: 0 };
+    el.innerHTML = `<div class="panel"><div class="row" style="justify-content:space-between;flex-wrap:wrap">${Object.entries(CH).map(([c, n]) => `<a class="btn sm ${c === ch ? "on" : ""}" href="?tab=switcher&ch=${c}">${n}</a>`).join("")}<span id="swMode" class="muted"></span><a class="btn sm" href="/pcr.html?ch=${ch}">Open the PCR</a></div></div>
+      <div class="sw-grid"><div class="panel"><h2>On air</h2><div class="mon pg"><div class="host" id="swPg" data-no-tr></div></div>
+        <div class="stack" style="margin-top:8px"><div id="swSel" class="muted">Choose a source below.</div>
+        <div class="row"><label class="chk inl"><input type="radio" name="swSnd" value="on" checked> With its sound</label><label class="chk inl"><input type="radio" name="swSnd" value="off"> Muted</label></div>
+        <div class="row"><button class="btn red" type="button" id="swFull">Full screen now</button><button class="btn green" type="button" id="swAuto">AUTO (back to the rundown)</button></div>
+        <div class="row"><span class="muted">Split with what is on air:</span><button class="btn sm" type="button" data-swsplit="2up">Two up</button><button class="btn sm" type="button" data-swsplit="pip">Picture in picture</button><button class="btn sm" type="button" data-swsplit="lband">L-band</button></div>
+        <p class="muted" style="font-size:12px;margin:0">A split keeps what is on air (and its sound) in the main window and puts the chosen source in the box. Muted, the chosen source plays silent.</p></div></div>
+      <div class="panel"><h2>Sources</h2><div class="row src-tools"><button class="btn sm green" id="swAdd" type="button">+ Add sources</button><button class="btn sm" id="swEdit" type="button">Remove sources</button><button class="btn sm red" id="swClear" type="button">Clear grid</button></div><div class="sources sw-sources"></div></div></div>`;
+    const [{ mountTV }] = await Promise.all([import("./engine.js"), import("./tv.css")]);
+    program = mountTV($("#swPg"), { channel: ch, mode: "program", muted: true, onState: c => { st.ctl = c; $("#swMode").innerHTML = c.standby?.on ? `<span class="tag amber">STANDBY</span>` : c.mode === "manual" ? `<span class="tag red">PCR take on air</span>` : c.rundown ? `<span class="tag green">Rundown</span>` : `<span class="tag">Running order</span>`; } });
+    const onAir = () => { const c = st.ctl; if (!c) return null; if (c.mode === "manual" && c.program) return c.program; const r = c.rundown; return r?.items[r.index]?.scene || { layout: "full", sources: [{ kind: "continuity" }] }; };
+    const muted = () => $("[name=swSnd]:checked")?.value === "off";
+    const drawGrid = () => {
+      st.list = buildSourceList(st.D);
+      $(".sw-sources").innerHTML = st.list.map((s, i) => sourceTile(s, i, { pv: i === st.sel, edit: st.edit })).join("");
+      $$(".sw-sources .srcbtn").forEach(b => b.onclick = e => { if (e.target.closest("[data-snd],[data-rm]")) return; st.sel = Number(b.dataset.i); const s = st.list[st.sel]; $("#swSel").innerHTML = `Chosen: <b data-no-tr>${esc(s.name)}</b>`; const r = $(`[name=swSnd][value=${s.muted ? "off" : "on"}]`); if (r) r.checked = true; drawGrid(); });
+      $$(".sw-sources [data-snd]").forEach(b => b.onclick = async () => { await toggleMute(ch, st.D, st.list[Number(b.dataset.snd)]); drawGrid(); });
+      $$(".sw-sources [data-rm]").forEach(b => b.onclick = async () => { if (await removeSource(ch, st.D, st.list[Number(b.dataset.rm)])) { st.sel = -1; drawGrid(); } });
+      $("#swEdit").classList.toggle("on", st.edit);
+    };
+    const chosen = () => { const s = st.list[st.sel]; if (!s) toast("Choose a source first.", true); return s; };
+    $("#swFull").onclick = () => { const s = chosen(); if (!s) return;
+      const scene = s.scene && !s.src ? structuredClone(s.scene) : { layout: "full", sources: [structuredClone(s.src)], label: s.name, lower: s.lower || null, audio: muted() ? -1 : 0 };
+      ctl(ch, "take", { scene }).then(() => toast(`On air: ${s.name}`)).catch(fail); };
+    $("#swAuto").onclick = () => ctl(ch, "auto", {}).then(() => toast("Back to the rundown (or the running order).")).catch(fail);
+    $$("[data-swsplit]").forEach(b => b.onclick = () => { const s = chosen(); if (!s) return; const w = s.src || s.win; if (!w) return toast("This one only plays full screen.", true);
+      const scene = splitScene(onAir(), w, b.dataset.swsplit); if (b.dataset.swsplit === "lband") scene.sources = [structuredClone(w)];
+      scene.audio = b.dataset.swsplit === "lband" ? (muted() ? -1 : 0) : 0; scene.label = s.name;
+      ctl(ch, "take", { scene }).then(() => toast(`Split on air with ${s.name}.`)).catch(fail); });
+    $("#swAdd").onclick = () => addSourceDialog(ch, st.D, drawGrid);
+    $("#swEdit").onclick = () => { st.edit = !st.edit; drawGrid(); };
+    $("#swClear").onclick = async () => { if (await clearSources(ch, st.D)) { st.sel = -1; drawGrid(); } };
+    st.timer = setInterval(async () => { if (sw !== st) return; try { const D = await loadSourceData(ch); st.D = D; drawGrid(); } catch { /* try again */ } }, 60000);
+    drawGrid();
+  },
   async polls(el) {
     const { polls } = await api("/api/admin/polls");
     el.innerHTML = `<div class="panel"><h2>New poll</h2><form id="pf" class="stack"><input name="q" placeholder="Question (Bengali), e.g. কলকাতায় মেট্রোর ভাড়া বাড়ানো কি ঠিক?" required data-no-tr>

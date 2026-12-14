@@ -2954,14 +2954,18 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   function drawSplit(sp) {
     const layer = $(".tvp-split"); if (!layer) return;
     stage.classList.toggle("split-on", !!sp);
-    if (!sp) { layer.hidden = true; if (layer.innerHTML) layer.innerHTML = ""; return; }
+    if (!sp) { layer.hidden = true; if (layer.innerHTML) layer.innerHTML = ""; if (st.splitSound) splitSoundBack(); return; }
     layer.hidden = false;
+    // A set playing media (a clip, a byte, an AVO's video, a YouTube video or a picture) takes the
+    // panel in place of the pointers while it is live; with its sound, the live under it is muted.
+    if (sp.media) { splitMediaDraw(layer, sp); return; }
+    if (st.splitSound) splitSoundBack();
     const sets = (sp.sets || []).filter(x => x.length), every = Math.max(6, sp.every || 10);
     const k = sets.length ? Math.floor(now() / (every * 1000)) % sets.length : 0;
     const first = sets.slice(0, k).reduce((n, x) => n + x.length, 0);
     const title = sp.title || st.tv?.live?.title || "";
     // The panel comes in once and stays; only the pointers inside change (each set slides in).
-    if (!layer.querySelector(".sp-panel")) { layer.innerHTML = `<div class="sp-panel"><div class="sp-head"><span class="sp-live"><i></i>সরাসরি</span><b>আপডেট</b><span class="sp-count"></span></div><div class="sp-body"></div></div><div class="sp-tl"></div>`; layer.__html = null; ["sp-count", "sp-body", "sp-tl"].forEach(c => { layer.querySelector(`.${c}`).__html = null; }); }
+    if (!layer.querySelector(".sp-panel") || layer.querySelector(".sp-m")) { layer.__mkey = null; layer.innerHTML = `<div class="sp-panel"><div class="sp-head"><span class="sp-live"><i></i>সরাসরি</span><b>আপডেট</b><span class="sp-count"></span></div><div class="sp-body"></div></div><div class="sp-tl"></div>`; layer.__html = null; ["sp-count", "sp-body", "sp-tl"].forEach(c => { layer.querySelector(`.${c}`).__html = null; }); }
     put(".tvp-split .sp-count", sets.length > 1 ? `${bnDigits(k + 1)}/${bnDigits(sets.length)}` : "");
     put(".tvp-split .sp-body", sets.length ? `<ol class="sp-list" data-k="${k}">${sets[k].map((t, i) => `<li style="--n:${i}"><span class="sp-no">${bnDigits(first + i + 1)}</span><p>${esc(t)}</p></li>`).join("")}</ol>
       ${sets.length > 1 ? `<div class="sp-bar"><i style="animation-duration:${every}s"></i></div>` : ""}` : `<div class="sp-wait">আপডেট আসছে…</div>`);
@@ -2978,6 +2982,25 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       while (fs > 28 && need() > ol.clientHeight) { fs -= 2; ol.style.setProperty("--spf", `${fs}px`); }
       ol.dataset.fit = `${ol.innerHTML.length}:${k}:${ol.clientHeight}:${document.fonts?.status || ""}`;
     }
+  }
+  function splitMediaDraw(layer, sp) {
+    const m = sp.media, title = sp.title || st.tv?.live?.title || "", key = `${m.kind}|${m.url}|${m.id}|${m.sound}`;
+    if (!layer.querySelector(".sp-panel.sp-m") || layer.__mkey !== key) {
+      const quiet = !m.sound || st.muted;
+      const body = m.kind === "clip" ? `<video src="${esc(m.url)}" autoplay loop playsinline ${quiet ? "muted" : ""}></video>`
+        : m.kind === "yt" ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(m.id)}?autoplay=1&mute=${quiet ? 1 : 0}&loop=1&playlist=${esc(m.id)}&controls=0&rel=0&modestbranding=1&playsinline=1" allow="autoplay; encrypted-media" title=""></iframe>`
+        : `<img src="${esc(m.url)}" alt="">`;
+      layer.innerHTML = `<div class="sp-panel sp-m"><div class="sp-head"><span class="sp-live"><i></i>সরাসরি</span><b>${esc(m.title || "আপডেট")}</b></div><div class="sp-mbox">${body}</div></div><div class="sp-tl">${title ? `<div class="sp-title"><span>LIVE</span><b>${esc(title)}</b></div>` : ""}</div>`;
+      layer.__mkey = key; ["sp-count", "sp-body", "sp-tl"].forEach(c => { const e = layer.querySelector(`.${c}`); if (e) e.__html = null; });
+      const v = layer.querySelector("video"); if (v) { v.muted = quiet; v.play()?.catch?.(() => { v.muted = true; v.play().catch(() => {}); }); }
+    }
+    // (its sound on air: the live under it is muted until the media leaves the panel)
+    if (m.sound && !st.muted) { if (!st.splitSound) { st.splitSound = true; try { st.yt?.player?.mute(); } catch { /* none */ } } }
+    else if (st.splitSound) splitSoundBack();
+  }
+  function splitSoundBack() {
+    st.splitSound = false;
+    try { if (!st.muted && !st.ytMuted && canSound()) st.yt?.player?.unMute(); } catch { /* none */ }
   }
   function autoLband(sc, video, L) {
     const cfg = st.tv?.lbandAuto, layer = $(".tvp-lbl");

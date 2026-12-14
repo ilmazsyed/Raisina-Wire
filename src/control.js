@@ -133,7 +133,9 @@ export class TvControl {
       // The live split (Breaking desk): a YouTube live at 60, the desk's pointers at 40, in sets of
       // three that take turns on screen.
       case "split": s.split = a && a.on ? { on: true, every: Math.max(6, Math.min(30, Math.round(Number(a.every) || 10))), title: String(a.title || "").slice(0, 80),
-          sets: (Array.isArray(a.sets) ? a.sets : []).slice(0, 8).map(x => (Array.isArray(x) ? x : []).map(t => String(t || "").slice(0, 160)).filter(Boolean).slice(0, 3)).filter(x => x.length) } : null; break;
+          sets: (Array.isArray(a.sets) ? a.sets : []).slice(0, 8).map(x => (Array.isArray(x) ? x : []).map(t => String(t || "").slice(0, 160)).filter(Boolean).slice(0, 3)).filter(x => x.length),
+          // (a clip, a YouTube video or a picture in the panel in place of the pointers)
+          media: a.media && ["clip", "yt", "image"].includes(a.media.kind) ? { kind: a.media.kind, url: String(a.media.url || "").slice(0, 800), id: String(a.media.id || "").slice(0, 11), title: String(a.media.title || "").slice(0, 120), sound: !!a.media.sound } : null } : null; break;
       // BIG BREAKING (the Breaking desk): up to seven lines over the ticker.
       case "bigbreak": s.bigBreak = a && a.on ? { on: true, lines: (Array.isArray(a.lines) ? a.lines : []).map(t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 160)).filter(Boolean).slice(0, 7), continuous: !!a.continuous, at: a.at && !isNaN(Date.parse(a.at)) ? a.at : iso() } : null;
         if (s.bigBreak && !s.bigBreak.lines.length) s.bigBreak = null; break;
