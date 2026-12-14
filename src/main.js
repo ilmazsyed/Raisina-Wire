@@ -1785,7 +1785,7 @@ async function viewMyBrief() {
     try {
       if (d === "confirm") await briefAPI("pick", { confirm: !s.draft?.confirmed });
       else if (d === "send") { if (!confirm(tr("Send the brief now?"))) return; await briefAPI("send", {}); toast(tr("Brief sent.")); }
-      else if (d === "tg-on") { const x = await briefAPI("telegram", {}); if (!x.ready) throw new Error(x.error || "Telegram is not set up yet."); window.open(x.link, "_blank"); toast(tr("In Telegram, tap Start. Then come back here.")); return; }
+      else if (d === "tg-on") { const x = await briefAPI("telegram", {}); if (!x.ready) throw new Error(x.error || "Telegram is not set up yet."); toast(tr("In Telegram, tap Start. Then come back here.")); location.href = x.link; return; }
       else if (d === "tg-test") { const x = await briefAPI("telegram", { test: true }); toast(tr(x.ok ? "Test sent." : "Could not send. Connect again.")); return; }
       else if (d === "tg-off") await briefAPI("telegram", { disconnect: true });
     } catch (e) { toast(tr(e.message)); return; }
