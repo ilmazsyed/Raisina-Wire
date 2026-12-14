@@ -105,9 +105,10 @@ export async function handleClips(request, env, url, user, { json, err, audit })
     const b = await request.json().catch(() => ({})), from = String(b.from || ""), to = String(b.to || "");
     if (!/^\/clips\/[\w./-]+$/.test(from) || !/^\/clips\/[\w./-]+$/.test(to) || from.includes("..") || to.includes("..") || from === to) return err("Two clip addresses are needed.");
     if (!(await env.DB.prepare("SELECT 1 FROM clips WHERE r2_key=? AND status='ready'").bind(to.slice(1)).first())) return err("The light copy is not in the clip store.");
-    const like = `%${from}%`;
-    const r1 = await env.DB.prepare("UPDATE avo_stories SET videos=REPLACE(videos,?,?), bytes=REPLACE(bytes,?,?) WHERE videos LIKE ? OR bytes LIKE ?").bind(from, to, from, to, like, like).run();
-    const r2 = await env.DB.prepare("UPDATE rundown_items SET data=REPLACE(data,?,?) WHERE data LIKE ?").bind(from, to, like).run().catch(() => ({ meta: {} }));
+    // (instr, not LIKE: D1 refuses a LIKE pattern over 50 characters, and a clip's address with
+    //  its date and id is about 60, so "Make them play" failed with "Internal API error")
+    const r1 = await env.DB.prepare("UPDATE avo_stories SET videos=REPLACE(videos,?,?), bytes=REPLACE(bytes,?,?) WHERE instr(videos,?)>0 OR instr(bytes,?)>0").bind(from, to, from, to, from, from).run();
+    const r2 = await env.DB.prepare("UPDATE rundown_items SET data=REPLACE(data,?,?) WHERE instr(data,?)>0").bind(from, to, from).run().catch(() => ({ meta: {} }));
     const r3 = await env.DB.prepare("UPDATE tv_ads SET url=? WHERE url=?").bind(to, from).run().catch(() => ({ meta: {} }));
     await env.DB.prepare("UPDATE clips SET keep=1 WHERE r2_key=?").bind(to.slice(1)).run();
     const old = await env.DB.prepare("SELECT id FROM clips WHERE r2_key=?").bind(from.slice(1)).first();
