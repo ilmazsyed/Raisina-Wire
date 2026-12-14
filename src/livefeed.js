@@ -10,6 +10,8 @@ import "./tv.css";
 import { shell, api, toast, fail, esc, $, $$ } from "./crshell.js";
 import { mountTV } from "./engine.js";
 import { digits } from "./i18n.js";
+import { libraryPicker } from "./libpick.js";
+import { avoWindow } from "./pcrsrc.js";
 
 const S = { d: null, sets: [], dirty: false, mon: {}, listen: {}, pv: null, sound: false };
 const CH = { h: "Rashtrix TV", v: "Rashtrix Shorts" };
@@ -87,24 +89,37 @@ function drawLives() {
 
 // ---- the split and its pointers ----
 function drawSplit() {
-  const d = S.d.desk, n = S.sets.reduce((k, x) => k + x.points.filter(p => p.trim()).length, 0), live = S.sets.filter(x => x.live && x.points.some(p => p.trim())).length;
+  const d = S.d.desk, n = S.sets.reduce((k, x) => k + x.points.filter(p => p.trim()).length, 0), live = S.sets.filter(x => x.live && (x.media || x.points.some(p => p.trim()))).length;
   $(".bd-split").innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2>Live split 60:40</h2><span class="muted"><span data-no-tr>${digits(n)} / ${digits(MAX)}</span> pointers · <span data-no-tr>${digits(live)}</span> sets on air</span></div>
     <div class="row" style="flex-wrap:wrap;gap:10px">${Object.entries(CH).map(([ch, name]) => `<button class="btn ${d.split[ch] ? "green" : ""}" type="button" data-split="${ch}" data-v="${d.split[ch] ? 0 : 1}">${name}: ${d.split[ch] ? "Split on" : "Split off"}</button>`).join("")}
       <label style="flex-direction:row;align-items:center;gap:6px">Each set on screen<select id="spEvery">${[6, 8, 10, 12, 15, 20, 30].map(s => `<option value="${s}"${d.every === s ? " selected" : ""}>${digits(s)} s</option>`).join("")}</select></label></div>
     <label>Line under the live (optional; the live's name if empty)<input id="spTitle" maxlength="80" value="${esc(d.title || "")}" data-no-tr></label>
     <div class="bd-sets">${S.sets.map((x, i) => `<div class="bd-set${x.live ? " live" : ""}" data-set="${i}"><div class="row" style="justify-content:space-between"><b>Set <span data-no-tr>${digits(i + 1)}</span></b>${x.live ? '<span class="tag red">ON AIR</span>' : '<span class="tag">OFF</span>'}</div>
       ${x.points.map((p, j) => `<label class="bd-pt"><span data-no-tr>${digits(i * PER + j + 1)}</span><textarea rows="2" maxlength="160" data-pt="${i}:${j}" data-no-tr placeholder="পয়েন্টার লিখুন">${esc(p)}</textarea></label>`).join("")}
-      <div class="row"><button class="btn sm ${x.live ? "" : "red"}" type="button" data-live="${i}">${x.live ? "Take off air" : "Put live"}</button><button class="btn sm" type="button" data-clr="${i}">Clear</button></div></div>`).join("")}</div>
-    <div class="row" style="flex-wrap:wrap"><button class="btn green" type="button" id="spSave">Save pointers</button><button class="btn" type="button" id="spAll">Put all filled sets live</button><button class="btn" type="button" id="spNone">Take all off air</button></div>
+      ${x.media ? `<div class="bd-media"><span class="tag">${{ clip: "VIDEO", yt: "YOUTUBE", image: "PICTURE" }[x.media.kind]}</span> <b data-no-tr>${esc(x.media.title || "")}</b><small class="muted">Plays in the split in place of the pointers.</small>
+        <div class="row">${x.media.kind === "image" ? "" : `<label class="chk"><input type="radio" name="msnd${i}" data-msnd="${i}" value="1" ${x.media.sound ? "checked" : ""}> Its sound on air (the live is muted)</label><label class="chk"><input type="radio" name="msnd${i}" data-msnd="${i}" value="0" ${x.media.sound ? "" : "checked"}> Muted</label>`}<button class="btn sm" type="button" data-mrm="${i}">Back to pointers</button></div></div>` : ""}
+      <div class="row"><button class="btn sm ${x.live ? "" : "red"}" type="button" data-live="${i}">${x.live ? "Take off air" : "Put live"}</button><button class="btn sm" type="button" data-media="${i}" title="A clip, byte, AVO or YouTube video in the split, in place of the pointers">${x.media ? "Change video" : "Play a video instead"}</button><button class="btn sm" type="button" data-clr="${i}">Clear</button></div></div>`).join("")}</div>
+    <div class="row" style="flex-wrap:wrap"><button class="btn green" type="button" id="spSave">Save pointers</button><button class="btn" type="button" id="spAll">Put all filled sets live</button><button class="btn red" type="button" id="spClearAll">Clear all sets</button><button class="btn" type="button" id="spNone">Take all off air</button></div>
     <p class="muted" style="margin:0">Write the pointers, then put a set live: it is on screen within a second. The sets on air take turns, three pointers at a time. Turn the split on for the channel the live is on.</p>`;
   $$("[data-pt]").forEach(t => t.oninput = () => { const [i, j] = t.dataset.pt.split(":").map(Number); S.sets[i].points[j] = t.value; S.dirty = true; $("#spSave").classList.add("red"); });
-  $$("[data-live]").forEach(b => b.onclick = () => { const x = S.sets[+b.dataset.live]; if (!x.live && !x.points.some(p => p.trim())) return toast("Write a pointer in this set first.", true); x.live = !x.live; save(x.live ? "Set is on air." : "Set taken off air."); });
-  $$("[data-clr]").forEach(b => b.onclick = () => { const x = S.sets[+b.dataset.clr]; x.points = ["", "", ""]; x.live = false; save("Set cleared."); });
+  $$("[data-media]").forEach(b => b.onclick = () => { const x = S.sets[+b.dataset.media];
+    libraryPicker({ title: "A video for the split", note: "It plays in the split's panel, in place of this set's pointers, while the set is live.", types: ["clip", "avo", "video"], onPick: it => {
+      let m = null;
+      if (it.type === "clip") m = { kind: "clip", url: it.url, title: it.title };
+      else if (it.type === "video") m = { kind: "yt", id: it.id, title: it.title };
+      else if (it.type === "avo") { const w = avoWindow(it.story || {}); if (!w) return toast("This AVO story has no video or picture.", true); m = { kind: w.kind, url: w.url, title: it.title }; }
+      if (!m) return; m.sound = false; x.media = m; save(x.live ? "On air in the split." : "Video set. Put the set live to show it.");
+    } }); });
+  $$("[data-msnd]").forEach(r => r.onchange = () => { const x = S.sets[+r.dataset.msnd]; x.media.sound = r.value === "1"; save(x.media.sound ? "Its sound is on air." : "Muted."); });
+  $$("[data-mrm]").forEach(b => b.onclick = () => { const x = S.sets[+b.dataset.mrm]; x.media = null; save("Back to the pointers."); });
+  $$("[data-live]").forEach(b => b.onclick = () => { const x = S.sets[+b.dataset.live]; if (!x.live && !x.media && !x.points.some(p => p.trim())) return toast("Write a pointer in this set first (or play a video).", true); x.live = !x.live; save(x.live ? "Set is on air." : "Set taken off air."); });
+  $$("[data-clr]").forEach(b => b.onclick = () => { const x = S.sets[+b.dataset.clr]; x.points = ["", "", ""]; x.live = false; x.media = null; save("Set cleared."); });
+  $("#spClearAll")?.addEventListener("click", () => { if (!confirm("Clear every set? All pointers and videos go, and the split shows nothing until new ones are put live.")) return; S.sets = blankSets(); save("All sets cleared."); });
   $$("[data-split]").forEach(b => b.onclick = () => saveRaw({ split: { [b.dataset.split]: b.dataset.v === "1" } }, b.dataset.v === "1" ? "Split on." : "Split off."));
   $("#spEvery").onchange = e => saveRaw({ every: Number(e.target.value) }, "Saved.");
   $("#spTitle").onchange = e => saveRaw({ title: e.target.value }, "Saved.");
   $("#spSave").onclick = () => save("Pointers saved. Sets on air update at once.");
-  $("#spAll").onclick = () => { S.sets.forEach(x => { x.live = x.points.some(p => p.trim()); }); save("Every filled set is on air."); };
+  $("#spAll").onclick = () => { S.sets.forEach(x => { x.live = !!x.media || x.points.some(p => p.trim()); }); save("Every filled set is on air."); };
   $("#spNone").onclick = () => { S.sets.forEach(x => { x.live = false; }); save("All sets off air."); };
 }
 async function saveRaw(body, msg) { try { const r = await api("/api/admin/tv/desk/live", { method: "PUT", body }); S.d.desk = r.desk; toast(msg); drawSplit(); } catch (e) { fail(e); } }
@@ -128,7 +143,7 @@ async function refresh() {
     S.d = await api("/api/admin/tv/desk");
     drawLives();
     const g = S.d.desk.sets || [];
-    if (!S.dirty && !document.activeElement?.closest?.(".bd-split")) { S.sets = blankSets().map((b, i) => g[i] ? { id: g[i].id || b.id, live: !!g[i].live, points: [0, 1, 2].map(j => g[i].points?.[j] || "") } : b); drawSplit(); }
+    if (!S.dirty && !document.activeElement?.closest?.(".bd-split")) { S.sets = blankSets().map((b, i) => g[i] ? { id: g[i].id || b.id, live: !!g[i].live, points: [0, 1, 2].map(j => g[i].points?.[j] || ""), media: g[i].media || null } : b); drawSplit(); }
   } catch (e) { fail(e); }
 }
 

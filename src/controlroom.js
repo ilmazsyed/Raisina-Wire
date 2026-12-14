@@ -132,6 +132,28 @@ export async function handleControlRoom(request, env, url, { json, err, currentU
     try { return json({ url: await copyImage(env, b.url, user.id) }, 200, { "cache-control": "no-store" }); }
     catch (e) { return err(e.message); }
   }
+  // The PCR's source board for each channel: sources added by hand (YouTube videos, AVO stories,
+  // clips, bytes, lives), the ones taken off the grid, and when the grid was last cleared (clips
+  // uploaded before then no longer come in by themselves).
+  const brd = p.match(/^\/api\/admin\/inputs\/(h|v)\/board$/);
+  if (brd) {
+    const key = `pcr_board:${brd[1]}`;
+    if (request.method === "PUT") {
+      const b = await request.json().catch(() => ({}));
+      const small = v => { const t = JSON.stringify(v ?? null); return t.length < 6000 ? JSON.parse(t) : null; };
+      const board = {
+        items: (Array.isArray(b.items) ? b.items : []).slice(0, 60).map(x => ({ key: String(x.key || "").slice(0, 120), name: String(x.name || "").slice(0, 120), kind: String(x.kind || "clip").slice(0, 20), src: small(x.src), scene: small(x.scene), win: small(x.win), muted: !!x.muted })).filter(x => x.key && (x.src || x.scene)),
+        hidden: (Array.isArray(b.hidden) ? b.hidden : []).slice(0, 400).map(x => String(x).slice(0, 120)),
+        muted: (Array.isArray(b.muted) ? b.muted : []).slice(0, 400).map(x => String(x).slice(0, 120)),
+        clearedAt: b.clearedAt ? String(b.clearedAt).slice(0, 30) : null
+      };
+      await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key, JSON.stringify(board)).run();
+      await audit("pcr.board", "channel", brd[1], { items: board.items.length, hidden: board.hidden.length, cleared: board.clearedAt });
+      return json({ ok: true, board });
+    }
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(key).first();
+    return json({ board: row ? JSON.parse(row.value) : { items: [], hidden: [], muted: [], clearedAt: null } }, 200, { "cache-control": "no-store" });
+  }
   // The PCR's live inputs (HLS / WHEP streams, VDO.Ninja links, cameras) for each channel.
   const inp = p.match(/^\/api\/admin\/inputs\/(h|v)$/);
   if (inp) {

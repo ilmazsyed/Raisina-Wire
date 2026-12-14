@@ -434,6 +434,7 @@ async function liveSplit(env, ch) {
   if (!r) return null;
   const d = JSON.parse(r.value || "{}");
   if (!d.split?.[ch]) return null;
-  const sets = (d.sets || []).filter(x => x.live).map(x => (x.points || []).map(t => String(t || "").trim()).filter(Boolean).slice(0, 3)).filter(x => x.length);
-  return { on: true, every: d.every || 10, sets, title: d.title || "" };
+  const sets = (d.sets || []).filter(x => x.live && !x.media).map(x => (x.points || []).map(t => String(t || "").trim()).filter(Boolean).slice(0, 3)).filter(x => x.length);
+  const m = (d.sets || []).find(x => x.live && x.media)?.media || null;
+  return { on: true, every: d.every || 10, sets, title: d.title || "", media: m };
 }
