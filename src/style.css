@@ -2013,6 +2013,19 @@ html.standalone,html.standalone body{overscroll-behavior-y:none}
 .mb-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .mb-tg{margin-top:10px}
 .mb-sent{padding:8px 0;border-top:1px solid #f0e8dc}
+/* The Producer Agent on /mybrief (src/main.js agentHTML) */
+.ag-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ag-sheet h3{margin:14px 0 4px}
+.ag-tones{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.ag-tones span{font-weight:700;margin-right:4px}
+.ag-chip{border:1px solid #e3d6c3;background:#faf6ef;border-radius:999px;padding:6px 12px;font:600 13px var(--sans);cursor:pointer;color:inherit}
+.ag-chip.on{background:#c8100f;border-color:#c8100f;color:#fff}
+.ag-btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.ag-warn{color:#c8100f}
+.ag-dropped{opacity:.55}
+.ag-held,.ag-chan{display:grid;gap:3px;padding:8px 0;border-top:1px solid #f0e8dc}
+.ag-held small,.ag-chan small{color:#776;font-size:12.5px}
+.ag-fs{border:1px solid #eee4d6;border-radius:12px;padding:8px 12px;display:grid;gap:8px}
 .mb-sent small{display:block;color:#776;font-size:12.5px}
 .mb-note{margin:20px 0 40px}
 

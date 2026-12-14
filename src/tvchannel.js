@@ -11,6 +11,7 @@ import { lrdForScreens } from "./liverundown.js";
 import { xplForScreens } from "./explainer.js";
 import { ownTicker } from "./headlines.js";
 import { topStories } from "./topband.js";
+import { agentCfg, activeSheet, headOk, bulletinOk } from "./agentgate.js";
 // Rashtrix TV, Phase 2: two channels, each on or off, each with its own secret output address
 // for OBS / vMix.
 //   h  horizontal 1920×1080: long videos, with the full designable jacket (bug, LIVE, clock,
@@ -322,7 +323,7 @@ export async function tvState(env, ch) {
   const updated = r => r.updated_at && Date.parse(r.updated_at) - Date.parse(r.published_at) > 10 * 60e3 ? r.updated_at : "";
   const picOf = r => pics.has(r.id) ? `/api/tv/bimg/${encodeURIComponent(r.id)}?v=${encodeURIComponent(pics.get(r.id).url.length + (pics.get(r.id).url.split("/").pop() || "").slice(-12))}` : "";
   const topBand = s.on ? await topStories(env, pool, picOf, avo).catch(() => []) : [];
-  const bulletin = top.map(r => ({ title: noDots(r.title), desk: r.category, kind: r.kind, at: r.published_at, upd: updated(r), pri: r.pri, ...lab(r), text: firstWords(r.body), image: picOf(r), credit: cleanCredit(pics.get(r.id)?.credit) }));
+  const bulletin = top.map(r => ({ id: r.id, title: noDots(r.title), desk: r.category, kind: r.kind, at: r.published_at, upd: updated(r), pri: r.pri, ...lab(r), text: firstWords(r.body), image: picOf(r), credit: cleanCredit(pics.get(r.id)?.credit) }));
   // HEADLINES at :58 and :28 (the Headlines desk, src/headlines.js): the wire's stories by
   // priority, with the desk's changes and its own headlines, each with its newsreader's line.
   const hcfg = await headsSettings(env).catch(() => null);
@@ -343,6 +344,17 @@ export async function tvState(env, ch) {
   // Keep a point near now (and drop a hold that has played out), so the walk stays short.
   const holdOver = (s.hold || []).length && (s.hold || []).every(h => h.start + h.dur * 1000 < Date.now());
   if (schedule.anchor || holdOver) { const fresh = await tvSettings(env, ch); if (schedule.anchor && fresh.epoch === s.epoch) fresh.anchor = schedule.anchor; if (holdOver) delete fresh.hold; await putSettings(env, ch, fresh); }
+  // The Producer Agent (src/agent.js): the stories the owner dropped never go; pinned ones lead;
+  // and nothing goes without its voice and a picture or video (src/agentgate.js). The cron still
+  // voices the whole lists (bulletinAll, headsAll below), so a story waiting for its voice gets it.
+  const ag = await agentCfg(env).catch(() => ({ on: false }));
+  let bulletinAir = bulletin, headsAir = heads;
+  if (ag.on) {
+    const sh = await activeSheet(env), drops = new Set(sh.drops), pins = new Set(sh.pins);
+    const order = list => [...list.filter(x => pins.has(x.id)), ...list.filter(x => !pins.has(x.id))];
+    bulletinAir = order(bulletin.filter(b => !drops.has(b.id) && bulletinOk(b)));
+    if (heads) headsAir = { ...heads, items: order(heads.items.filter(x => !drops.has(x.id) && headOk(x))) };
+  }
   const value = {
     channel: ch, on: s.on, serverTime: Date.now(),
     live: live || null,
@@ -358,7 +370,7 @@ export async function tvState(env, ch) {
     programs: (s.programs || []).filter(p => p.on),
     // (the desk's own ticker lines (the Headlines desk) first, then the control room's, then the wire's)
     ticker: [...ownTicker(hcfg, ch), ...s.ticker, ...headlines.slice(0, 14).map(h => h.text)],
-    headlines, bulletin, heads,
+    headlines, bulletin: bulletinAir, heads: headsAir,
     // The top stories band (src/topband.js): three to six of the biggest stories, each with a
     // picture (or a video) and a caption of three or four words.
     top: topBand,
@@ -384,6 +396,9 @@ export async function tvState(env, ch) {
     // The voice-over links that are recorded (src/bulletinvoice.js LINKS).
     links: s.on ? await readyLinks(env).catch(() => ({})) : {}
   };
+  // (the whole lists, for the cron's voices only: not sent to the screens)
+  Object.defineProperty(value, "bulletinAll", { value: bulletin, enumerable: false });
+  Object.defineProperty(value, "headsAll", { value: heads?.items || [], enumerable: false });
   memo.set(ch, { at: Date.now(), value });
   return value;
 }

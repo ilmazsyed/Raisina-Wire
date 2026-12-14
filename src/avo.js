@@ -19,7 +19,8 @@
 import { proxyImage } from "./imgproxy.js";
 import { ytCall, isoSeconds } from "./youtube.js";
 import { wholeSentences, sentencesIn, noDots } from "./sentences.js";
-import { readLine, voiceKey, tvVoice, voiceRate, voiceBudget, chargeVoice } from "./bulletinvoice.js";
+import { readLine, voiceKey, tvVoice, voiceRate, voiceBudget, chargeVoice, voiceToday } from "./bulletinvoice.js";
+import { agentCfg, activeSheet, avoMediaOk, TIER_RULES } from "./agentgate.js";
 import { synthesize, sha256, ttsEnabled } from "./tts.js";
 import { checkedPhotos } from "./bulletinimg.js";
 import { placesIn, topicOf } from "./segments.js";
@@ -56,6 +57,8 @@ export function avoScript(a) {
 
 // Which new stories become AVO stories: the major ones, within each region's share of the day.
 async function choose(env) {
+  // (with the Producer Agent on, it chooses the stories and their tiers: src/agent.js)
+  if ((await agentCfg(env)).on) return 0;
   const day = istDay(), hour = new Date(Date.now() + IST).getUTCHours() + new Date(Date.now() + IST).getUTCMinutes() / 60;
   const used = Object.fromEntries((await env.DB.prepare("SELECT region, COUNT(*) AS n FROM avo_stories WHERE day=? AND origin='auto' GROUP BY region").bind(day).all()).results.map(r => [r.region, r.n]));
   const total = Object.values(used).reduce((n, x) => n + x, 0);
@@ -106,7 +109,9 @@ async function prepare(env, row, sex) {
   // A hand-written story is read as written (its brief, up to 450 characters), in one recording.
   const s = own ? { item: { text: brief, title: a.title }, first: brief, rest: "", lines: sentencesOf(brief).length ? sentencesOf(brief) : [brief], whole: true } : avoScript(a);
   const keys = []; let bytes = 0;
-  if (ttsEnabled(env) && await voiceBudget(env) > 600) {
+  // (a major story the Producer Agent chose is voiced only within today's share of the budget;
+  // a lead always is: src/agent.js tries the others again when there is room)
+  if (ttsEnabled(env) && await voiceBudget(env) > 600 && (row.tier !== "major" || (await voiceToday(env)).ok)) {
     const voice = tvVoice(env, sex), rate = voiceRate(env);
     const k1 = s.whole ? (await sha256(`${voice}|avo-own|${rate}|${s.first}`)).slice(0, 40) : await voiceKey(env, s.item, sex);
     const k2 = s.rest ? (await sha256(`${voice}|avo|${rate}|${s.rest}`)).slice(0, 40) : "";
@@ -179,7 +184,7 @@ export async function avoStep(env) {
   const added = await choose(env);
   await refreshUpdated(env).catch(e => console.error("avo refresh", e?.message || e));
   await repicture(env).catch(e => console.error("avo repicture", e?.message || e));
-  const { results } = await env.DB.prepare("SELECT * FROM avo_stories WHERE status='new' ORDER BY score DESC, published_at DESC LIMIT 2").all();
+  const { results } = await env.DB.prepare("SELECT * FROM avo_stories WHERE status='new' ORDER BY COALESCE(tier,'')='lead' DESC, score DESC, published_at DESC LIMIT 2").all();
   let prepared = 0;
   for (const row of results) {
     // The newsreaders take turns: the opposite of the last story read.
@@ -192,6 +197,7 @@ export async function avoStep(env) {
 
 // What the screens get: the stories in rotation, newest first.
 export async function avoForScreens(env) {
+  if ((await agentCfg(env)).on) return agentScreens(env);
   const { results } = await env.DB.prepare(`SELECT * FROM avo_stories WHERE status='ready' AND published_at>=? AND aired<? ORDER BY published_at DESC LIMIT 12`)
     .bind(new Date(Date.now() - AVO_HOURS * 3600e3).toISOString(), AVO_MAX_AIRED).all().catch(() => ({ results: [] }));
   // Never an empty AVO segment: with fewer than four in rotation (the day's 45 used, the rest aged
@@ -204,9 +210,30 @@ export async function avoForScreens(env) {
   }
   return results.map(screenStory);
 }
+// With the Producer Agent on (src/agent.js): a lead story stays in rotation for twelve hours and
+// about twelve airings, the rest for six hours and four. Only stories with their voice and a real
+// photo or video go (the media gate, src/agentgate.js); stories the owner dropped never do; the
+// owner's pinned stories first, then the leads, then the newest.
+async function agentScreens(env) {
+  const now = Date.now(), sheet = await activeSheet(env), drops = new Set(sheet.drops), pins = new Set(sheet.pins);
+  const { results } = await env.DB.prepare(`SELECT * FROM avo_stories WHERE status='ready' AND (
+      (tier='lead' AND published_at>=? AND aired<?) OR (COALESCE(tier,'')<>'lead' AND published_at>=? AND aired<?))
+    ORDER BY published_at DESC LIMIT 30`)
+    .bind(new Date(now - TIER_RULES.lead.hours * 3600e3).toISOString(), TIER_RULES.lead.aired, new Date(now - TIER_RULES.major.hours * 3600e3).toISOString(), TIER_RULES.major.aired).all().catch(() => ({ results: [] }));
+  const ok = r => !drops.has(r.article_id) && avoMediaOk(screenStory(r));
+  const list = results.filter(ok);
+  // (a top-up from the last day when fewer than four are in rotation, under the same rules)
+  if (list.length < 4) {
+    const have = new Set(list.map(r => r.article_id));
+    const { results: more } = await env.DB.prepare(`SELECT * FROM avo_stories WHERE status='ready' AND published_at>=? ORDER BY published_at DESC LIMIT 20`).bind(new Date(now - 24 * 3600e3).toISOString()).all().catch(() => ({ results: [] }));
+    for (const r of more) if (list.length < 6 && !have.has(r.article_id) && ok(r)) { list.push(r); have.add(r.article_id); }
+  }
+  const rankOf = r => pins.has(r.article_id) ? 0 : r.tier === "lead" ? 1 : 2;
+  return list.sort((a, b) => rankOf(a) - rankOf(b) || String(b.published_at).localeCompare(String(a.published_at))).slice(0, 12).map(screenStory);
+}
 export function screenStory(r) {
   const j = (v, d) => { try { return JSON.parse(v || d); } catch { return JSON.parse(d); } };
-  return { id: r.article_id, title: noDots(r.title), desk: r.desk, region: r.region, sex: r.sex, lines: j(r.script, "[]"),
+  return { id: r.article_id, title: noDots(r.title), desk: r.desk, region: r.region, sex: r.sex, tier: r.tier || "", lines: j(r.script, "[]"),
     voice: j(r.voice, "[]").map(k => `/api/tv/voice/${k}.mp3`), secs: r.secs,
     // (a story never yet judged under the picture rules shows none; one waiting to be judged again
     // keeps the photos it was given)

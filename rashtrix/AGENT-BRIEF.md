@@ -25,7 +25,7 @@ The agent sits above it and decides when to use it.
 
 | Subject | Decision |
 |---|---|
-| AI brain | **Free first**: Gemini free tier (shared with the wire desk), with a rules mode when the quota is spent. **Lean later**: Anthropic's Claude Haiku via the API (about $12–20 a month), switched on by adding a key. Paid AI is the owner's choice and needs this brief and `BRIEF.md` updated. |
+| AI brain | **Claude Haiku** via the Anthropic API (about $12–20 a month, prepaid credits), chosen by the owner in December 2026. It is the one paid AI the project uses, and only for the agent. Rules mode runs when there is no key or the credit runs out; the wire desk stays on its free models. Workers AI does the story matching. |
 | Voice | **Free**: Google Chirp 3 HD inside the existing 950,000-character monthly cap. Made to fit by the tier system (section 5). Azure Speech free tier (0.5 million a month) is an optional reserve only. No second Google account or project to multiply free quota. |
 | Media gate | Nothing goes on air without voice **and** a real photo or video. A map or graphic does not count. |
 | Exemptions | Full-screen **breaking cards** (text and music) and **segments** (motion graphics) are exempt. |
@@ -194,8 +194,9 @@ The same pattern repeats from :30. The owner can change the pattern.
   The channel never goes dark.
 - Gemini free-tier prompts may be used by Google to improve its products. Sensitive drafts are
   kept short.
-- **Lean switch**: adding an Anthropic API key moves the agent's thinking to Claude Haiku (about
-  $12–20 a month), every 10 minutes, with no shared quota. A cost meter shows the month's spend.
+- **Claude Haiku**: the agent thinks with Claude Haiku (about $12–20 a month), every 10 minutes,
+  with no shared quota. A cost meter shows the month's spend. With no key, or no credit left, it
+  falls back to rules mode.
 
 ## 10. What the agent never does
 
@@ -226,7 +227,7 @@ Each step is deployed and usable before the next.
    holds and swaps, Telegram reports. The file-photo library.
 3. **Escalation queue**, the Calibrex agent panel and the kill switch.
 4. **Raisina Wire link-up** through its scoped API.
-5. **Lean switch** (Claude Haiku) and the cost meter.
+5. **Cost meter** and spend alerts for Claude Haiku.
 
-Keys the owner adds, only when a step needs them: none for step 1; an Anthropic API key for step 5;
+Keys the owner adds, only when a step needs them: none for step 1; an Anthropic API key for step 2;
 an Azure Speech key and region only if the voice reserve is ever needed.

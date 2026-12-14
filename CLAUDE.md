@@ -6,7 +6,8 @@ it up) before working.
 
 - Never merge into `main` (the live Raisina Wire site). Pull requests target `rashtrix`.
 - It deploys as its own Worker (`rashtrix`) and D1 database (`rashtrix-db`), never Raisina Wire's.
-- Free tiers only; no paid AI API. Ask the owner for keys only when a phase needs them, with
+- Free tiers only; no paid AI API, with one exception the owner chose: the producer agent thinks
+  with Claude Haiku (prepaid Anthropic API credit; see `rashtrix/AGENT-BRIEF.md`). Ask the owner for keys only when a phase needs them, with
   step-by-step instructions.
 - Bengali is the default language at `/`; English `/en`, Hindi `/hi`. New interface text is written
   in English in the code and needs an entry in `src/i18n/bn.js` (and `hi.js`).

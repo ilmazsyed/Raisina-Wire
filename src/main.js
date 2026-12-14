@@ -1674,10 +1674,76 @@ async function briefAPI(action, body) {
   if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
   return d;
 }
+/* ---------- The Producer Agent (on /mybrief; src/agent.js, rashtrix/AGENT-BRIEF.md) ----------
+   The owner's Day Sheet (11:00) and Primetime Sheet (17:00): tone and story priority; what the
+   agent ranked and why; what the media gate holds; what ABP Ananda and News18 Bangla run. */
+async function agentAPI(action, body) {
+  const r = await fetch(`/api/owner/agent${action ? `/${action}` : ""}`, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Something went wrong. Try again.");
+  return d;
+}
+const AG_TONES = { normal: "Normal", alert: "High alert", election: "Election", mourning: "Mourning", festival: "Festival" };
+const AG_LACK = { voice: "No voice", picture: "No picture", "being prepared": "Being prepared" };
+function agentHTML(a) {
+  const t = x => esc(tr(x)), bnTitle = x => `<span data-no-tr lang="bn">${esc(x)}</span>`;
+  const when = v => { try { return new Date(v).toLocaleString(LOCALE, { ...IST, hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+  const head = `<div class="ag-head"><div><div class="kicker">${t("Producer Agent")}</div><b>${t(a.cfg.on ? "On" : "Off")}</b></div>
+    <button class="btn ${a.cfg.on ? "btn-light" : "btn-red"} btn-sm" type="button" data-ag="power">${t(a.cfg.on ? "Turn the agent off" : "Turn the agent on")}</button></div>`;
+  if (!a.cfg.on) return `<section class="mb-box ag">${head}<p class="muted">${t("The agent is off. Turn it on to start the sheets at 11:00 and 17:00, the story tiers, the media gate and the trend watch.")}</p>${agentSettingsHTML(a)}</section>`;
+  const s = a.active, cur = a.sheet;
+  const status = cur?.confirmed ? `${t("Confirmed")} · ${esc(when(cur.confirmedAt))}${cur.reset ? ` · ${t("Defaults")}` : ""}` : `<b class="ag-warn">${t("Not confirmed: the last confirmed sheet is in force.")}</b>`;
+  const tones = a.tones.map(k => `<button type="button" class="ag-chip${s.tone === k ? " on" : ""}" data-tone="${k}">${t(AG_TONES[k])}</button>`).join("");
+  const row = x => `<div class="mb-item ag-row${x.pinned ? " on" : ""}${x.dropped ? " ag-dropped" : ""}"><div class="mb-text" style="grid-column:1/-1">
+      <a href="/article/${encodeURIComponent(x.slug)}">${bnTitle(x.title)}</a>
+      <small>${esc(when(x.at))} · ${t("Score")} ${digits(String(x.score))}${x.tier ? ` · <b>${t(x.tier === "lead" ? "Lead" : "Major")}</b>` : ""}${x.trend?.n ? ` · ${digits(String(x.trend.n))} ${t("channels")}${x.trend.live ? ` · <b>${t("Live now")}</b>` : ""}` : ""}${x.issue ? ` · ${t("Issue")}` : ""}${x.dropped ? ` · <b>${t("Dropped")}</b>` : ""}</small></div>
+    <div class="mb-acts" style="grid-column:1/-1">${x.pinned ? `<button type="button" data-unpin="${esc(x.id)}">${t("Unpin")}</button>` : `<button type="button" data-pin="${esc(x.id)}">${t("Pin")}</button>`}${x.dropped ? `<button type="button" data-undrop="${esc(x.id)}">${t("Put back")}</button>` : `<button type="button" data-drop="${esc(x.id)}">${t("Drop")}</button>`}</div></div>`;
+  const held = a.held.length ? a.held.map(h => `<div class="ag-held">${bnTitle(h.title)}<small>${h.tier ? `${t(h.tier === "lead" ? "Lead" : "Major")} · ` : ""}${h.lacks.map(l => t(AG_LACK[l] || l)).join(" · ")}</small></div>`).join("") + `<a class="btn btn-light btn-sm" href="/avodesk.html">${t("Open the AVO desk")}</a>` : `<p class="muted">${t("Nothing is held.")}</p>`;
+  const chans = a.trend.channels.map(c => `<div class="ag-chan"><b data-no-tr>${esc(c.name)}</b>${c.items.length ? c.items.slice(0, 5).map(x => `<small>${x.live ? `<b>${t("Live now")}</b> · ` : ""}${esc(when(x.at))} · ${bnTitle(x.title)}</small>`).join("") : `<small class="muted">${t("Nothing in the last three hours.")}</small>`}</div>`).join("");
+  const gaps = a.trend.gaps.length ? `<h4>${t("Both channels have it, we do not")}</h4>${a.trend.gaps.map(g => `<div class="ag-held">${bnTitle(g.title)}<small>${esc(when(g.at))}${g.live ? ` · ${t("Live now")}` : ""}</small></div>`).join("")}` : "";
+  const v = a.voice;
+  return `<section class="mb-box ag">${head}
+    <div class="ag-sheet"><h3>${bnTitle(a.slot.label)}</h3><p>${status}</p>
+      <div class="ag-tones"><span>${t("Tone")}</span>${tones}</div>
+      <div class="ag-btns"><button class="btn btn-dark btn-sm" type="button" data-ag="confirm">${t("Confirm")}</button><button class="btn btn-light btn-sm" type="button" data-ag="reset">${t("Reset to defaults")}</button></div>
+      <form id="agWords" class="mb-rules"><label>${t("Issues to follow all day (one per line)")}<textarea name="issues" rows="2">${esc((s.issues || []).join("\n"))}</textarea></label>
+        <label>${t("Play down stories with these words (one per line)")}<textarea name="avoid" rows="2">${esc((s.avoid || []).join("\n"))}</textarea></label>
+        <button class="btn btn-dark btn-sm" type="submit">${t("Save")}</button></form></div>
+    <h3 class="mb-sec">${t("Priority")} · ${t("Lead")} ${digits(String(a.today.lead))}/${digits(String(a.cfg.caps.lead))} · ${t("Major")} ${digits(String(a.today.major))}/${digits(String(a.cfg.caps.major))}</h3>
+    <div class="mb-list">${a.ranked.length ? a.ranked.map(row).join("") : `<div class="empty">${t("No stories in the last twelve hours.")}</div>`}</div>
+    <details class="mb-box"${a.held.length ? " open" : ""}><summary>${t("Held: no voice or picture")} (${digits(String(a.held.length))})</summary>${held}</details>
+    <details class="mb-box"><summary>${t("What the channels are running")}</summary>${chans}${gaps}${a.trendErrors?.length ? `<p class="ag-warn">${a.trendErrors.map(esc).join("<br>")}</p>` : ""}</details>
+    <p class="muted">${t("Voice today")}: ${digits(String(v.used))} / ${digits(String(v.share))} · ${t("left this month")}: ${digits(String(v.monthLeft))}${a.keys.youtube ? "" : ` · <b class="ag-warn">${t("The YouTube key is not set: the trend watch reads only the website feeds.")}</b>`}</p>
+    ${agentSettingsHTML(a)}
+    <details class="mb-box"><summary>${t("Agent log")}</summary>${a.log.map(l => `<div class="mb-sent"><small>${esc(when(l.at))} · ${esc(l.kind)} · ${esc(l.note)}</small></div>`).join("") || `<p class="muted">${t("Nothing yet.")}</p>`}</details>
+  </section>`;
+}
+function agentSettingsHTML(a) {
+  const t = x => esc(tr(x)), c = a.cfg;
+  return `<details class="mb-box"><summary>${t("Agent settings")}</summary><form id="agCfg" class="mb-rules">
+    <div class="mb-counts"><label>${t("Lead stories a day")}<input type="number" min="0" max="30" name="lead" value="${c.caps.lead}"></label><label>${t("Major stories a day")}<input type="number" min="0" max="30" name="major" value="${c.caps.major}"></label><label>${t("Headline lines a day")}<input type="number" min="0" max="40" name="brief" value="${c.caps.brief}"></label></div>
+    ${c.channels.map((ch, i) => `<fieldset class="ag-fs"><legend data-no-tr>${esc(ch.name)}</legend><input type="hidden" name="name${i}" value="${esc(ch.name)}"><label>${t("YouTube channel (@handle)")}<input name="yt${i}" value="${esc(ch.yt)}"></label><label>${t("Website feed (RSS)")}<input name="rss${i}" value="${esc(ch.rss)}" placeholder="https://"></label></fieldset>`).join("")}
+    <p class="muted">${t("Only these two channels are followed. Republic Bangla and Calcutta News never are.")}</p>
+    <button class="btn btn-dark btn-sm" type="submit">${t("Save settings")}</button></form></details>`;
+}
+function bindAgent(v, a) {
+  const go = async (fn, done) => { try { await fn(); if (done) toast(tr(done)); } catch (e) { toast(tr(e.message)); return; } viewMyBrief(); };
+  v.querySelector('[data-ag="power"]')?.addEventListener("click", () => go(() => agentAPI("settings", { on: !a.cfg.on }), a.cfg.on ? "The agent is off." : "The agent is on."));
+  v.querySelector('[data-ag="confirm"]')?.addEventListener("click", () => go(() => agentAPI("sheet", {}), "Confirmed."));
+  v.querySelector('[data-ag="reset"]')?.addEventListener("click", () => { if (confirm(tr("Reset the sheet to the defaults?"))) go(() => agentAPI("sheet", { reset: true }), "Saved."); });
+  v.querySelectorAll("[data-tone]").forEach(b => b.addEventListener("click", () => go(() => agentAPI("sheet", { tone: b.dataset.tone }))));
+  for (const k of ["pin", "unpin", "drop", "undrop"]) v.querySelectorAll(`[data-${k}]`).forEach(b => b.addEventListener("click", () => go(() => agentAPI("sheet", { [k]: b.dataset[k] }))));
+  const lines = (f, k) => String(f.get(k) || "").split("\n").map(x => x.trim()).filter(Boolean);
+  v.querySelector("#agWords")?.addEventListener("submit", e => { e.preventDefault(); const f = new FormData(e.target); go(() => agentAPI("sheet", { issues: lines(f, "issues"), avoid: lines(f, "avoid") }), "Saved."); });
+  v.querySelector("#agCfg")?.addEventListener("submit", e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    go(() => agentAPI("settings", { caps: { lead: Number(f.get("lead")), major: Number(f.get("major")), brief: Number(f.get("brief")) }, channels: a.cfg.channels.map((_, i) => ({ name: f.get(`name${i}`), yt: f.get(`yt${i}`), rss: f.get(`rss${i}`) })) }), "Saved.");
+  });
+}
 async function viewMyBrief() {
   await Promise.race([userReady, new Promise(res => setTimeout(res, 4000))]);
   if (!isOwner()) { $("#view").innerHTML = `<div class="wrap"><div class="empty" style="margin-top:30px">${esc(tr("Not available."))}</div></div>`; return; }
-  let s; try { s = await briefAPI(); } catch (e) { $("#view").innerHTML = `<div class="wrap"><div class="empty" style="margin-top:30px">${esc(tr(e.message))}</div></div>`; return; }
+  let s, ag = null; try { [s, ag] = await Promise.all([briefAPI(), agentAPI().catch(() => null)]); } catch (e) { $("#view").innerHTML = `<div class="wrap"><div class="empty" style="margin-top:30px">${esc(tr(e.message))}</div></div>`; return; }
   if (parseRoute().page !== "mybrief") return;
   const items = s.draft?.items || s.preview || [], picks = new Set(s.draft?.picks || []);
   const when = t => { try { return new Date(t).toLocaleString(LOCALE, { ...IST, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
@@ -1688,6 +1754,7 @@ async function viewMyBrief() {
   const r = s.rules, tg = s.telegram;
   $("#view").innerHTML = `<div class="wrap mybrief"><div class="page-head"><div><div class="kicker">${esc(tr("Desk Brief"))}</div><h1>${esc(tr("Next brief"))}: <span data-no-tr lang="bn">${esc(s.next.label)}</span></h1>
     <p>${esc(tr(s.draft ? "The draft is ready. Tick the stories to send; if you do not pick by the brief's time, the desk's choice goes." : "The draft is ready 15 minutes before each brief (11am, 2pm, 5pm, 7pm and 9pm). This is what the desk would choose now."))}</p></div></div>
+    ${ag ? agentHTML(ag) : ""}
     <div class="mb-bar"><span>${esc(tr("Picked"))}: <b>${digits(String(picks.size))}</b>${s.draft?.confirmed ? ` · ${esc(tr("Only your picks will go."))}` : ""}</span>
       <button class="btn btn-dark btn-sm" type="button" data-bdo="confirm"${picks.size ? "" : " disabled"}>${esc(tr(s.draft?.confirmed ? "Mix with the desk's choice" : "Send only my picks"))}</button>
       <button class="btn btn-red btn-sm" type="button" data-bdo="send">${esc(tr("Send now"))}</button></div>
@@ -1702,6 +1769,7 @@ async function viewMyBrief() {
     <details class="mb-box"><summary>${esc(tr("Briefs sent"))}</summary>${s.sent.length ? s.sent.map(b => `<div class="mb-sent"><b data-no-tr lang="bn">${esc(b.items.length ? b.items[0].title : "—")}</b><small>${esc(when(b.at))} · ${digits(String(b.items.length))} ${esc(tr("stories"))} · ${esc(tr(b.mode === "picked" ? "your picks" : b.mode === "mixed" ? "your picks and the desk's" : "the desk's choice"))}</small></div>`).join("") : `<p class="muted">${esc(tr("None yet."))}</p>`}</details>
     <p class="muted mb-note">${esc(tr("Alerts come to this device when alerts are on and you are signed in. Big stories between briefs come at once."))} <button class="btn btn-light btn-sm" type="button" data-action="alerts">${ICON_BELL} ${esc(tr("Alerts"))}</button></p></div>`;
   const v = $("#view");
+  if (ag) bindAgent(v, ag);
   v.querySelectorAll("[data-pick]").forEach(c => c.addEventListener("change", async () => {
     try { await briefAPI("pick", c.checked ? { add: c.dataset.pick } : { remove: c.dataset.pick }); } catch (e) { toast(tr(e.message)); }
     viewMyBrief();
