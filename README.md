@@ -396,6 +396,25 @@ rest, whenever you are ready:
     2. `npx wrangler secret put TELEGRAM_BOT_TOKEN` and paste the token (or Cloudflare dashboard →
        Workers → rashtrix → Settings → Variables and Secrets → Add → Secret).
     3. In the app, signed in as the owner: `/mybrief` → Telegram → **Connect Telegram** → Start.
+17. **The Producer Agent (`src/agent.js`, `rashtrix/AGENT-BRIEF.md`):** off until the owner turns it
+    on at `/mybrief`; the owner's control room panel is `/agent.html` (kill switch, autonomy, brain,
+    cost meter, questions, file photos, Raisina Wire). Its judgment is free on Mistral:
+    1. Go to **console.mistral.ai**, sign up, choose the free **Experiment** plan (phone check, no
+       card) → **API Keys** → **Create new key**. Copy it.
+    2. `npx wrangler secret put MISTRAL_API_KEY` and paste it. (`MISTRAL_MODEL` in `[vars]` changes
+       the model; default `mistral-small-latest`.) Without it the agent runs on rules.
+    3. Optional, paid (the Lean switch): **console.anthropic.com** → Billing → buy prepaid credit
+       (turn on auto-reload if wanted) → API Keys → **Create Key** →
+       `npx wrangler secret put ANTHROPIC_API_KEY`; then choose *Claude Haiku* and a monthly budget
+       on `/agent.html`. Over the budget it goes back to Mistral until the next month.
+    4. Optional, the desk plan for Raisina Wire (once Raisina Wire's own update with the plan link is
+       live): make a long random value (`openssl rand -hex 32`), then
+       `npx wrangler secret put RW_AGENT_TOKEN` here and, in Raisina Wire's project,
+       `npx wrangler secret put RASHTRIX_AGENT_TOKEN` with the same value. The panel shows when the
+       last plan went.
+    Companion: `/api/companion/h/agent-off?token=…` is the kill switch (`agent-on` turns it back on).
+    While the agent runs the screens, breaking news from the desk waits for the owner's yes (an hour
+    at most); the switch is on `/agent.html`. The PCR shows the agent's suggestions under AUTOPILOT.
 
 Machine translation of English live coverage into Bengali and Hindi uses Cloudflare Workers AI
 (free daily allowance) through the `[ai]` binding; no key needed.

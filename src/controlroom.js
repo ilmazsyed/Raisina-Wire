@@ -1,6 +1,7 @@
 // The control room's server side: realtime control (WebSockets to the channel's Durable Object),
 // commands from the PCR and from Bitfocus Companion, rundowns, clips, macros.
-import { checkKey, copyImage } from "./tvchannel.js";
+import { checkKey, copyImage, clearTvCache } from "./tvchannel.js";
+import { agentSwitch } from "./agentgate.js";
 import { handleRundowns } from "./rundown.js";
 import { handleClips, markClipUsed } from "./clips.js";
 import { handleProgs } from "./progs.js";
@@ -36,8 +37,13 @@ async function companionToken(env, make = false) {
 // Bitfocus Companion ("Generic HTTP" buttons) and Stream Deck: one address per action.
 //   /api/companion/<h|v>/<action>?token=…          take, auto, next, prev, skip, dump, standby, standby-off,
 //   cut, mix, wipe, stinger, breaking-clear, lower-clear, ticker-on/off, bug-on/off, delay-<0..10>,
-//   macro-<id>
+//   macro-<id>, agent-off (the Producer Agent's kill switch), agent-on
 async function companion(env, ch, action, audit) {
+  if (action === "agent-off" || action === "agent-on") {
+    await agentSwitch(env, action === "agent-on"); clearTvCache();
+    await audit({ id: "companion" }, "agent.kill", "settings", "agent:cfg", { on: action === "agent-on", via: "companion" }).catch(() => {});
+    return { ok: true, agent: action === "agent-on" ? "on" : "off" };
+  }
   const map = {
     take: ["take", {}], auto: ["auto", {}], next: ["rundown.next", {}], prev: ["rundown.prev", {}], skip: ["rundown.skip", {}],
     dump: ["dump", {}], standby: ["standby", { on: true }], "standby-off": ["standby", { on: false }], freeze: ["freeze", { on: true }], unfreeze: ["freeze", { on: false }],

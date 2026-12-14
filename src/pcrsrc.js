@@ -22,7 +22,7 @@ export function avoWindow(x) {
   const p = x.images?.[0]?.src;
   return p ? { kind: "image", url: p } : null;
 }
-const avoScene = x => ({ layout: "graphic", sources: [], full: true, graphic: { kind: "avo", stories: [x] }, label: `AVO: ${x.title || ""}` });
+export const avoScene = x => ({ layout: "graphic", sources: [], full: true, graphic: { kind: "avo", stories: [x] }, label: `AVO: ${x.title || ""}` });
 
 export async function loadSourceData(ch) {
   const [inp, clips, board, lib] = await Promise.all([

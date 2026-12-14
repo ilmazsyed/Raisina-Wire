@@ -304,6 +304,7 @@ dialog::backdrop { background: #000a; }
 .bd-break textarea{font:700 20px/1.4 "Noto Serif Bengali",serif}
 .bd-break .chk,.bd-split .chk{flex-direction:row!important;align-items:center;gap:6px}
 .bd-fire{font-size:18px;padding:12px 26px;letter-spacing:.04em}
+.bd-wait{padding:10px 12px;border:2px solid #d69e2e;border-radius:10px;background:rgba(214,158,46,.1)}.bd-wait ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
 .bd-onair{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:2px solid var(--red);border-radius:10px;background:rgba(170,4,4,.12)}
 .bd-log{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
 .bd-log li{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
@@ -602,3 +603,34 @@ dialog.src-add { width: min(760px, 96vw); }
 .bd-media { display: grid; gap: 4px; padding: 6px 8px; margin: 6px 0; border: 1px dashed var(--line); border-radius: 8px; }
 .bd-media b { font-size: 13px; }
 .chk.inl { display: inline-flex; flex-direction: row !important; align-items: center; gap: 6px; }
+
+/* The Producer Agent panel (agent.html, src/agentdesk.js) */
+.ag-desk { display: grid; gap: 10px; padding: 10px; max-width: 1400px; margin: 0 auto; }
+.ag-on { color: var(--green); } .ag-off { color: var(--red); }
+.ag-kill { font-weight: 800; letter-spacing: .04em; }
+.ag-ask { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; display: grid; gap: 4px; }
+.ag-ask p { margin: 0; }
+.ag-li { padding: 4px 0; border-top: 1px solid var(--line); }
+.ag-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+.ag-kv span { color: var(--mute); }
+.ag-bar { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
+.ag-bar i { display: block; height: 100%; background: var(--green); } .ag-bar i.warn { background: var(--amber); } .ag-bar i.full { background: var(--red); }
+.ag-note { background: var(--panel2); border-radius: 6px; padding: 6px 8px; margin: 4px 0 0; }
+.ag-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; align-items: end; }
+.ag-form label { display: grid; gap: 3px; font-size: 12px; color: var(--mute); }
+.ag-form .ag-chk { display: flex; gap: 6px; align-items: center; color: inherit; }
+.ag-tbl { display: grid; }
+.ag-tr { display: grid; grid-template-columns: 42px 1fr; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); }
+.ag-tr small { display: block; } .ag-tr.held { opacity: .6; }
+.ag-sc { text-align: right; font-family: var(--mono, monospace); }
+.ag-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+.ag-photos figure { margin: 0; display: grid; gap: 4px; } .ag-photos img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 6px; }
+.ag-photos figcaption { font-size: 11px; }
+@media (max-width: 800px) { .ag-desk .grid2 { grid-template-columns: 1fr; } }
+
+/* The Producer Agent's suggestions in the PCR */
+.ag-sug-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ag-sug-list li{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:6px 8px;border:1px solid var(--line,#333);border-radius:8px}
+.ag-sug-list li>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ag-sug-list small{font-size:11px}
+.ag-sug-alert{margin:0 0 6px;font-size:13px}

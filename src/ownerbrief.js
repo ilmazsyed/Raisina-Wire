@@ -10,8 +10,12 @@
 // TELEGRAM_BOT_TOKEN; the owner connects their chat from /mybrief (a one-time code).
 import { sendPush } from "./push.js";
 import { bulletinRank, deskKey } from "./labels.js";
+import { agentCfg } from "./agentgate.js";
 
 export const BRIEF_HOURS = [11, 14, 17, 19, 21];
+// With the Producer Agent on, its Day Sheet (11:00) and Primetime Sheet (17:00) take the place of
+// those two briefs (src/agent.js), so the owner gets one message, not two.
+export async function briefHours(env) { return (await agentCfg(env).catch(() => null))?.on ? BRIEF_HOURS.filter(h => h !== 11 && h !== 17) : BRIEF_HOURS; }
 const IST = 5.5 * 3600e3;
 const DEFAULT_RULES = { counts: { wb: 3, in: 3, world: 3, dev: 4 }, follow: [], mute: [] };
 const SECTIONS = { wb: "পশ্চিমবঙ্গের রাজনীতি", in: "দেশের রাজনীতি", world: "বিশ্ব", dev: "যে খবর এগোচ্ছে" };
@@ -82,10 +86,10 @@ export async function ownerPush(env, { title, body = "", url = "/mybrief" }) {
   return out.filter(x => x === "ok").length;
 }
 const tg = (env, method, body) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) }).then(r => r.json()).catch(() => null);
-export async function ownerTelegram(env, html) {
+export async function ownerTelegram(env, html, buttons = null) {
   if (!env.TELEGRAM_BOT_TOKEN) return false;
   const chat = await get(env, "tg:chat", null); if (!chat?.id) return false;
-  const r = await tg(env, "sendMessage", { chat_id: chat.id, text: html.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: true });
+  const r = await tg(env, "sendMessage", { chat_id: chat.id, text: html.slice(0, 4000), parse_mode: "HTML", disable_web_page_preview: true, ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}) });
   return !!r?.ok;
 }
 // Connecting Telegram: a one-time code; the bot's link; the webhook records the owner's chat.
@@ -94,16 +98,30 @@ export async function telegramConnect(env, origin) {
   const me = await tg(env, "getMe", {}); if (!me?.ok) return { ready: false, error: "The Telegram bot token was not accepted." };
   const code = crypto.randomUUID().replace(/-/g, "").slice(0, 16), secret = await hookSecret(env);
   await put(env, "tg:code", { code, at: Date.now() });
-  await tg(env, "setWebhook", { url: `${origin}/api/telegram/hook`, secret_token: secret, allowed_updates: ["message"] });
+  await tg(env, "setWebhook", { url: `${origin}/api/telegram/hook`, secret_token: secret, allowed_updates: ["message", "callback_query"] });
   return { ready: true, link: `https://t.me/${me.result.username}?start=${code}`, bot: me.result.username };
+}
+// The webhook again, now passing button presses too (the Producer Agent's sheets, src/agent.js).
+export async function telegramRefreshHook(env, origin) {
+  if (!env.TELEGRAM_BOT_TOKEN) return false;
+  const r = await tg(env, "setWebhook", { url: `${origin}/api/telegram/hook`, secret_token: await hookSecret(env), allowed_updates: ["message", "callback_query"] });
+  return !!r?.ok;
 }
 async function hookSecret(env) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`rashtrix-tg|${env.TELEGRAM_BOT_TOKEN}`));
   return [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
 }
-export async function telegramHook(request, env) {
+export async function telegramHook(request, env, { onButton } = {}) {
   if (!env.TELEGRAM_BOT_TOKEN || request.headers.get("x-telegram-bot-api-secret-token") !== await hookSecret(env)) return new Response("no", { status: 403 });
   const u = await request.json().catch(() => null), m = u?.message, text = String(m?.text || "");
+  const cb = u?.callback_query;
+  if (cb) {
+    const chat = await get(env, "tg:chat", null);
+    const ok = chat?.id && cb.message?.chat?.id === chat.id && onButton;
+    const said = ok ? await onButton(env, cb.data).catch(() => "কাজটি হয়নি। অ্যাপে চেষ্টা করুন।") : null;
+    await tg(env, "answerCallbackQuery", { callback_query_id: cb.id, text: said || "" });
+    return new Response("ok");
+  }
   const pending = await get(env, "tg:code", null), code = text.match(/^\/start\s+(\w+)/)?.[1];
   if (code && pending && code === pending.code && Date.now() - pending.at < 30 * 60e3) {
     await put(env, "tg:chat", { id: m.chat.id, name: m.chat.first_name || m.chat.username || "", at: new Date().toISOString() });
@@ -131,7 +149,7 @@ function briefText(env, slotH, items, mode) {
 export async function briefStep(env, nowMs = Date.now()) {
   const ist = new Date(nowMs + IST), dayStart = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST;
   const sent = await get(env, "brief:sent", []), draft = await get(env, "brief:draft", null);
-  for (const h of BRIEF_HOURS) {
+  for (const h of await briefHours(env)) {
     const at = dayStart + h * 3600e3, slot = new Date(at).toISOString();
     if (nowMs >= at - 15 * 60e3 && nowMs < at && !(draft?.slot === slot && draft.built)) {
       const since = new Date(Math.max(at - 6 * 3600e3, Date.parse(sent[0]?.at || 0) || 0)).toISOString();
@@ -190,8 +208,9 @@ async function bigStories(env, nowMs, dayStart) {
 // What the app's Desk Brief page shows.
 export async function briefState(env, nowMs = Date.now()) {
   const ist = new Date(nowMs + IST), dayStart = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST;
-  const nextH = BRIEF_HOURS.find(h => dayStart + h * 3600e3 > nowMs) ?? BRIEF_HOURS[0];
-  const nextAt = dayStart + nextH * 3600e3 + (BRIEF_HOURS.some(h => dayStart + h * 3600e3 > nowMs) ? 0 : 864e5);
+  const hours = await briefHours(env);
+  const nextH = hours.find(h => dayStart + h * 3600e3 > nowMs) ?? hours[0];
+  const nextAt = dayStart + nextH * 3600e3 + (hours.some(h => dayStart + h * 3600e3 > nowMs) ? 0 : 864e5);
   const [draft, sent, rules, chat] = await Promise.all([get(env, "brief:draft", null), get(env, "brief:sent", []), briefRules(env), get(env, "tg:chat", null)]);
   const live = draft && Date.parse(draft.slot) === nextAt ? draft : null;
   // Before the draft time, a preview of what the desk would choose now.

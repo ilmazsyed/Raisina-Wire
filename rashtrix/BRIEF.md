@@ -3,7 +3,8 @@
 Owner: Rashtrix 24×7 News (founder and editor-in-chief Ilmaz Syed; powered by Calibrex)
 Base code: fork of `ilmazsyed/Raisina-Wire` (Cloudflare Worker + D1 + Vite PWA)
 Design mockups (approved direction): https://claude.ai/artifact/CtopbLrBdTaJpNmYv5c4UV
-Rule: everything must run on free tiers. No paid AI API.
+Rule: everything must run on free tiers. No paid AI API (the producer agent's optional Claude Haiku
+switch is the owner's to turn on; see `AGENT-BRIEF.md`).
 
 ## Brand
 - Logo: Rashtrix gold "R" mark + RASHTRIX / 24X7 NEWS (owner will add `logo.png` to the repo).

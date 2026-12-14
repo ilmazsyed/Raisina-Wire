@@ -18,7 +18,21 @@ const MONTH_CAP = 950000;
 const monthKey = () => `tts_chars_${new Date().toISOString().slice(0, 7)}`;
 export const voiceRate = env => rate(env);
 export async function voiceBudget(env) { const used = Number((await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(monthKey()).first().catch(() => null))?.value || 0); return MONTH_CAP - used; }
-export async function chargeVoice(env, chars) { await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+? AS TEXT)").bind(monthKey(), String(chars), chars).run(); }
+export async function chargeVoice(env, chars) {
+  await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+? AS TEXT)").bind(monthKey(), String(chars), chars).run();
+  // (and today's, India time, for the Producer Agent's daily share: src/agent.js)
+  await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+? AS TEXT)").bind(dayKey(), String(chars), chars).run().catch(() => {});
+}
+const dayKey = (t = Date.now()) => `tts_chars_day_${new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10)}`;
+// The Producer Agent's daily share of the voice budget: the month's characters left, shared over
+// the days left (today included). Over the share, only lead stories (and the owner's) are voiced.
+export async function voiceToday(env, nowMs = Date.now()) {
+  const left = await voiceBudget(env).catch(() => 0), d = new Date(nowMs + 5.5 * 3600e3);
+  const daysLeft = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate() - d.getUTCDate() + 1;
+  const used = Number((await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(dayKey(nowMs)).first().catch(() => null))?.value || 0);
+  const share = Math.max(0, Math.floor((left + used) / daysLeft));
+  return { used, share, monthLeft: left, ok: used < share };
+}
 // Stories take turns: a woman's voice, then a man's (see prepareBulletinVoices).
 const sexAt = i => (i % 2 ? "m" : "f");
 
