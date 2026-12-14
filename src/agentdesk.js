@@ -7,7 +7,7 @@ import { shell, api, toast, fail, esc, $, $$, istClock } from "./crshell.js";
 
 let S = null, P = [];
 const t = s => s ? istClock(Date.parse(String(s).includes("T") ? s : `${String(s).replace(" ", "T")}Z`), false) : "";
-const BRAIN = { mistral: "Mistral (free)", haiku: "Claude Haiku (paid)", rules: "Rules only (no AI)" };
+const BRAIN = { mistral: "Mistral", haiku: "Claude Haiku", rules: "Rules only (no AI)" };
 const MODE = { advise: "Advise only", approve: "Do with approval", do: "Do and tell" };
 const MODE_NOTE = { advise: "It suggests and logs; the desk's old rules run the screens.", approve: "Each new lead story waits for your yes. The rest it does and logs.", do: "It acts and tells you. It still asks first on anything outside the charter." };
 
