@@ -21,6 +21,7 @@ export async function streamReady(file) {
   if (!/mp4$/i.test(file.type || "") && !/\.mp4$/i.test(file.name || "")) return false;
   return mp4Ready(async (a, n) => new Uint8Array(await file.slice(a, a + n).arrayBuffer()), file.size);
 }
+const fileCheck = file => /mp4$/i.test(file.type || "") || /\.mp4$/i.test(file.name || "") ? mp4Check(async (a, n) => new Uint8Array(await file.slice(a, a + n).arrayBuffer()), file.size) : Promise.resolve(false);
 // The same check for a clip already stored, read over byte ranges (a few small requests).
 export async function urlReady(url) {
   try {
@@ -31,28 +32,77 @@ export async function urlReady(url) {
     return mp4Ready(async (a, n) => new Uint8Array(await (await get(a, Math.min(n, size - a))).arrayBuffer()), size);
   } catch { return null; }   // (could not be read: unknown, not "bad")
 }
-async function mp4Ready(read, total) {
+async function mp4Ready(read, total) { return await mp4Check(read, total) === "ok"; }
+// "ok": ready to stream. "late": all fine but the index (moov) is after the picture: moving it
+// to the front (fastStart) is enough. false: needs re-encoding.
+async function mp4Check(read, total) {
   try {
     const u32 = (b, i) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
     const str = (b, i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
-    let at = 0, moov = null, n = 0;
+    let at = 0, moov = null, n = 0, late = false;
     while (at < total && n++ < 64) {
       const h = await read(at, Math.min(16, total - at)); if (h.length < 8) break;
       let size = u32(h, 0); const type = str(h, 4);
       if (size === 1) size = u32(h, 8) * 2 ** 32 + u32(h, 12); else if (size === 0) size = total - at;
       if (size < 8) return false;
       if (type === "ftyp") { const b = await read(at + 8, 4); if (str(b, 0) === "qt  ") return false; }
-      if (type === "mdat" && !moov) return false;              // the index comes after the picture
+      if (type === "mdat" && !moov) late = true;              // the index comes after the picture
       if (type === "moov") { if (size > 32e6) return false; moov = await read(at, size); break; }
       at += size;
     }
     if (!moov) return false;
     const txt = new TextDecoder("latin1").decode(moov);
-    return txt.includes("avc1") && !/hvc1|hev1|dvh1|av01|vp09/.test(txt) && (!/soun/.test(txt) || txt.includes("mp4a"));
+    const codecs = txt.includes("avc1") && !/hvc1|hev1|dvh1|av01|vp09/.test(txt) && (!/soun/.test(txt) || txt.includes("mp4a"));
+    return !codecs ? false : late ? "late" : "ok";
   } catch { return false; }
 }
 
+// The index moved to the front of an MP4 ("fast start"), the picture and sound untouched: the
+// boxes are put in the order ftyp, moov, the rest; every chunk offset in the index (stco, co64)
+// moves on by the index's size. Instant, lossless, and works in every browser. null if the
+// file is not one this can do.
+export async function fastStart(file) {
+  if (file.size > 400e6) return null;
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer);
+  const boxes = []; let at = 0;
+  while (at + 8 <= buf.length) {
+    let size = dv.getUint32(at), hdr = 8; const type = String.fromCharCode(...buf.subarray(at + 4, at + 8));
+    if (size === 1) { size = Number(dv.getBigUint64(at + 8)); hdr = 16; } else if (size === 0) size = buf.length - at;
+    if (size < hdr || at + size > buf.length) return null;
+    boxes.push({ type, at, size }); at += size;
+  }
+  const moovI = boxes.findIndex(b => b.type === "moov"), mdatI = boxes.findIndex(b => b.type === "mdat");
+  if (moovI < 0 || mdatI < 0 || moovI < mdatI) return null;
+  const moovBox = boxes[moovI], moov = buf.slice(moovBox.at, moovBox.at + moovBox.size), mv = new DataView(moov.buffer), shift = moovBox.size;
+  // (the chunk offsets, in every track)
+  const CONT = new Set(["moov", "trak", "mdia", "minf", "stbl", "edts", "dinf"]);
+  let ok = true;
+  const walk = (from, to) => {
+    let p = from;
+    while (p + 8 <= to) {
+      const size = mv.getUint32(p), type = String.fromCharCode(...moov.subarray(p + 4, p + 8));
+      if (size < 8 || p + size > to) { ok = false; return; }
+      if (CONT.has(type)) walk(p + 8, p + size);
+      else if (type === "stco") { const n = mv.getUint32(p + 12); for (let i = 0; i < n; i++) { const o = p + 16 + i * 4, v = mv.getUint32(o) + shift; if (v > 0xffffffff) { ok = false; return; } mv.setUint32(o, v); } }
+      else if (type === "co64") { const n = mv.getUint32(p + 12); for (let i = 0; i < n; i++) { const o = p + 16 + i * 8; mv.setBigUint64(o, mv.getBigUint64(o) + BigInt(shift)); } }
+      p += size;
+    }
+  };
+  walk(8, moov.length);
+  if (!ok) return null;
+  // ftyp (and anything before the picture), then the index, then the picture and the rest
+  const parts = [];
+  boxes.forEach((b, i) => { if (i === mdatI) parts.push(moov); if (i !== moovI) parts.push(buf.subarray(b.at, b.at + b.size)); });
+  return new File(parts, (file.name || "clip").replace(/\.\w+$/, "") + ".mp4", { type: "video/mp4" });
+}
+
 export async function lightenVideo(file, opts = {}) {
+  // (a light H.264 MP4 whose only fault is the index at the end: the index is moved to the
+  //  front, nothing re-encoded; a heavy one is then made light as usual)
+  if (await fileCheck(file) === "late") {
+    const fixed = await fastStart(file).catch(() => null);
+    if (fixed) { const r = await lightenVideo(fixed, opts); return r || fixed; }
+  }
   const r = await encodeLight(file, opts);
   if (r !== FALLBACK) return r;
   return recordLight(file, opts);
@@ -133,7 +183,8 @@ export async function recordLight(file, { onProgress = () => {}, onWhy = () => {
     await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("This video cannot be read.")); });
     const secs = v.duration || 0, iw = v.videoWidth, ih = v.videoHeight;
     if (!secs || !iw) return why("This video cannot be read.");
-    if (isLight(file.size, secs, Math.min(iw, ih)) && await streamReady(file)) return null;
+    const ready = await streamReady(file);
+    if (isLight(file.size, secs, Math.min(iw, ih)) && ready) return null;
     const sc = Math.min(1, 1280 / Math.max(iw, ih), 720 / Math.min(iw, ih)), W = Math.round(iw * sc / 2) * 2, H = Math.round(ih * sc / 2) * 2;
     const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H; const c = canvas.getContext("2d", { alpha: false });
     c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
@@ -165,7 +216,11 @@ export async function recordLight(file, { onProgress = () => {}, onWhy = () => {
     c.drawImage(v, 0, 0, W, H);
     rec.stop(); await stopped;
     const type = mime.split(";")[0], blob = new Blob(chunks, { type });
-    if (!blob.size || blob.size > file.size) return why("The light copy came out no smaller; the original is kept.");
+    // (a heavy video: the copy must come out smaller. A video that was light but not ready to
+    //  stream (a .mov, HEVC, the index at the end) is made for its format, not its size: the copy
+    //  is kept when it is light itself, even if it is a little bigger than the original.)
+    if (!blob.size) return why("The recording came out empty. Keep the screen on and try again.");
+    if (blob.size > file.size && (ready || !isLight(blob.size, secs, H))) return why("The light copy came out no smaller; the original is kept.");
     onProgress(1);
     return new File([blob], file.name.replace(/\.\w+$/, "") + (type === "video/mp4" ? ".mp4" : ".webm"), { type });
   } catch (e) {
