@@ -673,7 +673,7 @@ async function reportStep(env, cfg, nowMs) {
   if (st?.trend?.gaps?.length) lines.push(`<b>দুই চ্যানেলে আছে, আমাদের নেই:</b> ${esc(st.trend.gaps.slice(0, 2).map(g => g.title).join(" · "))}`);
   if (st?.rw?.missing?.length) lines.push(`<b>রাইসিনা ওয়্যারে আছে, রাষ্ট্রিক্সে নেই:</b> ${esc(st.rw.missing.slice(0, 2).map(g => g.title).join(" · "))}`);
   if (st?.voice) lines.push("", `আওয়াজ আজ: ${bn(st.voice.used)} / ${bn(st.voice.share)} অক্ষর`);
-  lines.push(`মস্তিষ্ক: ${b.now === "haiku" ? "Claude Haiku" : b.now === "mistral" ? "Mistral (বিনামূল্যে)" : "নিয়ম (AI ছাড়া)"}${cfg.brain === "haiku" ? ` · এ মাসের খরচ $${b.usage.cost.toFixed(2)} / $${cfg.budget}` : ""}`);
+  lines.push(`মস্তিষ্ক: ${b.now === "haiku" ? "Claude Haiku" : b.now === "mistral" ? "Mistral" : "নিয়ম (AI ছাড়া)"}${cfg.brain === "haiku" ? ` · এ মাসের খরচ $${b.usage.cost.toFixed(2)} / $${cfg.budget}` : ""}`);
   await ownerTelegram(env, lines.join("\n"), [[{ text: "বিস্তারিত", url: `${site(env)}/mybrief` }]]);
 }
 
