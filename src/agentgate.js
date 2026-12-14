@@ -17,7 +17,7 @@ export const AGENT_DEFAULT = {
   // for twelve hours. Major: AVO, six hours or four airings. Brief: a headline line only.
   caps: { lead: 5, major: 12, brief: 20 },
   channels: [
-    { key: "abp", name: "ABP Ananda", yt: "@abpananda", rss: "" },
+    { key: "abp", name: "ABP Ananda", yt: "@abpanandatv", rss: "" },
     { key: "n18", name: "News18 Bangla", yt: "@News18Bangla", rss: "" }
   ],
   // How close two headlines' meanings must be to count as the same story (0 to 1).
