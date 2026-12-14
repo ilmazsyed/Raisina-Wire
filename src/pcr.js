@@ -8,9 +8,10 @@ import { shell, api, toast, fail, esc, $, $$, fmt, istClock } from "./crshell.js
 import { mountTV } from "./engine.js";
 import { LAYOUTS, TRANSITIONS, autopilotOn } from "./scenes.js";
 import { digits } from "./i18n.js";
+import { loadSourceData, buildSourceList, sourceTile, addSourceDialog, removeSource, clearSources, toggleMute, splitScene } from "./pcrsrc.js";
 
 const ch = new URLSearchParams(location.search).get("ch") === "v" ? "v" : "h";
-const S = { ctl: null, health: {}, pv: { layout: "full", sources: [], label: "" }, slot: 0, sources: [], clips: [], inputs: [], guests: [], macros: [], skew: 0 };
+const S = { ctl: null, health: {}, pv: { layout: "full", sources: [], label: "" }, slot: 0, sources: [], D: { inputs: [], clips: [], guests: [], board: { items: [], hidden: [], muted: [] }, lib: null }, edit: false, macros: [], skew: 0 };
 const LAYER_NAMES = { bug: "Logo", live: "LIVE", clock: "Clock", lower: "Name strap", ticker: "Ticker", ad: "Ad box", weather: "Weather & date" };
 const MACRO_STEPS = {
   "take": "TAKE preview", "auto": "AUTO (back to the rundown)", "rundown.next": "Next item", "rundown.skip": "Skip item",
@@ -31,38 +32,61 @@ const flash = c => { const b = $(`[data-cmd="${c}"]`); if (b) { b.classList.add(
 const sceneOf = src => ({ layout: "full", sources: [src], label: src.name || src.title || "" });
 const same = (a, b) => a && b && a.kind === b.kind && (a.id || a.url || "") === (b.id || b.url || "");
 
-/* ---------- sources for the grid ---------- */
-function buildSources() {
-  const list = [{ key: "cont", name: "Running order", kind: "continuity", own: true, src: { kind: "continuity" } }];
-  S.inputs.forEach(x => list.push({ key: `in:${x.id}`, name: x.name || x.kind.toUpperCase(), kind: x.kind, src: x.kind === "yt" ? { kind: "yt", id: x.url } : { kind: x.kind, url: x.url, name: x.name } }));
-  S.guests.forEach(g => list.push({ key: `g:${g.id}`, name: g.name || "Guest", kind: "guest", src: { kind: g.vdo ? "vdo" : "guest", id: g.id, url: g.vdo || "", name: g.name, title: g.title, sessionId: g.sessionId, tracks: g.tracks }, lower: { name: g.name, title: g.title }, live: g.online }));
-  S.clips.filter(c => c.status === "ready").slice(0, 30).forEach(c => list.push({ key: `c:${c.id}`, name: c.title, kind: "clip", src: { kind: "clip", url: c.url } }));
-  list.push({ key: "gfx:headlines", name: "Headlines", kind: "graphic", own: true, scene: { layout: "graphic", sources: [], graphic: { kind: "headlines" }, label: "Headlines" } });
-  list.push({ key: "gfx:slate", name: "Slate", kind: "graphic", own: true, scene: { layout: "graphic", sources: [], graphic: { kind: "slate", text: "" }, label: "Slate" } });
-  S.sources = list;
+/* ---------- sources for the grid (src/pcrsrc.js) ---------- */
+function buildSources() { S.sources = buildSourceList(S.D); }
+// What is on air now, as a scene (the PCR take, the rundown's item, or the running order).
+function onAirScene() {
+  const c = S.ctl; if (!c) return null;
+  if (c.mode === "manual" && c.program) return c.program;
+  const r = c.rundown; if (r && r.items[r.index]) return r.items[r.index].scene;
+  return { layout: "full", sources: [{ kind: "continuity" }], label: "Running order" };
 }
+const winOf = s => s.src || s.win || null;
 function drawSources() {
   const pg = S.ctl?.mode === "manual" ? S.ctl.program : null;
   $(".sources").innerHTML = S.sources.map((s, i) => {
-    const inPv = s.scene ? S.pv.graphic?.kind === s.scene.graphic.kind && !S.pv.sources?.length : S.pv.sources?.some(x => same(x, s.src));
-    const inPg = pg && (s.scene ? pg.graphic?.kind === s.scene.graphic.kind : pg.sources?.some(x => same(x, s.src)));
-    return `<button class="srcbtn ${inPg ? "pg" : ""} ${inPv ? "pv" : ""}" data-i="${i}" title="${esc(s.name)}">${s.kind === "yt" ? `<img src="https://i.ytimg.com/vi/${esc(s.src.id)}/default.jpg" alt="">` : ""}<span class="k">${i < 9 ? digits(i + 1) : ""}</span><b ${s.own ? "" : "data-no-tr"}>${esc(s.name)}</b><small>${s.kind === "continuity" ? "Channel" : s.kind}${s.live === false ? " · offline" : ""}</small></button>`;
+    const w = winOf(s);
+    const inPv = s.scene && S.pv.layout === "graphic" ? JSON.stringify(S.pv.graphic) === JSON.stringify(s.scene.graphic) : !!w && S.pv.sources?.some(x => same(x, w));
+    const inPg = pg && (s.scene && pg.layout === "graphic" ? JSON.stringify(pg.graphic) === JSON.stringify(s.scene.graphic) : !!w && pg.sources?.some(x => same(x, w)));
+    return sourceTile(s, i, { pv: inPv, pg: inPg, edit: S.edit });
   }).join("");
-  $$(".srcbtn").forEach(b => b.onclick = () => pickSource(Number(b.dataset.i)));
+  $$(".sources .srcbtn").forEach(b => { b.onclick = e => { if (e.target.closest("[data-snd],[data-rm]")) return; pickSource(Number(b.dataset.i)); }; b.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pickSource(Number(b.dataset.i)); } }; });
+  $$(".sources [data-snd]").forEach(b => b.onclick = async () => { const s = S.sources[Number(b.dataset.snd)]; await toggleMute(ch, S.D, s); buildSources(); applyMute(s); updatePreview(); });
+  $$(".sources [data-rm]").forEach(b => b.onclick = async () => { if (await removeSource(ch, S.D, S.sources[Number(b.dataset.rm)])) { buildSources(); updatePreview(); } });
+  $("#srcEdit")?.classList.toggle("on", S.edit);
+}
+// A source set to play muted takes the sound off the preview when it carries it.
+function applyMute(s) {
+  const w = winOf(s); if (!w) return;
+  const i = (S.pv.sources || []).findIndex(x => same(x, w)); if (i < 0) return;
+  const a = Number.isInteger(S.pv.audio) ? S.pv.audio : 0;
+  if (s.muted && (a === i || LAYOUTS[S.pv.layout]?.slots <= 1)) S.pv.audio = -1;
+  else if (!s.muted && a === -1) S.pv.audio = i;
 }
 function pickSource(i) {
   const s = S.sources[i]; if (!s) return;
-  if (s.scene) { S.pv = structuredClone(s.scene); S.slot = 0; }
-  else {
+  const n0 = LAYOUTS[S.pv.layout]?.slots || 0, w = winOf(s);
+  // (a full-screen source, or one picked with no split in preview, goes up on its own)
+  if (s.scene && (n0 <= 1 || !w)) { S.pv = structuredClone(s.scene); S.slot = 0; }
+  else if (w) {
     if (S.pv.layout === "graphic") S.pv = { layout: "full", sources: [], label: "" };
     const n = Math.max(1, LAYOUTS[S.pv.layout].slots);
     S.pv.sources = (S.pv.sources || []).slice(0, n);
-    S.pv.sources[S.slot] = structuredClone(s.src);
+    S.pv.sources[S.slot] = structuredClone(w);
     for (let k = 0; k < S.slot; k++) S.pv.sources[k] ||= { kind: "continuity" };
     if (S.slot === 0) { S.pv.label = s.name; if (s.lower) S.pv.lower = s.lower; }
+    if (n === 1) S.pv.audio = s.muted ? -1 : 0;
+    else if (s.muted && (Number.isInteger(S.pv.audio) ? S.pv.audio : 0) === S.slot) S.pv.audio = -1;
     S.slot = Math.min(n - 1, S.slot + (n > 1 ? 1 : 0));
   }
   updatePreview();
+}
+// Split with what is on air: the on-air picture keeps the main window and its sound; the preview's
+// main source (or the running order) goes in the box. Then TAKE.
+function splitWithAir(layout) {
+  const add = S.pv.layout !== "graphic" ? S.pv.sources?.[0] : S.sources.find(s => s.scene && JSON.stringify(s.scene.graphic) === JSON.stringify(S.pv.graphic))?.win;
+  S.pv = splitScene(onAirScene(), add, layout); S.slot = 1; updatePreview();
+  toast(add ? "Split in preview: on air in the main window. TAKE to put it on air." : "Split in preview. Click a source for the box, then TAKE.");
 }
 function updatePreview() {
   S.preview?.setScene(S.pv.sources?.length || S.pv.graphic ? S.pv : null);
@@ -70,12 +94,14 @@ function updatePreview() {
   $(".layouts").innerHTML = Object.entries(LAYOUTS).map(([k, l]) => `<button class="btn sm ${S.pv.layout === k ? "on" : ""}" data-layout="${k}">${l.name}</button>`).join("");
   $(".slots").innerHTML = n > 1 ? `<span class="muted">Next source goes to:</span>${Array.from({ length: n }, (_, i) => `<button class="btn sm ${S.slot === i ? "sel" : ""}" data-slot="${i}">${i === 0 ? "Main" : `Box ${digits(i + 1)}`}</button>`).join("")}` : "";
   // Each window of the layout: its source, which window carries the sound, a swap and a clear.
-  const pickable = S.sources.filter(s => s.src), keyOf = src => { const m = pickable.find(s => JSON.stringify(s.src) === JSON.stringify(src)); return m ? m.key : src?.kind === "continuity" ? "continuity" : ""; };
+  const pickable = S.sources.filter(s => winOf(s)), keyOf = src => { const m = pickable.find(s => JSON.stringify(winOf(s)) === JSON.stringify(src)); return m ? m.key : src?.kind === "continuity" ? "continuity" : ""; };
+  const aud = Number.isInteger(S.pv.audio) ? S.pv.audio : 0;
   $(".windows").innerHTML = n > 1 ? `<h3>Windows</h3>${Array.from({ length: n }, (_, i) => { const src = S.pv.sources?.[i] || { kind: "continuity" }; return `<div class="win-row"><b>${i === 0 ? "Main" : `Box ${digits(i + 1)}`}</b>
-      <select data-win="${i}"><option value="continuity" ${keyOf(src) === "continuity" ? "selected" : ""}>Running order</option>${pickable.filter(s => s.src.kind !== "continuity").map(s => `<option value="${esc(s.key)}" ${keyOf(src) === s.key ? "selected" : ""} data-no-tr>${esc(s.name)}</option>`).join("")}</select>
-      <label class="chk"><input type="radio" name="winAudio" data-wa="${i}" ${(Number.isInteger(S.pv.audio) ? S.pv.audio : 0) === i ? "checked" : ""}> Sound</label>
-      ${i ? `<button class="btn sm" type="button" data-wup="${i}" title="Swap with the window above">▲</button>` : ""}<button class="btn sm" type="button" data-wclr="${i}">Clear</button></div>`; }).join("")}` : "";
-  $$("[data-win]").forEach(sel => sel.onchange = () => { const i = Number(sel.dataset.win), s = pickable.find(x => x.key === sel.value); S.pv.sources = [...(S.pv.sources || [])]; for (let k = 0; k <= i; k++) S.pv.sources[k] ||= { kind: "continuity" }; S.pv.sources[i] = s ? structuredClone(s.src) : { kind: "continuity" }; updatePreview(); });
+      <select data-win="${i}"><option value="continuity" ${keyOf(src) === "continuity" ? "selected" : ""}>Running order</option>${pickable.filter(s => winOf(s).kind !== "continuity").map(s => `<option value="${esc(s.key)}" ${keyOf(src) === s.key ? "selected" : ""} data-no-tr>${esc(s.name)}</option>`).join("")}</select>
+      <label class="chk"><input type="radio" name="winAudio" data-wa="${i}" ${aud === i ? "checked" : ""}> Sound</label>
+      ${i ? `<button class="btn sm" type="button" data-wup="${i}" title="Swap with the window above">▲</button>` : ""}<button class="btn sm" type="button" data-wclr="${i}">Clear</button></div>`; }).join("")}<div class="row" style="margin-top:6px"><label class="chk inl"><input type="radio" name="winAudio" data-wa="-1" ${aud === -1 ? "checked" : ""}> No sound (every window muted)</label></div>`
+    : n === 1 && S.pv.sources?.length ? `<div class="row" style="margin-top:6px"><span class="muted">Sound:</span><label class="chk inl"><input type="radio" name="winAudio" data-wa="0" ${aud !== -1 ? "checked" : ""}> On air</label><label class="chk inl"><input type="radio" name="winAudio" data-wa="-1" ${aud === -1 ? "checked" : ""}> Muted (plays silent)</label></div>` : "";
+  $$("[data-win]").forEach(sel => sel.onchange = () => { const i = Number(sel.dataset.win), s = pickable.find(x => x.key === sel.value); S.pv.sources = [...(S.pv.sources || [])]; for (let k = 0; k <= i; k++) S.pv.sources[k] ||= { kind: "continuity" }; S.pv.sources[i] = s ? structuredClone(winOf(s)) : { kind: "continuity" }; updatePreview(); });
   $$("[data-wa]").forEach(r => r.onchange = () => { S.pv.audio = Number(r.dataset.wa); updatePreview(); });
   $$("[data-wup]").forEach(b => b.onclick = () => { const i = Number(b.dataset.wup), L = S.pv.sources; [L[i - 1], L[i]] = [L[i] || { kind: "continuity" }, L[i - 1] || { kind: "continuity" }]; if (S.pv.audio === i) S.pv.audio = i - 1; else if (S.pv.audio === i - 1) S.pv.audio = i; updatePreview(); });
   $$("[data-wclr]").forEach(b => b.onclick = () => { S.pv.sources[Number(b.dataset.wclr)] = { kind: "continuity" }; updatePreview(); });
@@ -147,23 +173,27 @@ async function pollHealth() {
   } catch { /* offline: try again */ }
 }
 async function loadGuests() {
-  try { const d = await api(`/api/admin/studio/live?channel=${ch}`); S.guests = d.guests || []; } catch { S.guests = []; }
-  buildSources(); drawSources();
+  let g = []; try { g = (await api(`/api/admin/studio/live?channel=${ch}`)).guests || []; } catch { /* none */ }
+  if (JSON.stringify(g) === JSON.stringify(S.D.guests)) return;
+  S.D.guests = g; buildSources(); drawSources();
 }
+// The grid's sources again (new uploads, new AVO stories, lives going live), every minute.
+async function reloadSources() { const g = S.D.guests; const D = await loadSourceData(ch); S.D = { ...D, guests: g }; buildSources(); drawSources(); }
 
 /* ---------- inputs and macros ---------- */
 function inputsDialog() {
   const d = document.createElement("dialog");
-  const row = x => `<div class="src-row"><select data-k="kind">${["yt", "fb", "vdo", "hls", "whep", "image"].map(k => `<option value="${k}" ${x.kind === k ? "selected" : ""}>${{ hls: "HLS stream (.m3u8)", whep: "WebRTC (WHEP)", vdo: "VDO.Ninja view link", yt: "YouTube live or video link", fb: "Facebook Live link", image: "Picture" }[k]}</option>`).join("")}</select><input data-k="url" value="${esc(x.url || "")}" placeholder="https://…"><input class="full" data-k="name" value="${esc(x.name || "")}" placeholder="Name (e.g. Studio camera, Reporter Howrah)"></div>`;
+  const row = x => `<div class="src-row"><select data-k="kind">${["yt", "fb", "vdo", "hls", "whep", "image"].map(k => `<option value="${k}" ${x.kind === k ? "selected" : ""}>${{ hls: "HLS stream (.m3u8)", whep: "WebRTC (WHEP)", vdo: "VDO.Ninja view link", yt: "YouTube live or video link", fb: "Facebook Live link", image: "Picture" }[k]}</option>`).join("")}</select><input data-k="url" value="${esc(x.url || "")}" placeholder="https://…"><input class="full" data-k="name" value="${esc(x.name || "")}" placeholder="Name (e.g. Studio camera, Reporter Howrah)"><button class="btn sm red" type="button" data-inrm title="Remove this input">Remove</button></div>`;
   d.innerHTML = `<div class="stack"><h3>Live inputs</h3><p class="muted">Streams the PCR can cut to: the studio's own stream from OBS through the media server (HLS or WHEP), VDO.Ninja view links, YouTube lives, pictures.</p><details class="in-guide"><summary>How to bring a live source in by its link</summary>
     <ol><li>YouTube live: open the live on YouTube, press Share and copy the link. Choose “YouTube live or video link” and paste it.</li><li>Facebook Live: open the live post, press ⋯ then Copy link. The video must be public. Choose “Facebook Live link” and paste it.</li><li>A reporter's phone (VDO.Ninja, free): on the phone open the first address below and allow the camera. Here, choose “VDO.Ninja view link” and paste the second.<br><code data-no-tr>https://vdo.ninja/?push=rashtrix1</code><br><code data-no-tr>https://vdo.ninja/?view=rashtrix1&amp;solo</code></li><li>The studio's OBS: stream from OBS to the media server, then paste its HLS address (ending .m3u8) or its WebRTC (WHEP) address.</li><li>A picture: paste an https picture address, or an uploaded one.</li><li>Give it a name and press Save. Click the source to put it in the preview, check it there, then TAKE.</li><li>In a layout with several windows, choose each window's source, and which window carries the sound, under Windows next to the layouts.</li></ol></details>
-    <div class="stack" id="inl">${S.inputs.map(row).join("")}</div><div class="row"><button class="btn" id="inAdd">+ Add input</button><button class="btn green" id="inSave">Save</button><button class="btn" id="inClose">Close</button></div></div>`;
+    <div class="stack" id="inl">${S.D.inputs.map(row).join("")}</div><div class="row"><button class="btn" id="inAdd">+ Add input</button><button class="btn green" id="inSave">Save</button><button class="btn" id="inClose">Close</button></div></div>`;
   document.body.append(d); d.showModal();
-  $("#inAdd", d).onclick = () => $("#inl", d).insertAdjacentHTML("beforeend", row({ kind: "hls" }));
+  $("#inAdd", d).onclick = () => $("#inl", d).insertAdjacentHTML("beforeend", row({ kind: "yt" }));
+  $("#inl", d).addEventListener("click", e => { const b = e.target.closest("[data-inrm]"); if (b) b.closest(".src-row").remove(); });
   $("#inClose", d).onclick = () => d.close(); d.addEventListener("close", () => d.remove());
   $("#inSave", d).onclick = async () => {
     const inputs = $$("#inl .src-row", d).map(r => ({ kind: $("[data-k=kind]", r).value, url: $("[data-k=kind]", r).value === "yt" ? ($("[data-k=url]", r).value.match(/(?:v=|youtu\.be\/|live\/|shorts\/|embed\/)([\w-]{11})/)?.[1] || $("[data-k=url]", r).value.trim()) : $("[data-k=url]", r).value.trim(), name: $("[data-k=name]", r).value.trim() })).filter(x => x.url);
-    try { S.inputs = (await api(`/api/admin/inputs/${ch}`, { method: "PUT", body: { inputs } })).inputs; buildSources(); drawSources(); d.close(); toast("Inputs saved."); } catch (e) { fail(e); }
+    try { const old = S.D.inputs.map(x => x.url); S.D.inputs = (await api(`/api/admin/inputs/${ch}`, { method: "PUT", body: { inputs: inputs.map(x => ({ ...x, id: S.D.inputs.find(y => y.url === x.url)?.id })) } })).inputs; buildSources(); drawSources(); d.close(); toast(inputs.some(x => !old.includes(x.url)) ? "Inputs saved: the new ones are on the grid." : "Inputs saved."); } catch (e) { fail(e); }
   };
 }
 function drawMacros() {
@@ -228,8 +258,8 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
-      <div class="panel" data-open><h2>Sources <small class="muted">(1–9)</small></h2><div class="sources"></div></div>
-      <div class="panel"><h2>Layout <small class="muted">(Shift+1–9)</small></h2><div class="layouts"></div><div class="slots" style="margin-top:6px"></div><div class="windows"></div></div>
+      <div class="panel" data-open><h2>Sources <small class="muted">(1–9)</small></h2><div class="row src-tools"><button class="btn sm green" id="srcAdd" type="button">+ Add sources</button><button class="btn sm" id="srcInputs" type="button">+ Live input</button><button class="btn sm" id="srcEdit" type="button" title="Show ✕ on each source to take it off the grid">Remove sources</button><button class="btn sm red" id="srcClear" type="button">Clear grid</button><span class="muted" style="font-size:12px">🔊 / 🔇 on a source: its sound on air, or muted</span></div><div class="sources"></div></div>
+      <div class="panel"><h2>Layout <small class="muted">(Shift+1–9)</small></h2><div class="row split-air"><span class="muted">Split with what is on air:</span><button class="btn sm" type="button" data-split="2up">Two up</button><button class="btn sm" type="button" data-split="pip">Picture in picture</button><button class="btn sm" type="button" data-split="1big2">One big, two small</button><button class="btn sm" type="button" data-split="lband">L-band</button></div><div class="layouts"></div><div class="slots" style="margin-top:6px"></div><div class="windows"></div></div>
       <div class="panel"><h2>Transition <small class="muted">(X M W G)</small></h2><div class="trans"></div></div>
       <div class="panel"><h2>Graphics</h2><div class="layers"></div>
         <div class="row" style="margin-top:8px"><input id="lowerName" placeholder="Name strap: name" data-no-tr><input id="lowerTitle" placeholder="Title" data-no-tr><button class="btn" id="lowerShow">Show (L)</button><button class="btn" id="lowerClear">Clear</button><span id="lowerNow" class="muted"></span></div>
@@ -248,8 +278,8 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   </aside></div>`;
   S.preview = mountTV($("#pvHost"), { channel: ch, mode: "scene", scene: null, muted: true });
   S.program = mountTV($("#pgHost"), { channel: ch, mode: "program", muted: true, onState: st => { S.ctl = st; drawState(); } });
-  const [inp, clips, macros] = await Promise.all([api(`/api/admin/inputs/${ch}`).catch(() => ({ inputs: [] })), api("/api/admin/clips").catch(() => ({ clips: [] })), api("/api/admin/macros").catch(() => ({ macros: [] }))]);
-  S.inputs = inp.inputs; S.clips = clips.clips; S.macros = macros.macros;
+  const [D, macros] = await Promise.all([loadSourceData(ch), api("/api/admin/macros").catch(() => ({ macros: [] }))]);
+  S.D = D; S.macros = macros.macros;
   buildSources(); updatePreview(); drawMacros();
   $("#take").onclick = take; $("#auto").onclick = () => cmd("auto");
   $("#apSwitch").onclick = () => { if (autopilotOn(S.ctl)) return; if (confirm("Switch AUTOPILOT on? The channel's own running order goes on air now (any rundown stops).")) cmd("autopilot", { on: true }); };
@@ -264,6 +294,12 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   // FREEZE holds what is on air on every screen (nothing new starts) until it is released.
   $("#freeze").onclick = () => cmd("freeze", { on: !S.ctl?.freeze?.on });
   $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog;
+  $("#srcAdd").onclick = () => addSourceDialog(ch, S.D, () => { buildSources(); drawSources(); }, inputsDialog);
+  $("#srcInputs").onclick = inputsDialog;
+  $("#srcEdit").onclick = () => { S.edit = !S.edit; drawSources(); };
+  $("#srcClear").onclick = async () => { if (await clearSources(ch, S.D)) { buildSources(); updatePreview(); } };
+  $$("[data-split]").forEach(b => b.onclick = () => splitWithAir(b.dataset.split));
+  setInterval(() => reloadSources().catch(() => {}), 60000);
   document.addEventListener("keydown", onKey);
   pollHealth(); setInterval(pollHealth, 5000); setInterval(tickClock, 250);
   loadGuests(); setInterval(loadGuests, 5000);

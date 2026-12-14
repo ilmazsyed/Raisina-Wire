@@ -49,7 +49,7 @@ import m0047 from "../migrations/0047_explainers.sql";
 import m0048 from "../migrations/0048_epaper_langs.sql";
 import m0049 from "../migrations/0049_explainer_rotation.sql";
 import { handleExplainers, explainerForScreens } from "./explainer.js";
-import { libraryData, libraryPurge, libraryAvoKeep } from "./library.js";
+import { libraryData, libraryPurge, libraryAvoKeep, libraryClear } from "./library.js";
 import m0037 from "../migrations/0037_hidden_langs.sql";
 import m0038 from "../migrations/0038_photo_checks.sql";
 import { bulletinImages, bulletinImageRoute } from "./bulletinimg.js";
@@ -447,6 +447,31 @@ async function handleMcp(request, env, ctx) {
   let payload; try{payload=JSON.parse(raw)}catch{payload={message:raw}}
   const textValue=JSON.stringify(payload);
   return result({content:[{type:"text",text:textValue}],isError:!response.ok});
+}
+
+// A short shared copy at the edge (this data centre's cache) for the public data every reader's
+// page asks for: the first reader in a few seconds builds it, the rest get it at once. Past `fresh`
+// the copy is still served while a new one is built in the background; past `stale` the reader waits.
+// `stamp` sets fields that must be current on every response (the server clock, which the players
+// sync to).
+const edgeBuilding = new Set();
+async function edgeCached(ctx, name, { fresh, stale }, build, stamp = o => o) {
+  const key = new Request(`https://edge.rashtrix.live/${name}`);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const refresh = async () => {
+    const body = await build();
+    if (cache) await cache.put(key, new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "x-built": String(Date.now()), "cache-control": `public, max-age=${Math.ceil(stale / 1000)}` } })).catch(() => {});
+    return body;
+  };
+  const hit = cache ? await cache.match(key).catch(() => null) : null;
+  if (hit) {
+    const age = Date.now() - Number(hit.headers.get("x-built") || 0);
+    if (age < stale) {
+      if (age > fresh && !edgeBuilding.has(name)) { edgeBuilding.add(name); ctx?.waitUntil(refresh().catch(() => {}).finally(() => edgeBuilding.delete(name))); }
+      return stamp(await hit.json());
+    }
+  }
+  return stamp(await refresh());
 }
 
 async function api(request, env, ctx) {
@@ -1317,6 +1342,9 @@ async function api(request, env, ctx) {
   // Breaking desk (45 minutes), the Bengali date and Kolkata's weather, the open poll, the five
   // most-read stories of the last day, what Rashtrix TV has on now and next, and the e-paper.
   if (url.pathname === "/api/home" && request.method === "GET") {
+    return json(await edgeCached(ctx, "home", { fresh: 15000, stale: 120000 }, () => homeData(env)), 200, { "cache-control": "public, max-age=30" });
+  }
+  async function homeData(env) {
     const since = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
     const [hs, ex, log, pop, ed, wx, brief] = await Promise.all([
       tvSettings(env, "h").catch(() => null), tvExtras(env).catch(() => null), deskSettings(env, "tv:breaklog", []),
@@ -1331,9 +1359,9 @@ async function api(request, env, ctx) {
     const breaking = last?.act === "breaking" && Date.now() - Date.parse(last.at) < 45 * 60e3 ? { text: (last.lines || [])[0] || String(last.text || "").split(" · ")[0], at: last.at } : null;
     const tv = hs?.on ? await upNext(env, "h", hs).catch(() => null) : null;
     let pages = 0; try { pages = JSON.parse(ed?.pages || "[]").length; } catch { /* none */ }
-    return json({ breaking, bangabda: ex?.bangabda || "", weather: wx && wx.temp != null ? { temp: wx.temp, text: wx.text } : null, wxs,
+    return { breaking, bangabda: ex?.bangabda || "", weather: wx && wx.temp != null ? { temp: wx.temp, text: wx.text } : null, wxs,
       poll: (ex?.polls || []).find(q => q.status === "open") || null, popular: (pop || []).map(r => r.slug), tv,
-      epaper: ed ? { day: ed.day, slot: ed.slot, pages, ...await (async () => { const fr = (await env.DB.prepare("SELECT slug, title FROM og_cards WHERE slug IN ('__epf_bn','__epf_en','__epf_hi') AND title LIKE ?").bind(`${ed.id}@2x%`).all().catch(() => ({ results: [] }))).results; return { fronts: fr.map(r => r.slug.slice(6)), fv: Object.fromEntries(fr.map(r => [r.slug.slice(6), r.title.slice(ed.id.length + 1)])) }; })() } : null }, 200, { "cache-control": "public, max-age=30" });
+      epaper: ed ? { day: ed.day, slot: ed.slot, pages, ...await (async () => { const fr = (await env.DB.prepare("SELECT slug, title FROM og_cards WHERE slug IN ('__epf_bn','__epf_en','__epf_hi') AND title LIKE ?").bind(`${ed.id}@2x%`).all().catch(() => ({ results: [] }))).results; return { fronts: fr.map(r => r.slug.slice(6)), fv: Object.fromEntries(fr.map(r => [r.slug.slice(6), r.title.slice(ed.id.length + 1)])) }; })() } : null };
   }
   if (url.pathname === "/api/tv/videos" && request.method === "GET") {
     const { results } = await env.DB.prepare(`SELECT i.channel, i.yt_id AS id, i.title, i.thumb, i.duration, i.published_at AS publishedAt FROM tv_items i JOIN tv_sources s ON s.id=i.source_id
@@ -1360,8 +1388,12 @@ async function api(request, env, ctx) {
   const tvMatch = url.pathname.match(/^\/api\/tv\/(h|v)(\/key)?$/);
   if (tvMatch && request.method === "GET") {
     if (tvMatch[2]) return json({ ok: await checkKey(env, tvMatch[1], url.searchParams.get("key")) }, 200, { "cache-control": "no-store" });
-    const [tvs, extras] = await Promise.all([tvState(env, tvMatch[1]), tvExtras(env).catch(() => ({}))]);
-    return json({ ...tvs, ...extras }, 200, { "cache-control": "no-cache" });
+    const ch = tvMatch[1];
+    const body = await edgeCached(ctx, `tv-${ch}`, { fresh: 6000, stale: 60000 }, async () => {
+      const [tvs, extras] = await Promise.all([tvState(env, ch), tvExtras(env).catch(() => ({}))]);
+      return { ...tvs, ...extras };
+    }, o => ({ ...o, serverTime: Date.now() }));
+    return json(body, 200, { "cache-control": "no-cache" });
   }
   // ---- Polls, results boards, comments, sponsors, reports, Command Centre (src/extras.js).
   if (/^\/api\/(polls|comments|admin\/(polls|boards|comments|sponsors|audit|nrcs))(\/|$)/.test(url.pathname)) {
@@ -1450,6 +1482,14 @@ async function api(request, env, ctx) {
     const parts = url.pathname.split("/").slice(4).map(decodeURIComponent);
     try {
       if (!parts.length && request.method === "GET") return json(await libraryData(env), 200, { "cache-control": "no-store" });
+      // "Clear" on a desk: everything not kept and not still to air goes now.
+      if (parts[0] === "clear" && request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        const what = (Array.isArray(b.what) ? b.what : ["avo", "clips", "explainers"]).filter(x => ["avo", "clips", "explainers"].includes(x));
+        const out = await libraryClear(env, { what, hours: Math.max(0, Number(b.hours) || 0) });
+        await audit(env, user, "library.clear", "library", what.join(","), out); clearTvCache();
+        return json({ ok: true, ...out }, 200, { "cache-control": "no-store" });
+      }
       if (parts[0] === "avo" && parts[1] && request.method === "PUT") {
         const b = await request.json().catch(() => ({}));
         await libraryAvoKeep(env, parts[1], !!b.keep); await audit(env, user, b.keep ? "library.keep" : "library.unkeep", "avo", parts[1], {}); clearTvCache();
@@ -1498,6 +1538,12 @@ async function api(request, env, ctx) {
         await deskLog(env, { act: br ? "breaking" : "clear", replay: !!b.replay, lines: br?.lines || [], mediaObj: br?.media || null, music: b.music !== false, text: br ? br.lines.join(" · ") : "", media: br?.media?.kind || "", channels: chs, seconds: br?.seconds || 0, by: user.display_name || user.email, at: new Date().toISOString(), avoId: avoId || "" });
         await audit(env, user, br ? "tv.breaking" : "tv.breaking.clear", "tv", chs.join(","), br || {});
         return done({ ok: true, breaking: br });
+      }
+      // "Clear" on the Breaking desk: the log empties (the last 45 minutes stay: what is on air now).
+      if (first === "desk" && second === "log" && request.method === "DELETE") {
+        const log = await deskSettings(env, "tv:breaklog", []), keep = log.filter(x => Date.now() - Date.parse(x.at) < 45 * 60e3);
+        await putDeskSettings(env, "tv:breaklog", keep); await audit(env, user, "tv.breaklog.clear", "tv", "breaking", { n: log.length - keep.length });
+        return done({ ok: true, cleared: log.length - keep.length });
       }
       // A breaking's AVO story deleted from the desk's log.
       if (first === "desk" && second === "avo" && third && request.method === "DELETE") {
@@ -2214,8 +2260,14 @@ async function liveDesk(env) {
   const d = await deskSettings(env, "tv:livedesk", LIVE_DESK);
   return { ...LIVE_DESK, ...d, split: { ...LIVE_DESK.split, ...(d.split || {}) } };
 }
-// What goes on screen: the sets put live, each of up to three pointers.
-const liveSets = d => (d.sets || []).filter(x => x.live).map(x => (x.points || []).map(t => String(t || "").trim()).filter(Boolean).slice(0, 3)).filter(x => x.length);
+const splitMedia = m => { if (!m || typeof m !== "object") return null; const kind = ["clip", "yt", "image"].includes(m.kind) ? m.kind : null; if (!kind) return null;
+  const url = String(m.url || "").slice(0, 800), id = String(m.id || "").replace(/[^\w-]/g, "").slice(0, 11);
+  if (kind === "yt" ? id.length !== 11 : !/^https:\/\/|^\/(media|clips|brand|api\/tv\/aimg)\//.test(url)) return null;
+  return { kind, url: kind === "yt" ? "" : url, id: kind === "yt" ? id : "", title: String(m.title || "").slice(0, 120), sound: !!m.sound }; };
+// What goes on screen: the sets put live, each of up to three pointers (a set playing media
+// instead takes the panel while it is live: the first such set).
+const liveMedia = d => (d.sets || []).find(x => x.live && x.media)?.media || null;
+const liveSets = d => (d.sets || []).filter(x => x.live && !x.media).map(x => (x.points || []).map(t => String(t || "").trim()).filter(Boolean).slice(0, 3)).filter(x => x.length);
 async function breakingDesk(env) {
   const [desk, log, lives, h, v, bigBreak] = await Promise.all([liveDesk(env), deskSettings(env, "tv:breaklog", []),
     env.DB.prepare("SELECT id, channel, yt_id, title, live_now, on_air, live_video, last_error, last_refresh FROM tv_sources WHERE kind='live' AND active=1 ORDER BY created_at DESC").all().then(r => r.results).catch(() => []),
@@ -2228,7 +2280,7 @@ async function saveLiveDesk(env, b, user) {
   if (b.sets !== undefined) {
     if (!Array.isArray(b.sets)) throw new Error("Pointers are missing.");
     const sets = b.sets.slice(0, 8).map((x, i) => ({ id: String(x?.id || `s${i + 1}`).slice(0, 20), live: !!x?.live,
-      points: (Array.isArray(x?.points) ? x.points : []).slice(0, 3).map(t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 160)) }));
+      points: (Array.isArray(x?.points) ? x.points : []).slice(0, 3).map(t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 160)), media: splitMedia(x?.media) }));
     if (sets.reduce((n, x) => n + x.points.filter(Boolean).length, 0) > 24) throw new Error("At most 24 pointers.");
     d.sets = sets;
   }
@@ -2237,7 +2289,7 @@ async function saveLiveDesk(env, b, user) {
   if (b.split) for (const ch of CHANNELS) if (b.split[ch] !== undefined) d.split[ch] = !!b.split[ch];
   await putDeskSettings(env, "tv:livedesk", d);
   const sets = liveSets(d), by = user.display_name || user.email;
-  for (const ch of CHANNELS) await ctlCommand(env, ch, "split", d.split[ch] ? { on: true, every: d.every, sets, title: d.title || "" } : { on: false }, by, "split").catch(() => {});
+  for (const ch of CHANNELS) await ctlCommand(env, ch, "split", d.split[ch] ? { on: true, every: d.every, sets, title: d.title || "", media: liveMedia(d) } : { on: false }, by, "split").catch(() => {});
   await audit(env, user, "tv.livedesk", "tv", "", { split: d.split, sets: sets.length });
   clearTvCache();
   return { ok: true, desk: d };

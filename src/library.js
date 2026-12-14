@@ -104,31 +104,40 @@ export async function libraryPurge(env) {
   const done = await env.DB.prepare("SELECT value FROM settings WHERE key='lib_purge'").first().catch(() => null);
   if (done?.value === hour) return null;
   await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('lib_purge',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(hour).run();
-  const cut = Date.now() - LIB_HOURS * 3600e3, up = await upcoming(env), busy = needle => up.some(u => u.text.includes(needle));
-  // AVO stories (made more than 36 hours ago, not kept)
-  const { results: avo } = await env.DB.prepare("SELECT article_id, created_at, published_at, videos, bytes, extra FROM avo_stories WHERE status<>'deleted' AND keep=0 AND created_at<datetime('now','-36 hours') LIMIT 200").all().catch(() => ({ results: [] }));
-  let avoGone = 0;
-  for (const r of avo) {
-    if (Math.max(ms(r.created_at), ms(r.published_at)) >= cut || busy(r.article_id)) continue;
-    await avoManualDelete(env, r.article_id).catch(() => {}); avoGone++;
+  return libraryClear(env, { hours: LIB_HOURS });
+}
+
+// Clears the library now (POST /api/admin/library/clear {what:["avo","clips","explainers"]}): the
+// same rule as the hourly clear, without waiting: nothing kept goes, nothing a rundown or the Live
+// Rundown still has to air, nothing an ad uses and no clip an AVO still here uses. hours: only what
+// is older than that (0: everything else, now). Explainers keep their seven days unless hours is 0.
+export async function libraryClear(env, { what = ["avo", "clips", "explainers"], hours = 0 } = {}) {
+  const cut = Date.now() - hours * 3600e3, up = await upcoming(env), busy = needle => up.some(u => u.text.includes(needle));
+  const older = `datetime('now','-${Math.max(0, Math.round(hours))} hours')`;
+  let avoGone = 0, clipGone = 0, xplGone = 0;
+  if (what.includes("avo")) {
+    const { results: avo } = await env.DB.prepare(`SELECT article_id, created_at, published_at FROM avo_stories WHERE status<>'deleted' AND keep=0 AND created_at<=${older} LIMIT 400`).all().catch(() => ({ results: [] }));
+    for (const r of avo) {
+      if (Math.max(ms(r.created_at), ms(r.published_at)) > cut || busy(r.article_id)) continue;
+      await avoManualDelete(env, r.article_id).catch(() => {}); avoGone++;
+    }
   }
-  // Clips (uploaded or last used more than 36 hours ago, not kept, no ad, no AVO still here uses them)
-  let clipGone = 0;
-  if (env.CLIPS) {
+  if (what.includes("clips") && env.CLIPS) {
     const ads = new Set(await adClips(env).catch(() => []));
     const live = new Set();
     const { results: keepAvo } = await env.DB.prepare("SELECT videos, bytes, extra FROM avo_stories WHERE status<>'deleted'").all().catch(() => ({ results: [] }));
     for (const r of keepAvo) for (const t of [r.videos, r.bytes, r.extra]) for (const m of String(t || "").matchAll(/\/clips\/[\w./-]+/g)) live.add(m[0].slice(1));
-    const { results: clips } = await env.DB.prepare("SELECT id, r2_key, created_at, last_used_at FROM clips WHERE keep=0 AND status='ready' LIMIT 300").all().catch(() => ({ results: [] }));
+    const { results: clips } = await env.DB.prepare("SELECT id, r2_key, created_at, last_used_at FROM clips WHERE keep=0 AND status='ready' LIMIT 600").all().catch(() => ({ results: [] }));
     for (const c of clips) {
-      if (Math.max(ms(c.created_at), ms(c.last_used_at)) >= cut || ads.has(c.r2_key) || live.has(c.r2_key) || busy(`/${c.r2_key}`)) continue;
+      if (Math.max(ms(c.created_at), ms(c.last_used_at)) > cut || ads.has(c.r2_key) || live.has(c.r2_key) || busy(`/${c.r2_key}`)) continue;
       await env.CLIPS.delete(c.r2_key).catch(() => {}); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(c.id).run(); clipGone++;
     }
   }
-  // Explainers older than seven days and not kept (and not still to air)
-  let xplGone = 0;
-  const { results: xs } = await env.DB.prepare("SELECT id, created_at FROM explainers WHERE keep=0 AND created_at<datetime('now','-7 days') LIMIT 100").all().catch(() => ({ results: [] }));
-  for (const r of xs) { if (busy(r.id)) continue; await env.DB.prepare("DELETE FROM explainers WHERE id=?").bind(r.id).run(); xplGone++; }
+  if (what.includes("explainers")) {
+    const days = hours ? XPL_DAYS : 0;
+    const { results: xs } = await env.DB.prepare(`SELECT id FROM explainers WHERE keep=0 AND created_at<=datetime('now','-${days} days') LIMIT 200`).all().catch(() => ({ results: [] }));
+    for (const r of xs) { if (busy(r.id)) continue; await env.DB.prepare("DELETE FROM explainers WHERE id=?").bind(r.id).run(); xplGone++; }
+  }
   return { avo: avoGone, clips: clipGone, explainers: xplGone };
 }
 

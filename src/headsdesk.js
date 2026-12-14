@@ -175,7 +175,7 @@ function draw() {
       ...(S.d.auto || []).filter(a => S.hidden.includes(a.id)).map(a => `<div class="hd-pl"><b data-no-tr>${esc(a.orig)}</b><span class="tag">WIRE</span><button class="btn sm green" type="button" data-unhide="${esc(a.id)}">+ Add back</button></div>`)].join("") || '<p class="muted">Nothing to add right now.</p>'}</div>
   </section>
   <section class="panel pd hd-wrap">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">The desk's own headlines</h3><button class="btn sm green" id="hdAdd" type="button">+ Add a headline</button></div>
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">The desk's own headlines</h3><span class="row" style="gap:6px"><button class="btn sm green" id="hdAdd" type="button">+ Add a headline</button><button class="btn sm red" id="hdClear" type="button" title="Remove every headline the desk wrote (then Save)">Clear</button></span></div>
     <p class="muted" style="margin:0">They go before the wire's headlines (those marked First in line come first). Choose every HEADLINES or particular times, and how many times it airs (0: until you remove it).</p>
     ${groupsBar(S.items, OWN_GROUPS, ownRecent, S.grp)}
     <div class="hd-own">${ownGrouped((x, i) => `<div class="hd-row${(x.repeat && (x.aired || 0) >= x.repeat) ? " done" : ""}">
@@ -291,6 +291,7 @@ function wire() {
   $("#hdMins").onchange = e => { const v = [...new Set(e.target.value.split(/[^\d]+/).map(Number).filter(n => Number.isFinite(n) && n >= 0 && n <= 59))].slice(0, 4); if (v.length) { S.set.mins = v; mark(); draw(); } else toast("Give the minutes past the hour, like 58, 28.", true); };
   $("#hdCount").onchange = e => { S.set.count = Math.max(6, Math.min(15, +e.target.value || 12)); mark(); draw(); };
   $("#hdSecs").onchange = e => { S.set.secs = Math.max(6, Math.min(20, +e.target.value || 10)); mark(); draw(); };
+  $("#hdClear")?.addEventListener("click", () => { if (!S.items.length) return toast("Nothing to clear."); if (!confirm(`Clear the desk's own headlines (${S.items.length})? Save to put the change on air.`)) return; S.items = []; mark(); draw(); });
   $("#hdAdd").onclick = () => { S.items.unshift({ id: crypto.randomUUID(), text: "", desk: "", image: "", video: "", when: [], top: false, repeat: 0, aired: 0 }); mark(); draw(); $("[data-own='0']")?.focus(); };
   $("#hdPv").onclick = preview;
   // Groups

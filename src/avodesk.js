@@ -294,7 +294,7 @@ function drawList() {
   const recent = x => x.status === "new" || within(x.preparedAt || x.createdAt);
   S.grp ||= savedTab("avo");
   const groupedList = grouped(shown, GROUPS, recent, S.grp);
-  L.innerHTML = `<div class="row" style="justify-content:space-between"><h2>All AVO stories <small class="muted">(last seven days · ${digits(S.list.length)})</small></h2><button class="btn sm" id="reload">Refresh</button></div>
+  L.innerHTML = `<div class="row" style="justify-content:space-between"><h2>All AVO stories <small class="muted">(last seven days · ${digits(S.list.length)})</small></h2><span class="row" style="gap:6px"><button class="btn sm" id="reload">Refresh</button><button class="btn sm red" id="avoClear" title="Every story not kept and not still to air goes now">Clear</button></span></div>
     ${groupsBar(shown, GROUPS, recent, S.grp)}
     <div class="row ad-filters" style="flex-wrap:wrap;gap:6px"><small class="muted">Show:</small>${[["all", "Every story"], ["nopic", "No pictures"], ["wire", "Wire"], ["desk", "Desk"]].map(([k, l]) => `<button type="button" class="btn sm ${S.filter === k ? "on" : ""} ${k === "nopic" && nNo ? "red" : ""}" data-filter="${k}"><span>${l}</span> <small data-no-tr>${digits(S.list.filter(IN[k]).length)}</small></button>`).join("")}</div>
     <p class="muted">From the wire today: ${Object.entries(S.quota).map(([k, q]) => `${REGION[k]} ${digits(S.today[k] || 0)}/${digits(q)}`).join(" · ")} (of ${digits(S.daily)} a day). Desk stories don't count against these. A story stays in rotation for 6 hours or 4 airings; when fewer than four fresh stories are left, the latest done stories top up the AVO block (marked TOP-UP) until new ones are made.</p>
@@ -317,6 +317,8 @@ function drawList() {
     b.disabled = false;
   });
   $("#reload").onclick = load;
+  $("#avoClear").onclick = async () => { if (!confirm("Clear the AVO stories? Every story not kept goes off air and is deleted now. Kept stories stay, and so does any story a rundown or the Live Rundown still has to air.")) return;
+    try { const r = await api("/api/admin/library/clear", { method: "POST", body: { what: ["avo"] } }); toast(`Cleared: ${digits(r.avo)} stories.`); load(); } catch (e) { fail(e); } };
   const find = id => S.list.find(x => x.id === id);
   $$("[data-prev]").forEach(b => b.onclick = () => preview(find(b.dataset.prev)));
   $$("[data-np]").forEach(b => b.onclick = async () => { try { await api("/api/admin/epaper/send", { method: "POST", body: { kind: "avo", id: b.dataset.np, from: "avo" } }); toast("Sent to the newsprint."); } catch (e) { fail(e); } });

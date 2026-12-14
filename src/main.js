@@ -1509,7 +1509,11 @@ async function onAction(e) {
   if (a === "install-dismiss") { store.set("rw-install-dismissed", Date.now()); $("#installSheet").hidden = true; }
   if (a === "update-later") $("#updateBar").hidden = true;
   if (a === "lang-later") { $("#langSuggest").hidden = true; setLanguagePreference(lang); }
-  if (a === "apply-update") { waitingWorker?.postMessage({ type: "SKIP_WAITING" }); $("#updateBar").hidden = true; }
+  if (a === "apply-update") {
+    $("#updateBar").hidden = true;
+    // Still waiting: let it take over, and the page reloads when it has. Already in charge: reload now.
+    if (waitingWorker?.state === "installed") { updateAsked = true; waitingWorker.postMessage({ type: "SKIP_WAITING" }); } else location.reload();
+  }
   if (a === "signin") openAuth("login");
   if (a === "join") openAuth("register");
   if (a === "signout") { toggleAccountMenu(false); signOut(); }
@@ -2052,7 +2056,10 @@ async function loadYtShorts() {
   state.ytShorts = list;
   if (parseRoute().page === "home") renderHomeMedia();
 }
-const ytThumb = s => s.thumb || `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg`;
+// YouTube's largest thumbnails (maxres, about 150KB each) are far bigger than any card here; the
+// 480px one (about 25KB) is sharp enough and loads several times faster on a phone.
+const ytSmall = u => String(u || "").replace(/^(https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/[\w-]+\/)(maxresdefault|sddefault|maxres\d|sd\d)(\.jpg|\.webp)/, "$1hqdefault$3");
+const ytThumb = s => ytSmall(s.thumb) || `https://i.ytimg.com/vi/${s.id}/hqdefault.jpg`;
 let shortsObserver = null;
 async function viewShorts() {
   document.title = `${tr("Shorts")} · ${tr("Rashtrix 24×7 News")}`;
@@ -2224,7 +2231,7 @@ const progressOf = () => store.get("rw-watch-progress", {});
 const durations = () => store.get("rw-durations", {});
 const fmtDur = s => s ? (s >= 60 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`) : "";
 const ytId = m => String(m?.mediaUrl || "").match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/)?.[1];
-const thumbOf = m => m.thumbnailUrl || (ytId(m) ? `https://i.ytimg.com/vi/${ytId(m)}/hqdefault.jpg` : "");
+const thumbOf = m => ytSmall(m.thumbnailUrl) || (ytId(m) ? `https://i.ytimg.com/vi/${ytId(m)}/hqdefault.jpg` : "");
 function wCard(m, list, i = 9) {
   const p = progressOf()[m.id], d = durations()[m.id];
   return `<button class="w-card" type="button" data-action="w-open" data-id="${esc(m.id)}" data-list="${esc(list)}">
@@ -2749,8 +2756,9 @@ function syncOnline(event) {
   if (event?.type === "online") { loadArticles(); loadCoverage(); }
 }
 
-// Updates: a new service worker waits until the reader taps Update, then the page reloads once.
-let waitingWorker = null;
+// Updates: a new version installs and takes over by itself (public/sw.js); the page carries on as it is and
+// offers a refresh, and reloads only when the reader taps it (never in the middle of a video).
+let waitingWorker = null, updateAsked = false;
 function offerUpdate(worker) { waitingWorker = worker; $("#updateBar").hidden = false; }
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", async () => {
@@ -2765,7 +2773,7 @@ if ("serviceWorker" in navigator) {
     } catch { /* unsupported or blocked */ }
   });
   let reloading = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (waitingWorker && !reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (updateAsked && !reloading) { reloading = true; location.reload(); } else if (waitingWorker) { waitingWorker = null; } });
 }
 
 /* ---------- Language ---------- */

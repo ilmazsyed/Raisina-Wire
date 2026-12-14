@@ -42,6 +42,7 @@ function draw() {
         <select id="lbAge">${[["all", "Any age"], ["0-12", "0 to 12 hours"], ["12-24", "12 to 24 hours"], ["24-36", "24 to 36 hours"], ["kept", "Kept"]].map(([k, l]) => `<option value="${k}" ${S.age === k ? "selected" : ""}>${l}</option>`).join("")}</select>
         ${S.tab === "yt" ? `<label class="lb-chk"><input type="checkbox" id="lbDel" ${S.showDel ? "checked" : ""}> Show deleted</label>` : ""}
         <button class="btn" id="lbReload">Refresh list</button>
+        ${CLEAR[S.tab] ? `<button class="btn red" id="lbClear" title="Everything not kept and not still to air goes now">Clear ${CLEAR[S.tab][1]}</button>` : ""}
       </div>
       <div class="lb-bulk" ${S.sel.size ? "" : "hidden"}><b>${digits(S.sel.size)} selected</b><button class="btn sm green" data-bulk="keep">Keep</button><button class="btn sm" data-bulk="unkeep">Stop keeping</button><button class="btn sm red" data-bulk="del">Delete</button><button class="btn sm" data-bulk="none">Clear selection</button></div>
     </section>
@@ -178,6 +179,14 @@ async function bulk(what) {
     S.sel.clear();
   }, "Done.");
 }
+// "Clear": every AVO story, explainer or clip not kept goes now (not after 36 hours). What a rundown
+// or the Live Rundown still has to air stays, so does a clip an ad or an AVO uses.
+const CLEAR = { avo: ["avo", "AVO stories"], xpl: ["explainers", "explainers"], clips: ["clips", "clips"] };
+async function clearTab() {
+  const [what, name] = CLEAR[S.tab];
+  if (!confirm(`Clear the ${name}? Everything not kept goes now, for good. Kept ones stay, and so does anything a rundown or the Live Rundown still has to air.`)) return;
+  await act(async () => { const r = await api("/api/admin/library/clear", { method: "POST", body: { what: [what] } }); toast(`Cleared: ${digits(r[what] || 0)} ${name}.`); });
+}
 function wire() {
   $$("[data-tab]").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sel.clear(); draw(); });
   const q = $("#lbQ"); if (q) q.oninput = () => { S.q = q.value.trim().toLowerCase(); const at = q.selectionStart; draw(); const n = $("#lbQ"); n.focus(); n.setSelectionRange(at, at); };
@@ -185,6 +194,7 @@ function wire() {
   $("#lbAge").onchange = e => { S.age = e.target.value; draw(); };
   $("#lbDel")?.addEventListener("change", e => { S.showDel = e.target.checked; draw(); });
   $("#lbReload").onclick = load;
+  $("#lbClear")?.addEventListener("click", clearTab);
   $$("[data-sel]").forEach(c => c.onchange = () => { c.checked ? S.sel.add(c.dataset.sel) : S.sel.delete(c.dataset.sel); draw(); });
   $$("[data-bulk]").forEach(b => b.onclick = () => bulk(b.dataset.bulk));
   $$("[data-kind]").forEach(b => b.onclick = () => { S.kind = b.dataset.kind; draw(); });
