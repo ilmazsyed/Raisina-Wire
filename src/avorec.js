@@ -47,21 +47,27 @@ function filePanel() {
     <div class="stack" style="gap:12px">
       <b data-no-tr style="font-size:18px">${esc(x.title)}</b>
       <small class="muted"><span>${n ? `AVO + ${digits(n)} byte` : "AVO"}</span></small>
-      <label>Shape<select id="rCh"><option value="h">Rashtrix TV · horizontal 16:9</option><option value="v">Rashtrix Shorts · vertical 9:16</option></select></label>
-      <p class="muted" style="margin:0">The video file is made in this browser: the NEWS NOW opener, the story with its pictures, videos, voice and music, each byte with its name, and the end card. Full HD. Keep this tab open until it is done.</p>
+      <label>Shape<select id="rCh"><option value="both">Both · vertical 9:16 + horizontal 16:9</option><option value="v">Rashtrix Shorts · vertical 9:16</option><option value="h">Rashtrix TV · horizontal 16:9</option></select></label>
+      <p class="muted" style="margin:0">The video file is made in this browser: the NEWS NOW opener, the story with its pictures, videos, voice and music, each byte with its name, and the end card. Full HD. “Both” makes the vertical file and then the horizontal one. Keep this tab open until it is done.</p>
       <div class="row"><button class="btn green" type="button" id="rMake">⬇ Make the video file</button><a class="btn" href="/avodesk.html">Back to the AVO desk</a></div>
       <div class="oap-bar" id="rBar" hidden><i></i></div><small class="muted" id="rMsg"></small>
       <div id="rOut"></div>
     </div></section>`;
-  $("#rCh").value = S.ch; $("#rCh").onchange = e => { S.ch = e.target.value; };
+  const def = S.ch === "v" || S.ch === "h" ? S.ch : "both";
+  $("#rCh").value = def; $("#rCh").onchange = e => { S.ch = e.target.value; };
   $("#rMake").onclick = async () => {
     const btn = $("#rMake"), bar = $("#rBar"); btn.disabled = true; bar.hidden = false; $("#rOut").innerHTML = "";
+    const sel = $("#rCh").value, orients = sel === "both" ? ["v", "h"] : [sel];
     try {
-      const t0 = Date.now(), r = await makeAvoFile(x, { orient: S.ch, onProgress: (k, label) => { $("i", bar).style.width = `${Math.round(k * 100)}%`; $("#rMsg").textContent = `${label} · ${digits(Math.round(k * 100))}%`; } });
-      const url = URL.createObjectURL(r.blob), name = `rashtrix-avo-${S.ch === "v" ? "vertical" : "horizontal"}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${r.ext}`;
-      $("#rOut").innerHTML = `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><a class="btn green" href="${url}" download="${name}">⬇ Download the video</a><small class="muted"><span data-no-tr>${esc(name)}</span> · <span data-no-tr>${clock(r.seconds)} · ${digits((r.blob.size / 1048576).toFixed(1))} MB</span></small></div>
-        <video src="${url}" controls playsinline style="width:100%;max-height:420px;margin-top:8px;background:#000;border-radius:8px"></video>`;
-      $("#rMsg").textContent = ""; toast("The video is ready."); void t0;
+      for (let i = 0; i < orients.length; i++) {
+        const orient = orients[i], tag = orient === "v" ? "vertical" : "horizontal";
+        const step = orients.length > 1 ? `(${digits(i + 1)}/${digits(orients.length)}) ` : "";
+        $("i", bar).style.width = "0%";
+        const r = await makeAvoFile(x, { orient, onProgress: (k, label) => { $("i", bar).style.width = `${Math.round(k * 100)}%`; $("#rMsg").textContent = `${step}${orient === "v" ? "vertical" : "horizontal"} · ${label} · ${digits(Math.round(k * 100))}%`; } });
+        const url = URL.createObjectURL(r.blob), name = `rashtrix-avo-${tag}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.${r.ext}`;
+        $("#rOut").insertAdjacentHTML("beforeend", `<div class="stack" style="gap:6px;margin-top:10px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><a class="btn green" href="${url}" download="${name}">⬇ Download ${orient === "v" ? "vertical 9:16" : "horizontal 16:9"}</a><small class="muted"><span data-no-tr>${esc(name)}</span> · <span data-no-tr>${clock(r.seconds)} · ${digits((r.blob.size / 1048576).toFixed(1))} MB</span></small></div><video src="${url}" controls playsinline style="width:100%;max-height:420px;background:#000;border-radius:8px"></video></div>`);
+      }
+      $("#rMsg").textContent = ""; toast(orients.length > 1 ? "Both videos are ready." : "The video is ready.");
     } catch (e) { fail(e); $("#rMsg").textContent = ""; }
     finally { btn.disabled = false; bar.hidden = true; }
   };
