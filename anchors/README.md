@@ -24,9 +24,9 @@ anchor carries an on-screen "AI" label.
 
 ## On the channel
 
-- **Who is on:** two AI anchors are on air, Tara and Kabir (one woman, one man). They take 3-hour
-  shifts in turn (`ROTA` in `src/anchors.js`). Bharti and Vikram are off air: their faces and old
-  recordings are kept, but nothing new is recorded for them until the editor adds them back. Explainers made from a story Ilmaz Syed wrote are his Editor's
+- **Who is on:** four AI anchors are on air, Tara, Kabir, Bharti and Vikram (women and men in turn).
+  They take 3-hour shifts in turn (`ROTA` in `src/anchors.js`). Kabir, Bharti and Vikram read 8%
+  faster than their reference clips (pitch kept). DefNet uses Tara and Kabir only. Explainers made from a story Ilmaz Syed wrote are his Editor's
   Pick, and he introduces them.
 - **Intros:** each explainer's 25–30 second intro (65–80 words: `cam` hook, `vo` voice-over, `out`
   hand-off) lives in `src/tv-intros.js`, keyed by the video file. Add one there whenever a new
