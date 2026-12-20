@@ -43,10 +43,32 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = os.environ.get("RW_SITE", "https://raisinawire.calibrex.org").rstrip("/")
 TOKEN = os.environ.get("RW_PUBLISH_TOKEN", "")
 FACES = json.loads((ROOT / "video/lips/faces.json").read_text())
-LEAD = int(os.environ.get("RW_LIPS_LEAD", "2"))          # frames of silence before the voice, for Wav2Lip
+ENGINE = os.environ.get("RW_LIPS_ENGINE", "wav2lip")     # this run's engine: anchors whose faces.json says otherwise are left to the other run
+LEAD = int(os.environ.get("RW_LIPS_LEAD", "2" if ENGINE == "wav2lip" else "0"))   # frames of silence before the voice, for Wav2Lip
 MIN_CONF = float(os.environ.get("RW_LIPS_MIN_CONF", "4"))
 FPS, TAIL, END_PAD, MAX_BYTES = 25, 0.2, 0.6, 1_850_000
 FINE = 20   # ms: how far either side of the best whole frame the sound is tried
+
+
+def engine_of(anchor):
+    """wav2lip (the fictional anchors, faces made from a portrait) or musetalk (a real person's own
+    footage, video/anchor-real/: their mouth is redrawn on their real frames)."""
+    f = FACES.get(anchor)
+    return f.get("engine", "wav2lip") if isinstance(f, dict) else "wav2lip"
+
+
+_avatars = {}
+def avatar(anchor):
+    """A MuseTalk anchor's prepared resting loop (video/anchor-real/musetalk_anchor.py), made once per
+    loop and kept in RW_MT_AVATARS (the Action caches it)."""
+    if anchor not in _avatars:
+        sys.path.insert(0, str(ROOT / "video/anchor-real"))
+        import hashlib, musetalk_anchor as mt
+        idle = ROOT / f"public/anchors/{anchor}-idle.mp4"
+        d = Path(os.environ.get("RW_MT_AVATARS", Path.home() / "rw-avatars")) / f"{anchor}-{hashlib.sha256(idle.read_bytes()).hexdigest()[:12]}"
+        if not (d / "avatar.json").exists(): print(f"preparing {anchor}'s resting loop (once)", flush=True); mt.prepare(idle, d)
+        _avatars[anchor] = mt.Avatar(d)
+    return _avatars[anchor]
 
 
 class Rejected(Exception):
@@ -82,6 +104,14 @@ def lips(job, voice, tmp, lead=LEAD):
     face = FACES.get(job["anchor"])
     if not face: raise RuntimeError(f"no face settings for {job['anchor']} in video/lips/faces.json")
     wav, raw, lip = tmp / "a.wav", tmp / "raw.mp4", tmp / "lip.mp4"
+    if engine_of(job["anchor"]) == "musetalk":
+        # Their own footage with only the mouth and jaw redrawn: nothing to sharpen or compose.
+        sys.path.insert(0, str(ROOT / "video/anchor-real"))
+        import musetalk_anchor as mt
+        if lead > 0: run(["ffmpeg", "-v", "error", "-y", "-i", str(voice), "-af", f"adelay={lead * 1000 // FPS}:all=1", str(tmp / "lead.wav")]); voice = tmp / "lead.wav"
+        r = mt.render(avatar(job["anchor"]), voice, raw, silent=True, tail=END_PAD)
+        print(f"  musetalk: {r['seconds_of_video']} s of video in {r['took']} s on {r['device']}", flush=True)
+        return raw
     pad = f"adelay={lead * 1000 // FPS}:all=1," if lead > 0 else ""
     run(["ffmpeg", "-v", "error", "-y", "-i", str(voice), "-af", f"{pad}apad=pad_dur={END_PAD}", "-ar", "16000", "-ac", "1", str(wav)])
     run([sys.executable, "inference.py", "--checkpoint_path", "checkpoints/wav2lip.pth", "--face", str(ROOT / f"public/anchors/{job['anchor']}-idle.mp4"),
@@ -100,6 +130,10 @@ def face_video(job, lip, tmp, hold, made={}):
     """Wav2Lip's mouth on the anchor's untouched resting loop (video/lips/compose.py), the picture
     starting `hold` frames late. Above the mouth every pixel is the resting loop's own."""
     key = (str(lip), hold)
+    if key not in made and engine_of(job["anchor"]) == "musetalk":   # already their whole frame: only the hold to add
+        out = tmp / f"face{hold}.mp4"
+        run(["ffmpeg", "-v", "error", "-y", "-i", str(lip), "-vf", f"tpad=start={hold}:start_mode=clone", "-c:v", "libx264", "-preset", "fast", "-crf", "16", str(out)])
+        made[key] = str(out)
     if key not in made:
         made[key] = compose.compose(str(lip), str(ROOT / f"public/anchors/{job['anchor']}-idle.mp4"), str(tmp / f"face{hold}.mp4"), FACES[job["anchor"]]["box"], hold)
     return made[key]
@@ -161,8 +195,8 @@ def render(job, tmp):
 def main():
     if not TOKEN: print("::warning::Add the repository secret RW_PUBLISH_TOKEN to render lip sync."); return
     budget = float(sys.argv[1] if len(sys.argv) > 1 else 45) * 60
-    todo = api("GET", "/api/admin/tv/lips-todo")["todo"]
-    print(f"{len(todo)} clips to render", flush=True)
+    todo = [j for j in api("GET", "/api/admin/tv/lips-todo")["todo"] if engine_of(j["anchor"]) == ENGINE]
+    print(f"{len(todo)} clips to render with {ENGINE}", flush=True)
     start, done = time.time(), 0
     for job in todo:
         if time.time() - start > budget: print("Time's up for this run; the next one carries on."); break

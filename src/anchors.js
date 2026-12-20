@@ -23,7 +23,8 @@ export const ANCHORS = {
   kabir:  { name: "Kabir",      role: "News Anchor (AI)", voice: "cb:kabir",  kokoro: "hm_psi:0.55+bm_fable:0.45", face: true },
   bharti: { name: "Bharti",     role: "News Anchor (AI)", voice: "cb:bharti", kokoro: "hf_alpha:0.6+bf_emma:0.4", face: true },
   vikram: { name: "Vikram",     role: "News Anchor (AI)", voice: "cb:vikram", kokoro: "hm_omega:0.55+bm_george:0.45", face: true },
-  ilmaz:  { name: "Ilmaz Syed", role: "Editor (AI)",      voice: "hm_omega:0.5+bm_daniel:0.5" }
+  // A real person (anchors/REAL-ANCHOR.md): `privateRef` keeps his voice sample out of the site.
+  ilmaz:  { name: "Ilmaz Syed", role: "Editor (AI)",      voice: "hm_omega:0.5+bm_daniel:0.5", privateRef: true }
 };
 // Where an anchor's Chatterbox voice sample is: in the site for the fictional anchors; for a real
 // person (`privateRef`), in the site's private store, which only the voice Actions can read
