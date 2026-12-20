@@ -8,9 +8,9 @@ from chatterbox.tts import ChatterboxTTS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXAGGERATION, CFG = 0.7, 0.35   # "expressive", the editor's choice for Tara
-# Speed per anchor (pitch kept): Kabir reads 8% faster, the editor's choice. Matches the "@1.08" in
-# his voice in src/anchors.js, which makes his lines be recorded again at the new pace.
-TEMPO = {"kabir": 1.08}
+# Speed per anchor (pitch kept): Kabir, Bharti and Vikram read 8% faster, the editor's choice. Matches
+# the "@1.08" in their voices in src/anchors.js, which makes their lines be recorded again at that pace.
+TEMPO = {"kabir": 1.08, "bharti": 1.08, "vikram": 1.08}
 torch.set_num_threads(os.cpu_count() or 4)
 _m, _ref = None, None
 

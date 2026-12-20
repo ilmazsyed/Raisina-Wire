@@ -20,11 +20,11 @@ import { VOICED } from "./anchor-voices.js";
 // `face`: the anchor's face loops and lip-sync settings are made (video/lips/faces.json).
 export const ANCHORS = {
   tara:   { name: "Tara",       role: "News Anchor (AI)", voice: "cb:tara",   kokoro: "hf_beta:0.6+bf_isabella:0.4", was: "hf_beta:0.6+bf_isabella:0.4", face: true },
-  // (Kabir reads 8% faster since Dec 21, "@1.08": his lines are recorded again at that pace, and his
-  // earlier recordings, `prev`, play until each new one is in)
+  // (Kabir, Bharti and Vikram read 8% faster since Dec 21, "@1.08": their lines are recorded again
+  // at that pace, and their earlier recordings, `prev`, play until each new one is in)
   kabir:  { name: "Kabir",      role: "News Anchor (AI)", voice: "cb:kabir@1.08", prev: "cb:kabir", kokoro: "hm_psi:0.55+bm_fable:0.45", face: true },
-  bharti: { name: "Bharti",     role: "News Anchor (AI)", voice: "cb:bharti", kokoro: "hf_alpha:0.6+bf_emma:0.4", face: true },
-  vikram: { name: "Vikram",     role: "News Anchor (AI)", voice: "cb:vikram", kokoro: "hm_omega:0.55+bm_george:0.45", face: true },
+  bharti: { name: "Bharti",     role: "News Anchor (AI)", voice: "cb:bharti@1.08", prev: "cb:bharti", kokoro: "hf_alpha:0.6+bf_emma:0.4", face: true },
+  vikram: { name: "Vikram",     role: "News Anchor (AI)", voice: "cb:vikram@1.08", prev: "cb:vikram", kokoro: "hm_omega:0.55+bm_george:0.45", face: true },
   // A real person, with his consent (anchors/REAL-ANCHOR.md): his own face (footage he recorded,
   // MuseTalk lip sync) and his own voice (Chatterbox, from a sample kept in the site's private store,
   // `privateRef`, never in the site). His Kokoro recordings stay on air until each line has its new one.
@@ -37,12 +37,11 @@ export const refOf = k => (ANCHORS[k]?.privateRef ? `/api/admin/tv/anchor-ref/${
 export const engineOf = k => (String(ANCHORS[k]?.voice).startsWith("cb:") ? "chatterbox" : "kokoro");
 // Live duty: 3-hour shifts (India time: 12–3 AM, 3–6 AM, … 9 PM–12 AM) taken in ROTA order, the order
 // moving on by one each day, so every anchor has every slot (mornings, primetime, nights) equally.
-// The channel has two anchors on air, one woman and one man: Tara and Kabir. Bharti and Vikram stay
-// in ANCHORS (faces and recordings are kept) but are off air and not recorded until the editor adds
-// them back. The anchor on shift says the channel's own lines (hello, bulletins, News Update,
+// The channel has four anchors on air (the editor's call, Dec 21), women and men in turn: Tara,
+// Kabir, Bharti and Vikram. The anchor on shift says the channel's own lines (hello, bulletins, News Update,
 // breaking, live cuts) and reads the headlines. Explainer intros are not part of this: the editor
 // chooses their anchor for each explainer.
-export const ROTA = ["tara", "kabir"];
+export const ROTA = ["tara", "kabir", "bharti", "vikram"];
 export const SHIFT_HOURS = 3;
 export const shiftAnchor = (now = Date.now()) => {
   const ist = now + 5.5 * 3600e3, day = Math.floor(ist / 864e5), slot = Math.floor(new Date(ist).getUTCHours() / SHIFT_HOURS);
@@ -51,7 +50,7 @@ export const shiftAnchor = (now = Date.now()) => {
 // Anchors on air. Only these take shifts; a shift whose anchor isn't on air is covered by the next
 // anchor on air in ROTA order (Tara first). STAGING: anchors being prepared (voice recordings and
 // lip sync made in the background) who are not on air yet; they move to READY when complete.
-export const READY = ["tara", "kabir"];
+export const READY = ["tara", "kabir", "bharti", "vikram"];
 export const STAGING = [];
 // Faces on screen. Off (the editor's call, December 2026): the anchors are heard, never seen. Their
 // lines play over the voice card (sound bars, their name and "(AI)", the words on screen); no face,
