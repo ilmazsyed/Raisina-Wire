@@ -56,6 +56,7 @@ import m0053 from "../migrations/0053_story_photos.sql";
 import m0054 from "../migrations/0054_story_photos_retry.sql";
 import m0055 from "../migrations/0055_rx_shorts.sql";
 import m0056 from "../migrations/0056_magazine_heads.sql";
+import m0057 from "../migrations/0057_anchor_refs.sql";
 import { readerPictures, storyPhotosTick, storyPhotoRoute } from "./storyphotos.js";
 import { handleExplainers, loadDeskIntros } from "./explainers.js";
 import { magazineStep, readerIssue, issueList, handleMagazine } from "./magazine.js";
@@ -93,7 +94,7 @@ import { recordEvent, audienceReport, countPush } from "./audience.js";
 import { tvAudienceReport, tvLive } from "./tvaudience.js";
 import { liveResults } from "./results.js";
 import { handleTts } from "./tts.js";
-import { anchorLines, liveReads, lipLines, allLines, ANCHORS, engineOf, lineId, READ, spoken } from "./anchors.js";
+import { anchorLines, liveReads, lipLines, allLines, ANCHORS, engineOf, lineId, READ, spoken, refOf } from "./anchors.js";
 import { VOICED } from "./anchor-voices.js";
 // Every headline Raisina TV can show (the anchor reads them): breaking lines, Breaking Headlines,
 // the News Update sets and the desk's own set.
@@ -150,7 +151,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051], ["0052_magazine_pool.sql", m0052], ["0053_story_photos.sql", m0053], ["0054_story_photos_retry.sql", m0054], ["0055_rx_shorts.sql", m0055], ["0056_magazine_heads.sql", m0056]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051], ["0052_magazine_pool.sql", m0052], ["0053_story_photos.sql", m0053], ["0054_story_photos_retry.sql", m0054], ["0055_rx_shorts.sql", m0055], ["0056_magazine_heads.sql", m0056], ["0057_anchor_refs.sql", m0057]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -488,7 +489,7 @@ async function tvLinesTodo(env) {
   const have = await tvLines(env), todo = [];
   for (const k of Object.keys(ANCHORS)) {
     if (engineOf(k) !== "chatterbox") continue;
-    for (const t of allLines(k)) { const id = await lineId(k, t); if (!VOICED.has(id) && !have.has(id)) todo.push({ id, anchor: k, text: t, say: spoken(t), engine: "chatterbox", kokoro: ANCHORS[k].kokoro, ref: `/anchors/${k}-ref.wav` }); }
+    for (const t of allLines(k)) { const id = await lineId(k, t); if (!VOICED.has(id) && !have.has(id)) todo.push({ id, anchor: k, text: t, say: spoken(t), engine: "chatterbox", kokoro: ANCHORS[k].kokoro, ref: refOf(k) }); }
   }
   return todo;
 }
@@ -1743,6 +1744,23 @@ async function api(request, env, ctx) {
     if (data.length < 1000 || data.length > 1.8e6 || !(head === "RIFF" || mp3)) return err("Send a WAV or MP3 recording under 1.8 MB.");
     await env.DB.prepare("INSERT OR REPLACE INTO tts_audio (key,voice,chars,data) VALUES (?,?,?,?)").bind(id, `line:${l.anchor}`, l.text.length, data.buffer).run();
     return json({ ok: true }, 200, { "cache-control": "no-store" });
+  }
+  // A real person's voice sample (anchors/REAL-ANCHOR.md, `privateRef` in src/anchors.js): kept in
+  // its own table, never served to the public; only the voice Actions fetch it, with the publish token.
+  if (url.pathname.startsWith("/api/admin/tv/anchor-ref/") && (request.method === "GET" || request.method === "PUT")) {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    const k = url.pathname.slice(25);
+    if (!ANCHORS[k]?.privateRef) return err("That anchor has no private voice sample.", 404);
+    if (request.method === "GET") {
+      const row = await env.DB.prepare("SELECT data FROM anchor_refs WHERE anchor=?").bind(k).first();
+      if (!row) return err("No voice sample yet.", 404);
+      return new Response(row.data, { headers: { "content-type": "audio/wav", "cache-control": "no-store" } });
+    }
+    const data = new Uint8Array(await request.arrayBuffer());
+    if (data.length < 50000 || data.length > 1.8e6 || String.fromCharCode(...data.slice(0, 4)) !== "RIFF") return err("Send a WAV voice sample under 1.8 MB.");
+    await env.DB.prepare("INSERT OR REPLACE INTO anchor_refs (anchor,data,updated_at) VALUES (?,?,?)").bind(k, data.buffer, new Date().toISOString()).run();
+    return json({ ok: true, bytes: data.length }, 200, { "cache-control": "no-store" });
   }
   // What the lip-sync Action should render: lines needing a clip that has none yet and whose voice
   // is recorded. It uploads each clip (an MP4 with the line's sound, under 1.9 MB) with a PUT that

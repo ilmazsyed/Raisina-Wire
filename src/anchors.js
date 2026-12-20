@@ -25,6 +25,10 @@ export const ANCHORS = {
   vikram: { name: "Vikram",     role: "News Anchor (AI)", voice: "cb:vikram", kokoro: "hm_omega:0.55+bm_george:0.45", face: true },
   ilmaz:  { name: "Ilmaz Syed", role: "Editor (AI)",      voice: "hm_omega:0.5+bm_daniel:0.5" }
 };
+// Where an anchor's Chatterbox voice sample is: in the site for the fictional anchors; for a real
+// person (`privateRef`), in the site's private store, which only the voice Actions can read
+// (GET /api/admin/tv/anchor-ref/<key> with the publish token; anchors/REAL-ANCHOR.md).
+export const refOf = k => (ANCHORS[k]?.privateRef ? `/api/admin/tv/anchor-ref/${k}` : `/anchors/${k}-ref.wav`);
 export const engineOf = k => (String(ANCHORS[k]?.voice).startsWith("cb:") ? "chatterbox" : "kokoro");
 // Live duty: 3-hour shifts (India time: 12–3 AM, 3–6 AM, … 9 PM–12 AM) taken in ROTA order, the order
 // moving on by one each day, so every anchor has every slot (mornings, primetime, nights) equally.
@@ -109,7 +113,7 @@ export const READ = {
 export async function liveReads({ breaking = [], inputs = [], force = null, heads = [], now = Date.now() }) {
   const texts = [...new Set([...breaking.map(READ.breaking), ...(force?.text ? [READ.breaking(force.text)] : []), ...inputs.map(i => READ.live(i.title)), ...heads.filter(Boolean).map(READ.head)])];
   const out = [];
-  for (const k of new Set([onDuty(now), onDuty(now + 30 * 60e3)])) for (const t of texts) out.push({ id: await lineId(k, t), anchor: k, voice: ANCHORS[k].voice, kokoro: ANCHORS[k].kokoro || ANCHORS[k].voice, engine: engineOf(k), ref: `/anchors/${k}-ref.wav`, voiceFile: `/anchors/${k}-voice.bin`, text: t });
+  for (const k of new Set([onDuty(now), onDuty(now + 30 * 60e3)])) for (const t of texts) out.push({ id: await lineId(k, t), anchor: k, voice: ANCHORS[k].voice, kokoro: ANCHORS[k].kokoro || ANCHORS[k].voice, engine: engineOf(k), ref: refOf(k), voiceFile: `/anchors/${k}-voice.bin`, browser: !ANCHORS[k].privateRef, text: t });
   return out;
 }
 // Every line an anchor can say (for recording): the intros, both ways for the Editor's Picks, and
