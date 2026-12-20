@@ -109,6 +109,13 @@ def prepare(idle, avatar, limit=None):
     t0 = time.time()
     frames = read_frames(idle, limit)
     if not frames: raise RuntimeError(f"no frames in {idle}")
+    # A loop made forwards-then-backwards (onboard.py, enhance.py) is prepared for its first half
+    # only: the second half is the same frames in reverse, which halves the slow part.
+    n = len(frames); mirror = False
+    if limit is None and n % 2 == 0 and n >= 20:
+        h = n // 2
+        if all(np.abs(frames[i].astype(np.int16) - frames[n - 1 - i]).mean() < 3 for i in (0, h // 3, h // 2, h - 1)):
+            frames, mirror = frames[:h], True
     bx = boxes(frames); t1 = time.time()
     vae = vae_model(); fp = face_parser()
     lat, masks, crops = [], [], []
@@ -122,7 +129,7 @@ def prepare(idle, avatar, limit=None):
     for i, f in enumerate(frames): cv2.imwrite(str(avatar / "frames" / f"{i:05d}.jpg"), f, [cv2.IMWRITE_JPEG_QUALITY, 96])
     np.save(avatar / "latents.npy", np.stack(lat).astype(np.float16))
     np.savez_compressed(avatar / "masks.npz", *masks)
-    meta = {"frames": len(frames), "boxes": bx, "crops": crops, "size": list(frames[0].shape[:2]), "source": str(idle),
+    meta = {"frames": len(frames), "mirror": mirror, "boxes": bx, "crops": crops, "size": list(frames[0].shape[:2]), "source": str(idle),
             "union": [min(b[0] for b in bx), min(b[1] for b in bx), max(b[2] for b in bx), max(b[3] for b in bx)],
             "seconds": {"landmarks": round(t1 - t0, 1), "latents_masks": round(t2 - t1, 1)}, "device": DEV.type}
     (avatar / "avatar.json").write_text(json.dumps(meta))
@@ -137,8 +144,10 @@ class Avatar:
         m = np.load(d / "masks.npz"); self.masks = [m[f"arr_{i}"] for i in range(n)]
         self.boxes, self.crops = self.meta["boxes"], self.meta["crops"]
         # Frame k of a clip is frame k of the loop, wrapping round (the loop already plays forwards
-        # then backwards, so it has no seam), exactly as video/lips/compose.py walks it.
-        self.idx = lambda k: k % n
+        # then backwards, so it has no seam), exactly as video/lips/compose.py walks it. A mirrored
+        # avatar holds the first half: frame j of the second half is frame 2n-1-j.
+        if self.meta.get("mirror"): self.idx = lambda k: (lambda j: j if j < n else 2 * n - 1 - j)(k % (2 * n))
+        else: self.idx = lambda k: k % n
 
 
 _m = {}

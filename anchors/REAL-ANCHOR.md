@@ -85,7 +85,7 @@ repository. He is in `STAGING`: once the voice sample is in the private store, t
 MuseTalk runs on GitHub's free runner (CPU) in "Raisina TV lip sync (real anchor)"; the slow part,
 preparing the resting loop, is done once and cached. The workflow "Real anchor lip sync speed test"
 measures it: on the 4-core runner (AMD EPYC) in float32, a 12-second line took 21 minutes (about
-105 times its length; preparing the loop, 5 s a frame, once). That is enough for the channel's
+105 times its length; preparing the loop, 5 s a frame, once, and only for the first half of a forwards-then-backwards loop). Running the networks in bfloat16 (RW_MT_BF16=1) was slower on that runner, so it stays off. That is enough for the channel's
 fixed lines (about 2 minutes of speech per anchor, made once) and new explainer intros, not for
 minutes of on-camera reading every day. On a free GPU (Kaggle: about 30 GPU hours a week) the same script,
 `video/anchor-real/musetalk_anchor.py`, runs near real time.
