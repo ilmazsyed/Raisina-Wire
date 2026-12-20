@@ -14,7 +14,7 @@ From the recording (anchors/REAL-ANCHOR.md says how to make it):
   Actions can fetch it;
 - the face box for video/lips/faces.json (printed; the union of the face across the loop).
 
-Needs ffmpeg. The face box needs MUSETALK set (video/anchor-real/get_models.sh) for face-alignment.
+Needs ffmpeg, numpy and opencv-python (its own face detector: nothing is downloaded).
 """
 import argparse, json, os, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
@@ -65,25 +65,31 @@ def clearest(src, length=15.0):
     return float(np.argmax(score) * 0.25)
 
 
-def face_crop(src, start, length):
-    """A chest-up crop around the face (x, y, w, h) in the source, the same width-to-height as the
-    other anchors' loops (about 0.91), from the face found across the segment."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import cv2, face_alignment
-    fa = face_alignment.FaceAlignment(face_alignment.LandmarksType.TWO_D, flip_input=False, device="cpu")
-    cap = cv2.VideoCapture(str(src)); fps = cap.get(cv2.CAP_PROP_FPS) or FPS; W, Hs = int(cap.get(3)), int(cap.get(4))
-    pts = []
-    for t in np.linspace(start, start + length, 8):
+def faces(src, start, length, n=12):
+    """The face rectangle (x, y, w, h) found in `n` frames across the segment, with OpenCV's own
+    frontal-face detector (no model download)."""
+    import cv2
+    det = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    cap, out = cv2.VideoCapture(str(src)), []
+    for t in np.linspace(start, start + length, n, endpoint=False):
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000); ok, f = cap.read()
         if not ok: continue
-        lm = fa.get_landmarks_from_image(f[:, :, ::-1])
-        if lm: pts.append(max(lm, key=lambda p: np.ptp(p[:, 0])))
-    if len(pts) < 6: raise SystemExit("A face wasn't found in the resting part: the person must face the camera.")
-    p = np.concatenate(pts); x1, y1, x2, y2 = p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max()
+        g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
+        r = det.detectMultiScale(g, 1.1, 6, minSize=(g.shape[0] // 8, g.shape[0] // 8))
+        if len(r): out.append(max(r, key=lambda b: b[2] * b[3]))
+    if len(out) < n * 0.75: raise SystemExit("A face wasn't found in enough frames of the resting part: the person must face the camera.")
+    return np.array(out, float), int(cap.get(3)), int(cap.get(4))
+
+
+def face_crop(src, start, length):
+    """A chest-up crop around the face (x, y, w, h) in the source, the same width-to-height as the
+    other anchors' loops (about 0.91)."""
+    r, W, Hs = faces(src, start, length)
+    x1, y1 = r[:, 0].min(), r[:, 1].min(); x2, y2 = (r[:, 0] + r[:, 2]).max(), (r[:, 1] + r[:, 3]).max()
     fw, cx = x2 - x1, (x1 + x2) / 2
-    h = min(Hs, int(fw * 4.2))                          # chest up: about four face-widths tall
+    h = min(Hs, int(fw * 3.6))                          # chest up
     w = min(W, int(h * 0.91)); h = min(h, int(w / 0.91))
-    top = int(max(0, min(Hs - h, y1 - fw * 0.9)))        # some room above the head
+    top = int(max(0, min(Hs - h, y1 - fw * 0.45)))      # room above the head where the picture has it
     left = int(max(0, min(W - w, cx - w / 2)))
     return left, top, w - w % 2, h - h % 2
 
@@ -102,7 +108,9 @@ def main():
     vf = f"fps={FPS},crop={w}:{h}:{x}:{y},scale=-2:{H}:flags=lanczos,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0"
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{i0}", "-t", f"{i1 - i0}", "-i", str(src), "-an", "-filter_complex", vf,
          "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(pub / f"{key}-idle.mp4")])
-    run(["ffmpeg", "-v", "error", "-y", "-i", str(pub / f"{key}-idle.mp4"), "-frames:v", "1", "-q:v", "3", str(pub / f"{key}.jpg")])
+    still = pub / f"{key}.jpg"
+    if still.exists(): still = out / f"{key}-still.jpg"; print(f"public/anchors/{key}.jpg exists: the new still is {still}; swap it in when the anchor goes on air")
+    run(["ffmpeg", "-v", "error", "-y", "-i", str(pub / f"{key}-idle.mp4"), "-frames:v", "1", "-q:v", "3", str(still)])
     print(f"resting loop: {i0:.1f}-{i1:.1f} s of the recording, crop {w}x{h} at {x},{y} -> public/anchors/{key}-idle.mp4")
 
     # The voice sample (private).
@@ -110,7 +118,7 @@ def main():
     v0, v1 = map(float, a.voice.split("-")) if a.voice else (None, None)
     if v0 is None: v0 = clearest(vsrc); v1 = v0 + 15
     ref = out / f"{key}-ref.wav"
-    run(["ffmpeg", "-v", "error", "-y", "-ss", f"{v0}", "-t", f"{v1 - v0}", "-i", str(vsrc), "-vn", "-af", "highpass=f=70,afftdn=nf=-30,loudnorm=I=-18:TP=-2",
+    run(["ffmpeg", "-v", "error", "-y", "-ss", f"{v0}", "-t", f"{v1 - v0}", "-i", str(vsrc), "-vn", "-af", "highpass=f=70,afftdn=nr=12:nf=-30:tn=1,loudnorm=I=-18:TP=-2",
          "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(ref)])
     print(f"voice sample: {v0:.1f}-{v1:.1f} s of {vsrc.name} -> {ref} ({ref.stat().st_size // 1024} KB). Listen to it before uploading.")
     if a.upload:
@@ -120,13 +128,12 @@ def main():
                                      headers={"authorization": f"Bearer {tok}", "content-type": "audio/wav", "user-agent": "raisina-onboard"})
         with urllib.request.urlopen(req, timeout=60) as r: print("uploaded to the site's private store:", r.read().decode()[:200])
 
-    # The face box (faces.json: top bottom left right), the union over the loop.
-    if os.environ.get("MUSETALK"):
-        import musetalk_anchor as mt
-        with tempfile.TemporaryDirectory() as d:
-            frames = mt.read_frames(pub / f"{key}-idle.mp4"); bx = mt.boxes(frames)
-        x1, y1, x2, y2 = min(b[0] for b in bx), min(b[1] for b in bx), max(b[2] for b in bx), max(b[3] for b in bx)
-        print("video/lips/faces.json entry:", json.dumps({key: {"box": [y1, y2, x1, x2], "engine": "musetalk"}}))
+    # The face box for video/lips/faces.json (top bottom left right on the loop): the face across
+    # the whole loop, for the SyncNet check's crop.
+    r, _, _ = faces(pub / f"{key}-idle.mp4", 0, duration(pub / f"{key}-idle.mp4") - 0.1, n=20)
+    x1, y1 = int(r[:, 0].min()), int(r[:, 1].min()); x2, y2 = int((r[:, 0] + r[:, 2]).max()), int((r[:, 1] + r[:, 3]).max())
+    pad = (y2 - y1) // 10
+    print("video/lips/faces.json entry:", json.dumps({key: {"box": [max(0, y1 - pad), y2 + pad, max(0, x1 - pad), x2 + pad], "engine": "musetalk"}}))
 
 
 if __name__ == "__main__":
