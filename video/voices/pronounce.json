@@ -1,0 +1,33 @@
+{
+  "_about": "How Tara and Kabir say names and words (video/voices/indic_voice.py). 'say': written as it is said. 'words': abbreviations said as one word; any other all-capital abbreviation is read letter by letter.",
+  "say": {
+    "DefNet": "Def Net",
+    "J&K": "Jammu and Kashmir"
+  },
+  "words": [
+    "ISRO",
+    "NATO",
+    "SEBI",
+    "NITI",
+    "AIIMS",
+    "UNESCO",
+    "NASA",
+    "UNICEF",
+    "SAARC",
+    "ASEAN",
+    "BRICS",
+    "QUAD",
+    "DARPA",
+    "ULFA",
+    "COVID",
+    "GAIL",
+    "BHEL",
+    "NABARD",
+    "SIDBI",
+    "FICCI",
+    "NEET",
+    "JEE",
+    "AUKUS",
+    "OPEC"
+  ]
+}

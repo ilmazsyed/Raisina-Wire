@@ -1,4 +1,5 @@
-# Temporary: Indian English voice test (video/voicetest/parler.py). Runs on pushes to this branch only.
+# Temporary: a sample of Tara's and Kabir's Indic-TTS voices (video/voices/indic_voice.py), printed
+# into the log as base64. Runs only on pushes to the voice-test branch.
 name: Voice test
 on:
   push:
@@ -6,21 +7,29 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: video/voicetest
+          sparse-checkout: video/voices
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Install
         run: |
           sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install -q git+https://github.com/huggingface/parler-tts.git soundfile
-          pip install -q --force-reinstall --no-deps torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-          pip list 2>/dev/null | grep -iE "^(torch|transformers|parler|descript)"
-      - name: Speak
-        run: python video/voicetest/parler.py Thoma Mary
+          pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q coqui-tts num2words
+          pip list 2>/dev/null | grep -i -E "^(torch|coqui|transformers) "
+      - name: Record
+        run: |
+          T1="Good evening, this is DefNet. Defence Minister Rajnath Singh met External Affairs Minister S. Jaishankar in New Delhi on Tuesday. The Indian Air Force will add 26 Rafale Marine jets, and HAL has delivered the first Tejas Mark 1A to the squadron at Nal, near Bikaner."
+          T2="In Kolkata, Chief Minister Mamata Banerjee reviewed relief work in Sundarbans and Murshidabad. ISRO's Chandrayaan team in Bengaluru, led by S. Somanath, says the next launch from Sriharikota is set for March. The DRDO tested the BrahMos and Agni-Prime missiles off Odisha."
+          for who in female male; do
+            /usr/bin/time -v python video/voices/indic_voice.py $who "$T1 $T2" $who.mp3 2> time-$who.txt
+            grep -E "Elapsed|Maximum resident" time-$who.txt
+            ffprobe -v error -show_entries format=duration -of csv=p=0 $who.mp3
+            echo "=====BEGIN $who====="; base64 -w0 $who.mp3; echo; echo "=====END $who====="
+          done
