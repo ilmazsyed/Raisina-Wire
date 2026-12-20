@@ -109,8 +109,14 @@ export function lede(body) {
     .map(p => p.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]+/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim()).filter(p => p.length > 1);
   const out = [];
   let n = 0;
-  for (const p of paras) { if (n && n + p.length > 700) break; out.push(n + p.length > 900 ? p.slice(0, 700).replace(/\s+\S*$/, "") + "…" : p); n += p.length; }
+  for (const p of paras) { if (n && n + p.length > 700) break; out.push(n + p.length > 900 ? sentences(p, 700) : p); n += p.length; }
   return out;
+}
+// A paragraph cut at the end of a sentence, within n characters (at a word, with "…", if no sentence ends there).
+export function sentences(p, n) {
+  if (p.length <= n) return p;
+  const head = p.slice(0, n), m = head.match(/^.*[.!?।](["'”’)]*)(?=\s)/s);
+  return m && m[0].length > n * 0.4 ? m[0] : head.replace(/\s+\S*$/, "") + "…";
 }
 
 /* ---------- the cover lines ---------- */
@@ -138,6 +144,46 @@ export async function writeCover(env, issue) {
   } catch { return plain; }
 }
 
+/* ---------- the magazine's own headlines ---------- */
+// The wire's headlines are long and written for a list; a magazine page wants a short headline and a
+// standfirst that says what the story finds. Gemini writes them for every story in the issue, in each
+// language, once the issue is out (and for the draft when the desk asks); the stories' own headlines
+// stand in until then, and whenever Gemini is not there.
+const HEADS_SCHEMA = { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, head: { type: "STRING" }, stand: { type: "STRING" } }, required: ["id", "head", "stand"] } };
+const HEADS_LANG = { en: "English", hi: "Hindi (Devanagari script, plain modern Hindi)", bn: "Bengali (Bengali script, standard colloquial Bengali, Bengali digits)" };
+const headsRules = lang => `You are the chief sub-editor of Raisina Wire, a daily Indian news magazine on India, security, diplomacy, geopolitics, markets and energy. For each story given, write in ${HEADS_LANG[lang]}:
+- "head": the magazine headline: at most 8 words, clear and concrete, saying what happened or what it means. Name the main actor. No colons, no question marks, no exclamation marks, no clickbait, no puns that hide the subject.${lang === "en" ? " Sentence case (capital only for the first word and proper names)." : ""}
+- "stand": the standfirst under it: one or two plain sentences, at most 28 words together, saying what is new and why it matters. Do not repeat the headline's words.
+Use only what the story says; add no facts, numbers or quotes of your own. Keep each story's "id" exactly as given. Answer for every story.`;
+export async function writeHeads(env, issue) {
+  const ids = [issue.lead, ...J(issue.items, []).map(i => i.id)].filter(Boolean);
+  const m = await stories(env, ids), out = {};
+  if (!wireReady(env) || !m.size) return out;
+  for (const lang of LANGS) {
+    const text = ids.filter(id => m.has(id)).map(id => { const r = m.get(id), t = inLang(r, lang); return `id: ${id}\nHeadline: ${t.title}\nStandfirst: ${t.dek || ""}\nOpening: ${sentences((t.lede || []).join(" "), 420)}`; }).join("\n\n");
+    try {
+      const got = await geminiJSON(env, headsRules(lang), text, HEADS_SCHEMA, 8192);
+      const h = {};
+      for (const x of Array.isArray(got) ? got : []) if (m.has(x?.id) && clean(x.head, 120)) h[x.id] = [clean(x.head, 110).replace(/[.।]$/, ""), clean(x.stand, 260)];
+      if (Object.keys(h).length) out[lang] = h;
+    } catch { /* the stories' own headlines stand */ }
+  }
+  return out;
+}
+// Cron: write the headlines of the newest published issue (and of the day before, if missing), one
+// issue a run; a try that brought nothing is tried again after half an hour.
+async function headsStep(env, t = Date.now()) {
+  if (!wireReady(env)) return null;
+  const { results } = await env.DB.prepare("SELECT id,lead,items,heads FROM magazine_issues WHERE status='published' ORDER BY id DESC LIMIT 2").all().catch(() => ({ results: [] }));
+  const row = results.find(r => { const h = J(r.heads, null); return !h || (!LANGS.every(l => h[l]) && t - Date.parse(h._at || 0) > 30 * 60e3); });
+  if (!row) return null;
+  const was = J(row.heads, {});
+  await env.DB.prepare("UPDATE magazine_issues SET heads=? WHERE id=?").bind(JSON.stringify({ ...was, _at: nowIso(t) }), row.id).run();
+  const got = await writeHeads(env, row);
+  await env.DB.prepare("UPDATE magazine_issues SET heads=? WHERE id=?").bind(JSON.stringify({ ...was, ...got, _at: nowIso(t) }), row.id).run();
+  return row.id;
+}
+
 export async function publishIssue(env, day, by = "auto", t = Date.now()) {
   const row = await env.DB.prepare("SELECT * FROM magazine_issues WHERE id=?").bind(day).first();
   if (!row || row.status === "published") return row;
@@ -152,6 +198,7 @@ export async function publishIssue(env, day, by = "auto", t = Date.now()) {
 // Cron, every minute: draft today's issue four hours before its time (rebuilt every 20 minutes
 // until an editor touches it), and publish it at its time, approved or not.
 export async function magazineStep(env, t = Date.now()) {
+  await headsStep(env, t).catch(e => console.error("magazine heads", e?.stack || e));
   const s = await magazineSettings(env);
   if (!s.on) return null;
   const day = currentDay(s.time, t), at = publishAt(day, s.time);
@@ -173,7 +220,8 @@ export async function readerIssue(env, { day = "", lang = "en" } = {}) {
 }
 async function issueOut(env, row, lang) {
   const items = J(row.items, []), m = await stories(env, [row.lead, ...items.map(i => i.id)].filter(Boolean));
-  const card = id => { const r = m.get(id); if (!r) return null; const t = inLang(r, lang); return { id, slug: r.slug, href: storyPath(r), title: t.title, dek: t.dek || "", lede: t.lede || [], category: r.category, image: r.pic, credit: r.credit, origin: r.origin, translated: lang === "en" || !!r.tr?.[lang] }; };
+  const H = J(row.heads, {}), hd = H[lang] || {};
+  const card = id => { const r = m.get(id); if (!r) return null; const t = inLang(r, lang), h = hd[id] || []; return { id, slug: r.slug, href: storyPath(r), title: t.title, dek: t.dek || "", head: h[0] || "", stand: h[1] || "", lede: t.lede || [], category: r.category, image: r.pic, credit: r.credit, origin: r.origin, translated: lang === "en" || !!r.tr?.[lang] }; };
   const lead = card(row.lead);
   const cover = J(row.cover, {})[lang] || J(row.cover, {}).en || null;
   return {
@@ -227,6 +275,14 @@ export async function handleMagazine(request, env, url, user, { json, err, audit
   const action = parts[1] || "";
   if (action === "build") { row = await buildIssue(env, day, { force: true }); await audit("magazine.build", "magazine", day, {}); return json({ ok: true }, 200, { "cache-control": "no-store" }); }
   if (!row) return err("Draft the issue first (Rebuild).");
+  if (action === "write-heads") {
+    // The magazine's own headlines, written again (also for an issue that is out).
+    const got = await writeHeads(env, row);
+    if (!Object.keys(got).length) return err("The headlines could not be written now. Try again later.");
+    await env.DB.prepare("UPDATE magazine_issues SET heads=? WHERE id=?").bind(JSON.stringify({ ...J(row.heads, {}), ...got, _at: nowIso() }), day).run();
+    await audit("magazine.write-heads", "magazine", day, {});
+    return json({ ok: true, langs: Object.keys(got) }, 200, { "cache-control": "no-store" });
+  }
   if (row.status === "published") return err("This issue is already out.");
   const touch = (sql, ...v) => env.DB.prepare(`UPDATE magazine_issues SET ${sql}, touched=1, updated_at=? WHERE id=?`).bind(...v, nowIso(), day).run();
   if (action === "lead") {

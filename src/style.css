@@ -2185,23 +2185,50 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .mz-mast,.mz-mini-mast,.mag-mini-mast,.hx-mag-mast{display:block;width:100%;height:auto;overflow:visible}
 .mz-mast text,.mz-mini-mast text,.mag-mini-mast text,.hx-mag-mast text{font:700 136px var(--didone,"Bodoni Moda",Georgia,serif);fill:currentColor;letter-spacing:0}
 /* The cover */
-.mz-page.mzk-cover{padding:0;background:#16110e;color:#fff}
-.mz-cover{position:absolute;inset:0;display:flex;flex-direction:column}
-.mz-cover.plain{background:radial-gradient(120% 80% at 30% 10%,#6d1320,#2a0a10 60%,#120507)}
-.mz-cover-photo{position:absolute;inset:0}
-.mz-cover-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,6,5,.62) 0%,rgba(8,6,5,.1) 24%,rgba(8,6,5,0) 44%,rgba(8,6,5,.45) 66%,rgba(8,6,5,.9) 100%)}
-.mz-cover-top{position:relative;padding:4.6cqw 5cqw 0;color:#fff}
-.mz-cover-top .mz-mast{filter:drop-shadow(0 .4cqw 1.6cqw rgba(0,0,0,.35))}
-.mz-strip{display:flex;justify-content:space-between;gap:2cqw;margin-top:1.4cqw;padding:1.3cqw 0;border-top:1px solid rgba(255,255,255,.65);border-bottom:1px solid rgba(255,255,255,.65);font:600 max(7px,1.65cqw)/1.1 "Manrope",system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase}
-.mz-cover-lines{position:relative;margin-top:auto;padding:0 6cqw 2cqw;color:#fff;text-decoration:none;display:flex;flex-direction:column;gap:1.8cqw}
-.mz-cover-kicker{align-self:flex-start;font:700 max(8px,1.9cqw)/1 "Manrope",system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:var(--gold-2);padding-bottom:1.3cqw;border-bottom:2px solid var(--gold-2)}
-.mz-cover-line{font:800 10.4cqw/.98 var(--didone);letter-spacing:-.01em;text-wrap:balance;text-shadow:0 .4cqw 3cqw rgba(0,0,0,.45)}
-.mz-cover-sub{font:italic 400 3.3cqw/1.3 "Newsreader",Georgia,serif;max-width:88%;opacity:.95}
-.mz-cover-lines:hover .mz-cover-line{text-decoration:underline;text-decoration-thickness:.25cqw;text-underline-offset:1.2cqw}
-.mz-cover-teasers{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:3cqw;margin:2.6cqw 6cqw 5.6cqw;padding-top:2.4cqw;border-top:1px solid rgba(220,194,138,.6)}
-.mz-cover-teasers button{all:unset;cursor:pointer;font:600 max(8px,2.15cqw)/1.25 "Manrope",system-ui,sans-serif;color:#fff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.mz-cover-teasers button:hover,.mz-cover-teasers button:focus-visible{color:var(--gold-2)}
-/* Contents */
+.mz-page.mzk-cover{padding:0;background:#0e0b09;color:#fff}
+/* The cover: a full-bleed photograph, graded and shaded so every line reads; the nameplate across
+   the top over a dated strip; the cover line set huge in a Didone, its last word in gold italic;
+   the inside stories numbered by page on a smoked panel; a barcode in the corner. */
+.mz-cover{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;isolation:isolate}
+.mz-cover.plain{background:radial-gradient(130% 90% at 80% 0%,#8a1424 0%,#3d0911 46%,#140406 100%)}
+.mz-cover-photo{position:absolute;inset:0;z-index:-1}
+.mz-cover-photo img{object-position:50% 30%;filter:contrast(1.08) saturate(1.06) brightness(.94)}
+.mz-cover-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,4,3,.78) 0%,rgba(6,4,3,.35) 17%,rgba(6,4,3,0) 30%,rgba(6,4,3,0) 40%,rgba(6,4,3,.55) 58%,rgba(6,4,3,.93) 80%,#060403 100%),radial-gradient(120% 70% at 50% 45%,transparent 55%,rgba(0,0,0,.45))}
+.mz-cover-type{position:absolute;inset:0;z-index:-1;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.mz-cover-type::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 1px,transparent 1px 2.4cqw)}
+.mz-cover-type span{font:900 italic 30cqw/.8 var(--didone);color:rgba(255,255,255,.07);transform:rotate(-8deg);white-space:nowrap;letter-spacing:-.02em}
+.mz-cover-frame{position:absolute;inset:2.6cqw;border:1px solid rgba(220,194,138,.55);pointer-events:none;z-index:2}
+.mz-cover-top{position:relative;padding:5cqw 6cqw 0;color:#fff;text-align:center}
+.mz-strip{display:flex;justify-content:space-between;gap:2cqw;padding:0 0 1.4cqw;margin-bottom:1.2cqw;border-bottom:1px solid rgba(220,194,138,.7);font:700 max(7px,1.6cqw)/1.1 "Manrope",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-2)}
+.mz-cover-top .mz-mast{filter:drop-shadow(0 .5cqw 2cqw rgba(0,0,0,.5))}
+.mz-cover-tag{margin-top:1cqw;font:italic 400 max(8px,2.3cqw)/1.2 "Newsreader",Georgia,serif;color:rgba(255,255,255,.88);letter-spacing:.02em}
+.mz-seal{position:absolute;z-index:3;right:6cqw;top:calc(6cqw + 22cqw);width:15cqw;height:15cqw;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f0d89c,#c49a4c 60%,#8d6a2c);color:#1a120a;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(9deg);box-shadow:0 1cqw 3cqw rgba(0,0,0,.45),inset 0 0 0 .6cqw rgba(255,255,255,.25)}
+.mz-seal small{font:800 max(5.5px,1.35cqw)/1 "Manrope",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase}
+.mz-seal b{font:800 6cqw/.95 var(--didone);margin:.3cqw 0}
+.mz-cover-lines{position:relative;margin-top:auto;padding:0 6.5cqw 2.6cqw;color:#fff;text-decoration:none;display:flex;flex-direction:column;align-items:flex-start;gap:2cqw}
+.mz-cover-kicker{font:800 max(8px,1.9cqw)/1 "Manrope",system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:#fff;background:var(--crimson);padding:1.2cqw 2.2cqw 1.1cqw;box-shadow:0 .6cqw 2cqw rgba(0,0,0,.35)}
+.mz-cover-line{font:800 11.4cqw/.94 var(--didone);letter-spacing:-.018em;text-wrap:balance;text-shadow:0 .5cqw 3.4cqw rgba(0,0,0,.55);max-width:100%}
+.mz-cover-line em{font-style:italic;font-weight:600;color:var(--gold-2)}
+.mz-lang-hi .mz-cover-line em,.mz-lang-bn .mz-cover-line em,.mz-lang-hi .mz-feature-line em,.mz-lang-bn .mz-feature-line em{font-style:normal;font-weight:800}
+.mz-lang-hi .mz-cover-line,.mz-lang-bn .mz-cover-line{line-height:1.12}
+.mz-fit-xl .mz-cover-line{font-size:14.6cqw}
+.mz-fit-m .mz-cover-line{font-size:9.4cqw}
+.mz-fit-s .mz-cover-line{font-size:7.8cqw;line-height:1}
+.mz-cover-sub{font:italic 400 max(10px,3.3cqw)/1.3 "Newsreader",Georgia,serif;max-width:92%;color:rgba(255,255,255,.94);padding-left:2.4cqw;border-left:.5cqw solid var(--gold)}
+.mz-cover-lines:hover .mz-cover-line,.mz-cover-lines:focus-visible .mz-cover-line{text-decoration:underline;text-decoration-thickness:.25cqw;text-underline-offset:1.4cqw}
+.mz-cover-teasers{position:relative;display:flex;flex-direction:column;margin:0 6.5cqw;padding:.6cqw 3cqw;background:rgba(12,9,7,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:2px solid var(--gold)}
+.mz-cover-teasers button{all:unset;cursor:pointer;display:grid;grid-template-columns:6.4cqw 1fr;align-items:baseline;gap:2cqw;padding:1.5cqw 0;border-bottom:1px solid rgba(255,255,255,.14)}
+.mz-cover-teasers button:last-child{border-bottom:0}
+.mz-cover-teasers b{font:700 max(9px,3cqw)/1 var(--didone);color:var(--gold-2);font-variant-numeric:lining-nums}
+.mz-cover-teasers span{font:600 max(9.5px,2.45cqw)/1.28 "Manrope",system-ui,sans-serif;color:#fff}
+.mz-cover-teasers button:hover span,.mz-cover-teasers button:focus-visible span{color:var(--gold-2)}
+.mz-cover-foot{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:3cqw;margin:2cqw 6.5cqw 5cqw;font:700 max(6.5px,1.45cqw)/1 "Manrope",system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.mz-barcode{width:13cqw;height:4.6cqw;background:#fff;padding:.7cqw .9cqw;fill:#111;box-sizing:content-box}
+@container (min-width:520px){
+  .mz-cover-teasers{display:grid;grid-template-columns:repeat(3,1fr);gap:0 3cqw}
+  .mz-cover-teasers button{grid-template-columns:1fr;gap:.8cqw;border-bottom:0;padding:1.6cqw 0}
+}
+
 .mz-contents{display:flex;flex-direction:column;min-height:0;flex:1}
 .mz-contents header{display:flex;align-items:baseline;justify-content:space-between;gap:2cqw;border-bottom:3px double var(--ink);padding-bottom:1.8cqw;margin-bottom:3cqw}
 .mz-contents h2{margin:0;font:700 9.2cqw/1 var(--didone);letter-spacing:-.01em}
@@ -2210,14 +2237,16 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .mz-toc-photo{aspect-ratio:4/5;overflow:hidden;background:#ddd}
 .mz-toc-lead small{display:block;font:700 max(7px,1.7cqw) "Manrope",system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--crimson)}
 .mz-toc-lead strong{display:block;font:700 4.4cqw/1.06 var(--didone);margin:1.2cqw 0}
-.mz-toc-lead em{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:italic 400 max(9px,2.4cqw)/1.35 "Newsreader",Georgia,serif;color:#4a4038}
+.mz-toc-lead em{display:block;font:italic 400 max(9px,2.4cqw)/1.35 "Newsreader",Georgia,serif;color:#4a4038}
 .mz-toc-lead:hover strong,.mz-toc button:hover span{color:var(--crimson)}
-.mz-toc{columns:2;column-gap:4.5cqw;column-rule:1px solid rgba(20,17,15,.14);flex:1;min-height:0;overflow:hidden}
+.mz-toc{--tk:1;flex:1;min-height:0;overflow:hidden}
+@container (min-width:520px){.mz-toc{columns:2;column-gap:4.5cqw;column-rule:1px solid rgba(20,17,15,.14)}}
 .mz-toc section{break-inside:avoid;margin-bottom:2.2cqw}
-.mz-toc h3{margin:0 0 1cqw;font:700 max(7px,1.6cqw) "Manrope",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--crimson)}
-.mz-toc button{all:unset;cursor:pointer;display:grid;grid-template-columns:4.4cqw 1fr;gap:1.4cqw;padding:.9cqw 0;border-bottom:1px dotted rgba(20,17,15,.22);width:100%;box-sizing:border-box}
-.mz-toc button b{font:700 max(9px,2.3cqw)/1.2 var(--didone);color:var(--gold)}
-.mz-toc button span{font:500 max(8.5px,2.05cqw)/1.25 "Newsreader",Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mz-toc h3{margin:0 0 .6cqw;font:700 calc(var(--tk) * max(7.5px,1.9cqw)) "Manrope",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--crimson)}
+.mz-toc button{all:unset;cursor:pointer;display:grid;grid-template-columns:5.4cqw 1fr;gap:1.6cqw;align-items:baseline;padding:calc(var(--tk) * 1.1cqw) 0;border-bottom:1px dotted rgba(20,17,15,.22);width:100%;box-sizing:border-box}
+.mz-toc button b{font:700 calc(var(--tk) * max(10px,3cqw))/1.2 var(--didone);color:var(--gold)}
+.mz-toc button span{font:500 calc(var(--tk) * max(11px,3.2cqw))/1.25 "Newsreader",Georgia,serif}
+@container (min-width:520px){.mz-toc button span{font-size:calc(var(--tk) * max(9px,2.2cqw))}.mz-toc button b{font-size:calc(var(--tk) * max(9px,2.3cqw))}.mz-toc h3{font-size:calc(var(--tk) * max(7px,1.6cqw))}}
 .mz-toc-lead:focus-visible,.mz-toc button:focus-visible,.mz-cover-teasers button:focus-visible{outline:2px solid var(--crimson);outline-offset:2px}
 /* The house advertisement */
 .mz-page.mzk-ad{padding:0;background:#07080c}
@@ -2235,6 +2264,10 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .mz-feature-photo{position:absolute;inset:0;display:block;background:#1a1410;color:#fff;text-decoration:none}
 .mz-feature-photo.plain{background:radial-gradient(120% 80% at 30% 10%,#6d1320,#2a0a10 60%,#120507)}
 .mz-feature-tag{position:absolute;left:6cqw;top:6cqw;padding:1.4cqw 2.6cqw;background:var(--paper);color:var(--crimson);font:700 max(8px,1.8cqw) "Manrope",system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase}
+.mz-feature-line{position:absolute;left:6cqw;right:6cqw;bottom:9cqw;font:800 9cqw/.98 var(--didone);color:#fff;text-wrap:balance;text-shadow:0 .4cqw 3cqw rgba(0,0,0,.6)}
+.mz-feature-line em{font-style:italic;font-weight:600;color:var(--gold-2)}
+.mz-feature-photo:not(.plain)::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.8))}
+.mz-feature-tag,.mz-feature-line,.mz-feature-photo .mz-credit{z-index:1}
 .mz-feature-photo .mz-credit{position:absolute;right:4cqw;bottom:3.6cqw;color:#fff;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.8);max-width:80%;text-align:right}
 /* Story pages */
 .mz-story{display:flex;flex-direction:column;flex:1;min-height:0;color:var(--ink);text-decoration:none;position:relative}
@@ -2242,12 +2275,14 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .mz-h{flex:none;margin:0;font:700 7.2cqw/1.02 var(--didone);letter-spacing:-.012em;text-wrap:balance}
 .mz-story:hover .mz-h,.mz-story:focus-visible .mz-h{color:var(--crimson)}
 .mz-story:focus-visible{outline:2px solid var(--crimson);outline-offset:1.2cqw}
-.mz-dek{flex:none;margin:2.2cqw 0 0;font:italic 400 max(10px,2.9cqw)/1.32 "Newsreader",Georgia,serif;color:#3f362f;text-wrap:pretty}
+.mz-dek{flex:none;margin:2.2cqw 0 0;font:italic 400 max(12px,3.6cqw)/1.35 "Newsreader",Georgia,serif;color:#3f362f;text-wrap:pretty}
 .mz-rule{flex:none;display:block;width:12cqw;height:2px;background:var(--gold);margin:3.2cqw 0 2.6cqw}
-.mz-body{flex:1;min-height:0;overflow:hidden;margin-top:2.4cqw;font:400 max(10.5px,2.32cqw)/1.5 "Newsreader",Georgia,serif;color:#221c17;-webkit-mask-image:linear-gradient(180deg,#000 82%,transparent);mask-image:linear-gradient(180deg,#000 82%,transparent);hyphens:auto;text-align:justify}
-.mz-cols{columns:2;column-gap:4.4cqw;column-fill:auto}
+.mz-body{flex:1;min-height:0;overflow:hidden;margin-top:2.4cqw;font:400 max(13px,3.6cqw)/1.55 "Newsreader",Georgia,serif;color:#1d1814;-webkit-mask-image:linear-gradient(180deg,#000 85%,transparent);mask-image:linear-gradient(180deg,#000 85%,transparent);hyphens:manual;text-align:left;text-wrap:pretty}
+.mz-body.mz-fitted{-webkit-mask-image:none;mask-image:none}
+@container (min-width:520px){.mz-body{font-size:max(11px,2.4cqw);line-height:1.52}.mz-cols{columns:2;column-gap:4.4cqw;column-fill:auto}.mz-lc .mz-body{columns:2;column-gap:4.4cqw;column-fill:auto}}
 .mz-body p{margin:0 0 1.4cqw}
-.mz-drop::first-letter{float:left;font:700 8.4cqw/.82 var(--didone);color:var(--crimson);padding:.6cqw 1.4cqw 0 0}
+.mz-drop::first-letter{float:left;font-family:var(--didone);font-weight:700;font-size:3.55em;line-height:.8;color:var(--crimson);padding:.06em .1em 0 0}
+@supports (initial-letter:3) or (-webkit-initial-letter:3){.mz-drop::first-letter{float:none;font-size:1em;line-height:1;padding:0 .12em 0 0;-webkit-initial-letter:3;initial-letter:3}}
 .mz-more{flex:none;margin-top:2.4cqw;align-self:flex-start;font:700 max(8px,1.9cqw) "Manrope",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);border-bottom:2px solid var(--gold);padding-bottom:.6cqw}
 .mz-story:hover .mz-more{color:var(--crimson)}
 .mz-credit{display:block;font:500 max(7px,1.45cqw)/1.3 "Manrope",system-ui,sans-serif;letter-spacing:.04em;color:#7b6f62;margin-top:.8cqw}
@@ -2262,23 +2297,22 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .mz-page:has(.mz-lb:not(.nopic)) .mz-folio{color:rgba(255,255,255,.75);z-index:2}
 .mz-lb:not(.nopic){position:absolute;inset:0;color:#fff}
 .mz-bleed{position:absolute;inset:0}
-.mz-bleed::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,.15) 48%,rgba(0,0,0,.88) 100%)}
+.mz-bleed::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,0) 24%,rgba(0,0,0,.12) 38%,rgba(0,0,0,.72) 58%,rgba(0,0,0,.93) 100%)}
 .mz-lb>.mz-credit{position:absolute;z-index:1;right:5cqw;top:12.5cqw;color:rgba(255,255,255,.8);max-width:60%;text-align:right;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .mz-over{position:absolute;left:7cqw;right:7cqw;bottom:11cqw;display:flex;flex-direction:column}
-.mz-over .mz-kicker{color:var(--gold-2)}
+.mz-over .mz-kicker{align-self:flex-start;color:#fff;background:var(--crimson);padding:1cqw 1.8cqw .9cqw}
 .mz-over .mz-h{font-size:8.4cqw;color:#fff}
 .mz-over .mz-dek{color:#efe6dc}
 .mz-over .mz-more{color:#fff;margin-top:3.4cqw}
 .mz-lb:not(.nopic):hover .mz-h{color:#fff;text-decoration:underline;text-decoration-thickness:.2cqw;text-underline-offset:1cqw}
 /* Layout c: text first, the photograph set into the column */
 .mz-lc:not(.nopic){display:grid;grid-template-columns:1fr 42%;grid-template-rows:auto auto auto 1fr auto;column-gap:4.4cqw;align-content:start}
-.mz-lc:not(.nopic) .mz-photo{grid-column:2;grid-row:1/5;margin:0}
+.mz-lc:not(.nopic) .mz-photo{grid-column:2;grid-row:1/4;margin:0}
 .mz-lc:not(.nopic) .mz-photo img{aspect-ratio:3/4}
 .mz-lc:not(.nopic) .mz-kicker,.mz-lc:not(.nopic) .mz-h,.mz-lc:not(.nopic) .mz-dek{grid-column:1}
 .mz-lc:not(.nopic) .mz-h{font-size:6.4cqw}
 .mz-lc:not(.nopic) .mz-body{grid-column:1/3;grid-row:4;margin-top:3cqw}
-.mz-lc:not(.nopic) .mz-more{grid-column:1}
-.mz-lc .mz-body{columns:2;column-gap:4.4cqw;column-fill:auto}
+.mz-lc:not(.nopic) .mz-more{grid-column:1;justify-self:start}
 /* The colophon and the back cover */
 .mz-colophon{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5cqw;text-align:center;color:var(--ink)}
 .mz-colophon .mz-mast{width:70%}
