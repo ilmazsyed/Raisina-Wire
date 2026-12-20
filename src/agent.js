@@ -199,13 +199,21 @@ async function chooseTiers(env, cfg, sheet, nowMs) {
   const ranked = await rank(env, cfg, sheet, nowMs);
   const asked = new Map((await env.DB.prepare("SELECT ref, status FROM agent_asks WHERE kind='lead' AND at>=datetime('now','-1 day')").all().catch(() => ({ results: [] }))).results.map(r => [r.ref, r.status]));
   const advised = new Set(cfg.mode === "advise" ? await get(env, "agent:advised", []) : []);
+  // (one lead question at a time: the next waits until this one is answered or lapses)
+  let openLead = cfg.mode === "approve" ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM agent_asks WHERE kind='lead' AND status='open' AND json_extract(data,'$.same') IS NULL").first().catch(() => null))?.n || 0 : 0;
   const have = new Map((await env.DB.prepare(`SELECT article_id, tier, status FROM avo_stories WHERE published_at>=?`).bind(new Date(nowMs - 13 * 3600e3).toISOString()).all()).results.map(r => [r.article_id, r]));
   let added = 0, askedNow = 0;
   for (const x of ranked) {
     if (added >= 3) break;
     const row = have.get(x.a.id);
     // A pinned story already in rotation as major becomes a lead.
-    if (row) { if (x.pinned && row.tier !== "lead" && !["deleted", "pulled"].includes(row.status)) { await env.DB.prepare("UPDATE avo_stories SET tier='lead' WHERE article_id=?").bind(x.a.id).run(); await log(env, "tier", x.a.id, "pinned: lead"); } continue; }
+    if (row) {
+      const live = !["deleted", "pulled"].includes(row.status);
+      if (x.pinned && row.tier !== "lead" && live) { await env.DB.prepare("UPDATE avo_stories SET tier='lead' WHERE article_id=?").bind(x.a.id).run(); await log(env, "tier", x.a.id, "pinned: lead"); }
+      // (approve: it aired as major while the owner decided; the owner's yes makes it a lead)
+      else if (cfg.mode === "approve" && row.tier === "major" && live && asked.get(x.a.id) === "yes") { await env.DB.prepare("UPDATE avo_stories SET tier='lead' WHERE article_id=?").bind(x.a.id).run(); await log(env, "tier", x.a.id, "owner said yes: lead"); }
+      continue;
+    }
     if (x.held) continue;
     let tier = null;
     if (x.pinned || (x.score >= LEAD_MIN && (used.lead || 0) < allowed(caps.lead))) tier = "lead";
@@ -216,11 +224,15 @@ async function chooseTiers(env, cfg, sheet, nowMs) {
       if (!advised.has(x.a.id)) { advised.add(x.a.id); await log(env, "advice", x.a.id, `would make it ${tier} (score ${x.score})${x.ai?.why ? `: ${x.ai.why}` : ""}`); }
       continue;
     }
-    // Do with approval: a new lead waits for the owner's yes (the owner's own pins do not).
+    // Do with approval: a new lead needs the owner's yes (the owner's own pins do not). Until then,
+    // and after a no or no answer, it airs as a major story; a yes makes it a lead (above).
     if (cfg.mode === "approve" && tier === "lead" && !x.pinned) {
       const st = asked.get(x.a.id);
-      if (st === "no") tier = "major";
-      else if (st !== "yes") { if (!st && !askedNow++) await raiseAsk(env, cfg, { kind: "lead", ref: x.a.id, title: x.a.title, why: `স্কোর ${bn(x.score)}${x.ai?.why ? `। ${x.ai.why}` : ""}` }); continue; }
+      if (st !== "yes") {
+        if (!st && !askedNow && !openLead) { askedNow++; if (await raiseAsk(env, cfg, { kind: "lead", ref: x.a.id, title: x.a.title, why: `স্কোর ${bn(x.score)}${x.ai?.why ? `। ${x.ai.why}` : ""}। উত্তর না আসা পর্যন্ত বড় খবর হিসেবে চলবে।` })) openLead++; }
+        if ((used.major || 0) >= allowed(caps.major)) continue;
+        tier = "major";
+      }
     }
     const s = avoScript(x.a);
     await env.DB.prepare("INSERT OR IGNORE INTO avo_stories (article_id,title,desk,region,score,script,status,day,published_at,origin,tier) VALUES (?,?,?,?,?,?,'new',?,?,'auto',?)")
@@ -410,7 +422,7 @@ export async function agentState(env, nowMs = Date.now()) {
     .bind(new Date(nowMs - TIER_RULES.lead.hours * 3600e3).toISOString(), new Date(nowMs - TIER_RULES.major.hours * 3600e3).toISOString()).all();
   const held = rows.map(r => ({ r, x: screenStory(r) })).map(({ r, x }) => ({ id: x.id, title: x.title, tier: r.tier || "", status: r.status, lacks: r.status === "new" ? ["being prepared"] : avoLacks(x) })).filter(h => h.lacks.length);
   const log = (await env.DB.prepare("SELECT at, kind, ref, note FROM agent_log ORDER BY at DESC LIMIT 25").all()).results;
-  const asks = (await env.DB.prepare("SELECT * FROM agent_asks WHERE status='open' OR at>=datetime('now','-1 day') ORDER BY status='open' DESC, at DESC LIMIT 30").all()).results
+  const asks = (await env.DB.prepare("SELECT * FROM agent_asks WHERE (status='open' AND json_extract(data,'$.same') IS NULL) OR (status<>'open' AND at>=datetime('now','-1 day') AND answered_by NOT LIKE 'same story%') ORDER BY status='open' DESC, at DESC LIMIT 30").all()).results
     .map(r => ({ id: r.id, at: r.at, kind: r.kind, kindBn: ASK_BN[r.kind] || r.kind, ref: r.ref, title: r.title, why: r.why, source: r.source, status: r.status, answeredAt: r.answered_at, answeredBy: r.answered_by }));
   const ai = await get(env, "agent:ai", null), rw = await get(env, "agent:rw", null);
   return {
@@ -460,15 +472,67 @@ async function heldIds(env) {
   const { results } = await env.DB.prepare(`SELECT ref FROM agent_asks WHERE status IN ('open','no') AND ref<>'' AND kind IN (${FLAG_KINDS.map(() => "?").join(",")})`).bind(...FLAG_KINDS).all();
   return [...new Set(results.map(r => r.ref))];
 }
+// One question per event. A new version of a story the owner is already being asked about joins
+// that question quietly (the owner's answer settles both). One the owner already answered takes
+// the same answer, but only when the two are very close (a wrong yes could air a risky story).
+// The thresholds come from the stories' bge-m3 vectors: the same event 0.65 to 0.8, different
+// events up to about 0.6.
+const STORY_KINDS = [...FLAG_KINDS, "lead"];
+const SAME_JOIN = 0.65, SAME_ANSWER = 0.75;
+// At most this many question messages on Telegram an hour (a breaking always goes); the rest
+// wait on /mybrief and go out as the hour allows.
+const ASKS_PER_HOUR = 4;
+async function vecFor(env, id, title) {
+  const v = vecOf((await env.DB.prepare("SELECT vec FROM story_vecs WHERE article_id=?").bind(id).first())?.vec);
+  if (v) return v;
+  const [n] = await embed(env, [title]).catch(() => []);
+  if (n) await env.DB.prepare("INSERT OR REPLACE INTO story_vecs (article_id,vec) VALUES (?,?)").bind(id, JSON.stringify(n)).run();
+  return n || null;
+}
+async function sameEvent(env, kind, ref, title) {
+  if (!STORY_KINDS.includes(kind) || !ref || String(ref).includes(":")) return null;
+  const v = await vecFor(env, String(ref), title).catch(() => null);
+  if (!v) return null;
+  const { results } = await env.DB.prepare("SELECT a.id, a.status, a.answered_by, a.data, s.vec FROM agent_asks a JOIN story_vecs s ON s.article_id=a.ref WHERE a.kind=? AND a.ref<>? AND a.at>=datetime('now','-1 day') ORDER BY a.at DESC LIMIT 80").bind(kind, String(ref)).all();
+  let best = null;
+  for (const r of results) {
+    if (r.status !== "open" && /^lapsed/.test(r.answered_by || "")) continue;
+    const c = cos(v, vecOf(r.vec) || []);
+    if (c >= SAME_JOIN && (!best || c > best.c)) best = { ...r, c };
+  }
+  if (!best || (best.status !== "open" && best.c < SAME_ANSWER)) return null;
+  let root = best.id; try { root = JSON.parse(best.data || "{}").same || best.id; } catch { /* the row itself */ }
+  return { same: root, status: best.status };
+}
+async function sentLastHour(env, nowMs = Date.now()) {
+  return (await env.DB.prepare("SELECT COUNT(*) AS n FROM agent_asks WHERE alerted_at>=?").bind(new Date(nowMs - 3600e3).toISOString()).first())?.n || 0;
+}
 async function raiseAsk(env, cfg, { kind, ref = "", title = "", why = "", source = "rules", data = {} }) {
-  const id = crypto.randomUUID();
-  const r = await env.DB.prepare("INSERT OR IGNORE INTO agent_asks (id,kind,ref,title,why,source,data) VALUES (?,?,?,?,?,?,?)").bind(id, kind, String(ref).slice(0, 80), String(title).slice(0, 300), String(why).slice(0, 600), source, JSON.stringify(data || {})).run();
+  const id = crypto.randomUUID(), same = await sameEvent(env, kind, ref, title).catch(() => null);
+  const r = await env.DB.prepare("INSERT OR IGNORE INTO agent_asks (id,kind,ref,title,why,source,data) VALUES (?,?,?,?,?,?,?)").bind(id, kind, String(ref).slice(0, 80), String(title).slice(0, 300), String(why).slice(0, 600), source, JSON.stringify(same ? { ...data, same: same.same } : data || {})).run();
   if (!r.meta?.changes) return null;
-  await log(env, "ask", ref, `${kind}: ${title}`);
-  await sendAsk(env, cfg, { id, kind, ref, title, why });
-  await env.DB.prepare("UPDATE agent_asks SET alerted_at=?, alerts=1 WHERE id=?").bind(new Date().toISOString(), id).run();
+  if (same) {
+    // (no message: it follows the question about the same event)
+    if (same.status !== "open") await env.DB.prepare("UPDATE agent_asks SET status=?, answered_at=?, answered_by='same story as an answered question' WHERE id=?").bind(same.status, new Date().toISOString(), id).run();
+    else await env.DB.prepare("UPDATE agent_asks SET alerts=9 WHERE id=?").bind(id).run();
+    await log(env, "ask", ref, `${kind}: ${title} (same story: ${same.status === "open" ? "waits with it" : same.status})`);
+  } else {
+    await log(env, "ask", ref, `${kind}: ${title}`);
+    if (kind === "breaking" || await sentLastHour(env) < ASKS_PER_HOUR) {
+      await sendAsk(env, cfg, { id, kind, ref, title, why });
+      await env.DB.prepare("UPDATE agent_asks SET alerted_at=?, alerts=1 WHERE id=?").bind(new Date().toISOString(), id).run();
+    }
+  }
   if (FLAG_KINDS.includes(kind)) await settle(env);
   return id;
+}
+// The questions that joined another (same event) take its answer, or its lapse.
+async function syncSame(env, nowMs = Date.now()) {
+  // (inside the brackets a bare column is the earlier question's; agent_asks is the one that follows)
+  const root = "(SELECT %s FROM agent_asks r WHERE r.id=json_extract(agent_asks.data,'$.same'))";
+  await env.DB.prepare(`UPDATE agent_asks SET status=${root.replace("%s", "status")}, answered_at=?,
+    answered_by=${root.replace("%s", "CASE WHEN answered_by LIKE 'lapsed%' THEN answered_by ELSE substr('same story: ' || answered_by, 1, 80) END")}
+    WHERE status='open' AND json_extract(data,'$.same') IS NOT NULL AND ${root.replace("%s", "status")}<>'open'`).bind(new Date(nowMs).toISOString()).run();
 }
 async function sendAsk(env, cfg, a, again = false) {
   const head = `${again ? "আবার মনে করাচ্ছি · " : ""}${ASK_BN[a.kind] || a.kind}`;
@@ -480,6 +544,7 @@ async function sendAsk(env, cfg, a, again = false) {
 export async function answerAsk(env, id, yes, by = "") {
   const r = await env.DB.prepare("UPDATE agent_asks SET status=?, answered_at=?, answered_by=? WHERE id=? AND status='open'").bind(yes ? "yes" : "no", new Date().toISOString(), String(by).slice(0, 80), String(id)).run();
   if (!r.meta?.changes) return false;
+  await syncSame(env).catch(() => {});
   const a = await env.DB.prepare("SELECT kind, ref, title, at, data FROM agent_asks WHERE id=?").bind(String(id)).first();
   await log(env, "answer", a?.ref, `${yes ? "yes" : "no"} (${a?.kind}): ${a?.title || ""}`);
   // A breaking approved goes out now (src/worker.js gives the sender), unless it is over an hour old.
@@ -491,8 +556,10 @@ export async function answerAsk(env, id, yes, by = "") {
   await settle(env);
   return true;
 }
-// Each minute: an unanswered question is raised again after the owner's wait (10 minutes for
-// unconfirmed news, an hour otherwise), three times at most. It stays held after that.
+// Each minute: questions held back by the hourly limit go out; a flagged story's question is
+// raised once more after the owner's wait (10 minutes for unconfirmed news, an hour otherwise).
+// Unanswered, a question lapses: a lead question in 30 minutes (the story stays major), the day's
+// limit question with the day, a flagged story's in six hours (it stays off air).
 // Breaking news waiting for the owner: kept for an hour, then it lapses (the desk sees it).
 const BREAK_STALE = 60 * 60e3;
 let breakingSender = null;
@@ -510,12 +577,25 @@ export async function breakingQueue(env) {
 async function askStep(env, cfg, nowMs) {
   await env.DB.prepare("UPDATE agent_asks SET status='no', answered_at=?, answered_by='lapsed (no answer in an hour)' WHERE kind='breaking' AND status='open' AND at < ?")
     .bind(new Date(nowMs).toISOString(), new Date(nowMs - BREAK_STALE).toISOString().replace("T", " ").slice(0, 19)).run().catch(() => {});
-  const { results } = await env.DB.prepare("SELECT * FROM agent_asks WHERE status='open' AND alerts<3 ORDER BY at LIMIT 10").all();
+  const iso = new Date(nowMs).toISOString(), before = min => new Date(nowMs - min * 60e3).toISOString().replace("T", " ").slice(0, 19);
+  const lapse = (why, where, ...b) => env.DB.prepare(`UPDATE agent_asks SET status='no', answered_at=?, answered_by=? WHERE status='open' AND json_extract(data,'$.same') IS NULL AND ${where}`).bind(iso, why, ...b).run().catch(() => {});
+  await lapse("lapsed (no answer in 30 minutes: it stays a major story)", "kind='lead' AND at < ?", before(30));
+  await lapse("lapsed (the day ended)", "kind='caps' AND ref<>?", `major:${istDay(nowMs)}`);
+  await lapse("lapsed (no answer in six hours: it stays off air)", `kind IN (${FLAG_KINDS.map(() => "?").join(",")}) AND at < ?`, ...FLAG_KINDS, before(360));
+  await syncSame(env, nowMs).catch(() => {});
+  let room = ASKS_PER_HOUR - await sentLastHour(env, nowMs);
+  const { results } = await env.DB.prepare("SELECT * FROM agent_asks WHERE status='open' AND alerts<2 AND json_extract(data,'$.same') IS NULL ORDER BY alerts, at LIMIT 10").all();
   for (const a of results) {
-    const wait = (["unconfirmed", "breaking"].includes(a.kind) ? cfg.wait.unconfirmed : cfg.wait.other) * 60e3;
-    if (nowMs - Date.parse(a.alerted_at || a.at) < wait) continue;
-    await sendAsk(env, cfg, a, true);
-    await env.DB.prepare("UPDATE agent_asks SET alerted_at=?, alerts=alerts+1 WHERE id=?").bind(new Date(nowMs).toISOString(), a.id).run();
+    if (a.alerts > 0) {
+      // (one reminder, and only for a story held off air or a breaking)
+      if (!FLAG_KINDS.includes(a.kind) && a.kind !== "breaking") continue;
+      const wait = (["unconfirmed", "breaking"].includes(a.kind) ? cfg.wait.unconfirmed : cfg.wait.other) * 60e3;
+      if (nowMs - Date.parse(a.alerted_at || a.at) < wait) continue;
+    }
+    if (room <= 0 && a.kind !== "breaking") continue;
+    await sendAsk(env, cfg, a, a.alerts > 0);
+    await env.DB.prepare("UPDATE agent_asks SET alerted_at=?, alerts=alerts+1 WHERE id=?").bind(iso, a.id).run();
+    room--;
   }
 }
 // Without AI too: a story about communal violence, or one that may name a victim or a minor,
@@ -537,6 +617,23 @@ async function rulesFlags(env, cfg, sheet, nowMs) {
 /* ---------- Step 2: the producer's judgment ---------- */
 
 const AI_EVERY = { haiku: 10, mistral: 20 };
+// A flag from the AI stands only when the story itself shows the risk (the AI flagged death tolls,
+// arrests and party clashes as legal or communal, and every flag holds a story off air). The
+// rules' own flags (RULE_FLAGS) are not checked here.
+const FLAG_SHOWS = {
+  legal: /ধর্ষণ|যৌন|শ্লীলতাহানি|নির্যাতিতা|নাবালক|নাবালিকা|শিশু|কিশোর|পকসো|আত্মহত্যা|আত্মঘাতী|বিচারাধীন|অবমাননা|মানহানি|POCSO|rape|sexual|molest|minor|juvenile|child|suicide|sub judice|contempt|defamation/i,
+  communal: /সাম্প্রদায়িক|দাঙ্গা|ধর্মীয়|ধর্মস্থান|মন্দির|মসজিদ|গির্জা|গুরুদ্বার|হিন্দু|মুসলিম|মুসলমান|খ্রিস্টান|সংখ্যালঘু|গোমাংস|গোরক্ষ|ঈদ|পুজো|মিছিলে হামলা|communal|riot|religio|temple|mosque|church|hindu|muslim|christian|minority/i,
+  unconfirmed: /সমাজমাধ্যম|সোশ্যাল মিডিয়া|ভাইরাল|গুজব|অসমর্থিত|সূত্রের খবর|সূত্রে খবর|সূত্রের দাবি|ফেসবুক|এক্স-এ|হোয়াটসঅ্যাপ|social media|viral|rumou?r|unverified|unconfirmed|sources said/i,
+  election: /ভোট|নির্বাচন|বুথ|আচরণবিধি|বুথফেরত|এক্সিট পোল|ইভিএম|গণনা|election|poll|booth|model code|EVM|counting/i
+};
+const ATTRIBUTED = /বললেন|বলেন|বলল|মন্তব্য|দাবি|অভিযোগ|আক্রমণ|জানালেন|জানান|জানাল|বার্তা|তোপ|কটাক্ষ|খোঁচা|সাফ|[:‘’“”"']|says|said|claims?|alleges?/i;
+function flagHolds(f, a, pick) {
+  const text = `${a.title} ${a.dek || ""}`;
+  if (FLAG_SHOWS[f.kind]) return FLAG_SHOWS[f.kind].test(text);
+  if (f.kind === "claim") return !ATTRIBUTED.test(a.title);
+  // charter and doubt: not for a story the AI itself chose as a lead or a major
+  return !["lead", "major"].includes(pick?.tier);
+}
 const AI_SCHEMA = {
   type: "object", additionalProperties: false, required: ["picks", "flags", "note"],
   properties: {
@@ -562,7 +659,14 @@ The owner's sheet for now (it binds you, under the charter): tone ${TONE_EN[shee
 
 Tiers. lead: the 3 to 5 biggest stories of the day for a Bengal audience, at the top of every bulletin. major: 8 to 12 a day, important but not the top. brief: one headline line. skip: website only. A story that ABP Ananda and News18 Bangla both run, or run live, matters more in Bengal. Today so far: ${used.lead || 0} lead (limit ${cfg.caps.lead}), ${used.major || 0} major (limit ${cfg.caps.major}).
 
-Flags: list a story only when the owner must decide before it airs: legal (it may name an accused, a victim or a minor; contempt of court; defamation), communal (communal or religious violence), unconfirmed (one source or social media only), charter (a subject or kind of story the charter does not cover), claim (it puts a government or opposition claim in our own voice), election (exit polls, the model code, results not yet official), doubt (you are not sure). Do not flag ordinary politics, crime or court news.
+Flags hold a story off air until the owner answers, so they are rare: most hours have none, and a wrong flag keeps real news off the channel. Flag only when airing the story could break the law or the charter, and say exactly what the risk is.
+- legal: only when it may identify a victim of a sexual crime, a minor (victim or accused) or someone who died by suicide; or it comments on a case being tried in court (sub judice); or it states an unproven accusation as fact in our own voice. NOT legal: naming a person arrested, charged or named in an FIR; a death toll; the dead or injured in an accident, a fire or a disaster; DNA tests; a court's order.
+- communal: only violence or tension between religious communities, or a story that names a religious community as attacker or victim. NOT communal: a clash between political parties, an attack on a politician, a politician's name.
+- unconfirmed: only when the story itself rests on social media, a viral video, a rumour or an unnamed source. A story from one news agency is NOT unconfirmed.
+- charter: only a subject the charter above excludes. A disaster, an accident, a crime, politics, a court case and the government's work are all inside it.
+- claim: only when the headline states a claim as fact without saying who claims it. "…, says Rahul" is attributed: NOT a claim.
+- election: exit polls, the model code of conduct, results not yet official.
+- doubt: you cannot tell whether the story is safe to air. Use it at most once.
 
 Answer with JSON only: {"picks":[{"id","tier","why"}],"flags":[{"id","kind","why"}],"note"}. One pick for every story, "why" in at most 12 words. "note": one sentence for the owner about the news now, in Bengali (standard চলিত বাংলা, plain and short).`;
   const user = JSON.stringify({ now_ist: new Date(nowMs + IST).toISOString().slice(0, 16).replace("T", " "), stories: ranked.map(x => ({
@@ -572,10 +676,12 @@ Answer with JSON only: {"picks":[{"id","tier","why"}],"flags":[{"id","kind","why
   if (!r) { await put(env, "agent:ai", { ...(last || {}), at: new Date(nowMs).toISOString(), brain: "rules", error: "no AI answered" }); return null; }
   const valid = new Map(ranked.map(x => [x.a.id, x]));
   const picks = Object.fromEntries((Array.isArray(r.json?.picks) ? r.json.picks : []).filter(p => valid.has(p?.id) && AI_BONUS[p.tier] !== undefined).map(p => [p.id, { tier: p.tier, why: String(p.why || "").slice(0, 160) }]));
-  const flags = (Array.isArray(r.json?.flags) ? r.json.flags : []).filter(f => valid.has(f?.id) && FLAG_KINDS.includes(f.kind) && !valid.get(f.id).pinned).slice(0, 5);
+  const flags = (Array.isArray(r.json?.flags) ? r.json.flags : []).filter(f => valid.has(f?.id) && FLAG_KINDS.includes(f.kind) && !valid.get(f.id).pinned)
+    .filter(f => flagHolds(f, valid.get(f.id).a, picks[f.id])).slice(0, 3);
+  const dropped = (Array.isArray(r.json?.flags) ? r.json.flags.length : 0) - flags.length;
   await put(env, "agent:ai", { at: new Date(nowMs).toISOString(), brain: r.brain, picks, note: String(r.json?.note || "").slice(0, 300), n: Object.keys(picks).length });
   for (const f of flags) await raiseAsk(env, cfg, { kind: f.kind, ref: f.id, title: valid.get(f.id).a.title, why: String(f.why || "").slice(0, 400), source: r.brain });
-  await log(env, "judgment", "", `${r.brain}: ${Object.keys(picks).length} stories, ${flags.length} question(s)`);
+  await log(env, "judgment", "", `${r.brain}: ${Object.keys(picks).length} stories, ${flags.length} question(s)${dropped > 0 ? `, ${dropped} flag(s) set aside (the story does not show the risk)` : ""}`);
   return r.brain;
 }
 
@@ -662,7 +768,7 @@ async function reportStep(env, cfg, nowMs) {
   await put(env, "agent:report", k);
   const since = new Date(nowMs - 6 * 3600e3).toISOString();
   const tiers = (await env.DB.prepare("SELECT title, tier FROM avo_stories WHERE tier IN ('lead','major') AND status IN ('new','ready') AND published_at>=? ORDER BY tier='lead' DESC, published_at DESC LIMIT 8").bind(since).all()).results;
-  const open = (await env.DB.prepare("SELECT COUNT(*) AS n FROM agent_asks WHERE status='open'").first())?.n || 0;
+  const open = (await env.DB.prepare("SELECT COUNT(*) AS n FROM agent_asks WHERE status='open' AND json_extract(data,'$.same') IS NULL").first())?.n || 0;
   const st = await agentState(env, nowMs).catch(() => null);
   const ai = await get(env, "agent:ai", null), b = await brainState(env, cfg, nowMs);
   const lines = [`<b>রাষ্ট্রিক্স · অ্যামির রিপোর্ট · ${bn(String(h).padStart(2, "0"))}:০০</b>`, ""];
@@ -774,7 +880,7 @@ export async function agentSuggest(env, ch) {
   const raw = await get(env, `lrd:${ch}`, {}), adds = Array.isArray(raw.adds) ? raw.adds : [];
   const videos = adds.filter(a => a.kind === "video" && String(a.id || "").startsWith("ag") && a.at >= nowMs - 5 * 60e3 && a.at < nowMs + 35 * 60e3)
     .map(a => ({ id: a.ref, title: a.title, at: new Date(a.at).toISOString(), dur: a.dur }));
-  const open = (await env.DB.prepare("SELECT kind, COUNT(*) AS n FROM agent_asks WHERE status='open' GROUP BY kind").all().catch(() => ({ results: [] }))).results;
+  const open = (await env.DB.prepare("SELECT kind, COUNT(*) AS n FROM agent_asks WHERE status='open' AND json_extract(data,'$.same') IS NULL GROUP BY kind").all().catch(() => ({ results: [] }))).results;
   const n = k => open.filter(r => k(r.kind)).reduce((a, r) => a + r.n, 0);
   const ai = await get(env, "agent:ai", null);
   return { on: true, mode: cfg.mode, stories, videos, asks: n(k => k !== "breaking"), breaking: n(k => k === "breaking"),

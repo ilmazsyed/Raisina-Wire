@@ -242,9 +242,24 @@ region only if the voice reserve is ever needed.
   videos at :05 and :20 of each half-hour (Live Rundown adds), matched to the stories on air.
   Shift reports on Telegram at 08:00, 14:00, 20:00 and 23:00.
 - **Step 3**: the approval queue (`agent_asks`): flagged stories are held off air (bulletins,
-  headlines, AVOs) until the owner answers on Telegram, `/mybrief` or `/agent.html`; reminders at
-  the owner's interval (10 minutes for unconfirmed news, 60 otherwise), three at most. Without AI,
-  rules flag communal violence and possible naming of victims or minors. Autonomy: advise / approve
+  headlines, AVOs) until the owner answers on Telegram, `/mybrief` or `/agent.html`; one reminder
+  at the owner's interval (10 minutes for unconfirmed news, 60 otherwise). Without AI, rules flag
+  communal violence and possible naming of victims or minors. Refined after the first week (the AI
+  raised 340 questions in six days, most of them wrong):
+  - An AI flag stands only when the story's own words show the risk (`FLAG_SHOWS` in
+    `src/agent.js`: sexual crime, minors, suicide, sub judice for legal; religion or community for
+    communal; social media, rumour or unnamed sources for unconfirmed); an attributed quote is not a
+    claim; charter and doubt are not for a story the AI itself chose as lead or major. At most three
+    flags a judgment. The brief tells the AI what is not a flag (arrests, death tolls, party clashes).
+  - One question per event: a new version of a story (bge-m3 cosine 0.65 or more, same kind) joins
+    the open question quietly and takes its answer; one the owner already answered takes that answer
+    only at 0.75 or more.
+  - At most four question messages an hour on Telegram (a breaking always goes); the rest wait on
+    `/mybrief` and go out as the hour allows.
+  - Questions lapse: a lead question in 30 minutes, the day's limit question with the day, a flagged
+    story's in six hours (it stays off air).
+  - Approve mode: one lead question at a time; the story airs as major while it waits, and the
+    owner's yes makes it a lead. Autonomy: advise / approve
   / do (one setting for both channels). The kill switch: `/mybrief`, `/agent.html`, Companion
   (`agent-off`, `agent-on`). The Calibrex panel is `/agent.html`.
 - **Breaking waits for the owner**: while the agent runs the screens (approve or do), a new breaking

@@ -4,8 +4,8 @@
 //   - "haiku": Claude Haiku through the Anthropic API (key: ANTHROPIC_API_KEY; prepaid credit).
 //     The Lean switch. A cost meter counts every token; over the month's budget it stops and the
 //     agent uses Mistral until the next month.
-//   - "mistral": Mistral's free API plan (key: MISTRAL_API_KEY; model MISTRAL_MODEL, default
-//     mistral-small-latest). The free plan may use what it is sent to improve Mistral's models,
+//   - "mistral": Mistral's API, prepaid by the owner (key: MISTRAL_API_KEY; model MISTRAL_MODEL, default
+//     mistral-small-latest). Mistral's free plan, if used, may use what it is sent to improve its models,
 //     so only published headlines and the owner's sheet are sent, never drafts or sources.
 //   - "rules": no AI. The agent still ranks, tiers, gates and asks by its rules.
 // A brain that fails (quota, a bad key, an outage) rests for a while, and the next one answers.
