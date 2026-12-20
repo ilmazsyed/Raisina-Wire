@@ -78,18 +78,20 @@ function loadYT() {
 }
 
 /* ---------- Music: original stings made in the browser (nothing licensed) ---------- */
+// Breaking news: a timpani roll, then string tremolo under brass hits (F# minor).
 export function breakingSting(ctx, seconds = 6) {
   if (!ctx) return;
   const t0 = ctx.currentTime + 0.05, out = ctx.createGain(); out.gain.value = 0.22; out.connect(ctx.destination);
-  const tone = (f, at, len, type = "sawtooth", vol = 0.5) => {
+  const tone = (f, at, len, type = "sawtooth", vol = 0.5, cut = 2400) => {
     const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter();
-    o.type = type; o.frequency.value = f; lp.type = "lowpass"; lp.frequency.value = 2400;
+    o.type = type; o.frequency.value = f; lp.type = "lowpass"; lp.frequency.value = cut;
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.02); g.gain.exponentialRampToValueAtTime(0.001, at + len);
     o.connect(lp).connect(g).connect(out); o.start(at); o.stop(at + len + 0.05);
   };
-  [0, 0.32, 0.64].forEach((d, i) => { tone(110, t0 + d, 0.28, "square", 0.6); tone(220 * (i === 2 ? 1.19 : 1), t0 + d, 0.25, "sawtooth", 0.35); });
-  [220, 261.6, 329.6, 440].forEach(f => tone(f, t0 + 1.0, seconds - 1.2, "sawtooth", 0.18));
-  for (let b = 1.0; b < seconds - 0.3; b += 0.5) tone(55, t0 + b, 0.3, "triangle", 0.7);
+  for (let i = 0; i < 14; i++) tone(73.4, t0 + i * 0.07, 0.12, "triangle", 0.25 + i * 0.04, 600);
+  for (let s = 1.0; s < seconds - 0.2; s += 0.0625) tone([185, 220, 277.2][Math.floor(s * 16) % 3], t0 + s, 0.06, "sawtooth", 0.12, 2000);
+  for (let b = 1.0; b < seconds - 0.4; b += 1.5) [92.5, 138.6, 185, 220].forEach(f => tone(f, t0 + b, 0.9, "sawtooth", 0.22, 1800));
+  for (let b = 1.0; b < seconds - 0.3; b += 0.75) tone(46.25, t0 + b, 0.5, "triangle", 0.7, 400);
 }
 // One second of white noise, shared by the drums and swooshes.
 let noiseBuf = null;
@@ -98,15 +100,6 @@ const noise = ctx => { if (!noiseBuf || noiseBuf.sampleRate !== ctx.sampleRate) 
 // Every piece plays through one shared bus (a gentle compressor), so two pieces overlapping
 // during a change never clip; each fades in and the outgoing one fades out over the same
 // moment, so a change of music is a smooth cross-fade, never a cut.
-//   headlines – driving newsroom groove (A minor, 126 bpm)
-//   upnext    – bright, rising, expectant (C major, 116 bpm, the filter opens as it runs)
-//   bulletin  – urgent timpani and strings ostinato with brass stabs (D minor, 140 bpm)
-//   weather   – airy and bright: soft pads, marimba-like plucks, a light shaker (F major, 100 bpm)
-//   market    – sleek and driving: a ticking hi-hat, a pulsing synth arpeggio, deep bass (E minor, 122 bpm)
-//   avo       – a calm newsroom underscore under the AVO stories: a soft pad, a low heartbeat
-//               pulse, a ticking clock and a sparse bell, kept low under the reading (D minor, 96 bpm)
-//   ident     – the channel's signature: a boom, a brass swell and a four-note bell motif
-//   stinger   – a rising swoosh into a deep hit and a metallic ring
 const busOf = ctx => {
   if (ctx.__bus) return ctx.__bus;
   const comp = ctx.createDynamicsCompressor(), gain = ctx.createGain();
@@ -130,78 +123,81 @@ function voice(ctx, out) {
   };
   return { osc, hiss };
 }
+// Raisina Wire's own music: stately and cinematic, built on piano, strings and timpani.
+//   headlines – a driving piano ostinato over a half-time beat and strings (F# minor, 120 bpm)
+//   upnext    – a rising glockenspiel arpeggio, the filter opening as it runs (E flat major, 108 bpm)
+//   weather   – light and warm: kalimba-like plucks, a soft pad, a shaker (G major, 100 bpm)
+//   market    – a dotted synth arpeggio over four on the floor and rim clicks (B minor, 124 bpm)
+//   avo       – a spare piano underscore under the reading, a soft pad, a low pulse (E minor, 86 bpm)
+//   bulletin  – orchestral: a cello ostinato, timpani, horn stabs and a choir pad (C minor, 130 bpm)
+//   heads     – HEADLINES: a four-note piano motif (F#–C#–A–B) over a ticking clock
+//   ident     – the channel's signature: a piano chord, a string swell and a rising bell motif
+//   stinger   – a rising whoosh into a low hit and a piano chord
 const STYLES = {
-  headlines: { bpm: 126, roots: [55, 43.65, 65.41, 49], chords: [[220, 261.6, 329.6], [174.6, 220, 261.6], [261.6, 329.6, 392], [196, 246.9, 293.7]],
+  headlines: { bpm: 120, level: 0.9, roots: [46.25, 36.71, 55, 41.2], chords: [[185, 220, 277.2], [146.8, 185, 220], [220, 277.2, 329.6], [164.8, 207.7, 246.9]],
     step(v, at, k, bar, ch, root, s16) {
-      if (k === 0 && bar % 4 === 0) { v.hiss(at, 1.4, 0.32, "highpass", 5000, 0.5); ch.forEach(f => v.osc("sawtooth", f, at, 0.9, 0.1, 2600)); }
-      if ([0, 6, 8, 11].includes(k)) v.osc("sine", 160, at, 0.32, 1, 800, 42);
-      if (k === 4 || k === 12) { v.hiss(at, 0.2, 0.5, "bandpass", 1900, 0.7); v.osc("triangle", 200, at, 0.1, 0.3, 2000); }
-      v.hiss(at, k % 4 === 2 ? 0.07 : 0.035, k % 4 === 2 ? 0.2 : 0.11, "highpass", 8000);
-      if (k % 2 === 0) v.osc("sawtooth", root * (k % 4 === 2 ? 2 : 1), at, s16 * 1.6, 0.4, 520);
-      if (k === 0 || k === 10) ch.forEach(f => v.osc("sawtooth", f, at, 0.22, 0.075, 2400));
-      v.osc("square", ch[(k >> 1) % 3] * 2, at, s16 * 0.8, 0.04, 3200);
+      if (k === 0) ch.forEach(f => v.osc("sawtooth", f, at, s16 * 16, 0.04, 1500, 0, 0.4));            // strings
+      if (k === 0 && bar % 4 === 0) v.hiss(at, 1.8, 0.2, "highpass", 6000, 0.5);                       // cymbal swell
+      if (k % 2 === 0) { const f = ch[[0, 1, 2, 1, 0, 2, 1, 2][k >> 1]] * 2; v.osc("sine", f, at, 0.5, 0.08, 5000); v.osc("triangle", f * 2, at, 0.25, 0.02, 7000); } // piano
+      if ([0, 7, 10].includes(k)) v.osc("sine", 140, at, 0.32, 0.9, 700, 44);                          // kick
+      if (k === 8) { v.hiss(at, 0.18, 0.4, "bandpass", 1900, 0.7); v.osc("triangle", 200, at, 0.1, 0.28, 2000); } // half-time snare
+      if (k === 4 || k === 12) { v.hiss(at, 0.05, 0.25, "bandpass", 3500, 3); v.osc("triangle", 800, at, 0.03, 0.05, 4000); } // rim
+      if (k === 0 || k === 8) v.osc("sine", root * 2, at, s16 * 6, 0.45, 300);                        // sub bass
+      if (k % 2 === 1) v.hiss(at, 0.03, 0.06, "highpass", 9000);
     } },
-  upnext: { bpm: 116, sweep: true, level: 1.15, roots: [65.41, 55, 43.65, 49], chords: [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]],
+  upnext: { bpm: 108, sweep: true, level: 1.1, roots: [77.78, 65.41, 51.91, 58.27], chords: [[311.1, 392, 466.2], [261.6, 311.1, 392], [207.7, 261.6, 311.1], [233.1, 293.7, 349.2]],
     step(v, at, k, bar, ch, root, s16) {
-      if (k === 0) { ch.forEach(f => v.osc("triangle", f, at, s16 * 16, 0.06, 2200, 0, 0.25)); v.osc("sine", root, at, s16 * 8, 0.5, 400); }
-      if (k === 0 || k === 8) v.osc("sine", 130, at, 0.28, 0.8, 600, 50);
-      if (k === 12) v.hiss(at, 0.09, 0.28, "bandpass", 2600, 1.2);
-      if (k % 2 === 1) v.hiss(at, 0.04, 0.09, "highpass", 9000);
-      const bell = [0, 1, 2, 1, 0, 2, 1, 2][k % 8];
-      v.osc("sine", ch[bell] * 4, at, 0.35, 0.07, 6000); v.osc("triangle", ch[bell] * 8, at, 0.12, 0.02, 8000);
+      if (k === 0) { ch.forEach(f => v.osc("triangle", f, at, s16 * 16, 0.05, 2200, 0, 0.3)); v.osc("sine", root, at, s16 * 8, 0.45, 400); }
+      if (k % 2 === 0) v.osc("sine", ch[(k >> 1) % 3] * (k >= 8 ? 4 : 2), at, 0.4, 0.06, 7000);       // glockenspiel
+      if (k === 0 || k === 10) v.osc("sine", 110, at, 0.35, 0.6, 600, 52);                             // soft taiko
+      if (k % 2 === 1) v.hiss(at, 0.035, 0.08, "highpass", 7000);                                       // shaker
     } },
-  weather: { bpm: 116, level: 0.95, roots: [87.31, 58.27, 65.41, 73.42], chords: [[349.2, 440, 523.3], [233.1, 293.7, 349.2], [261.6, 329.6, 392], [293.7, 349.2, 440]],
+  weather: { bpm: 100, level: 0.95, roots: [49, 41.2, 32.7, 36.71], chords: [[196, 246.9, 293.7], [164.8, 196, 246.9], [130.8, 164.8, 196], [146.8, 185, 220]],
     step(v, at, k, bar, ch, root, s16) {
-      if (k === 0) ch.forEach(f => v.osc("triangle", f, at, s16 * 16, 0.05, 1800, 0, 0.4));          // pad
-      if (k === 0 || k === 10) v.osc("sine", 110, at, 0.35, 0.55, 500, 48);                        // soft kick
-      if (k === 4 || k === 12) v.hiss(at, 0.12, 0.18, "bandpass", 3200, 1.5);                       // brush
-      if (k % 2 === 1) v.hiss(at, 0.03, 0.06, "highpass", 9500);                                    // shaker
-      const pl = [0, 2, 1, 2, 0, 1, 2, 1][k % 8];
-      if (k % 2 === 0) v.osc("sine", ch[pl] * 2, at, 0.26, 0.09, 5000);                            // marimba-like pluck
-      if (k === 6 || k === 14) v.osc("triangle", ch[pl] * 4, at, 0.18, 0.03, 7000);                 // sparkle
-      if (k % 4 === 0) v.osc("sine", root, at, s16 * 3.5, 0.32, 300);                              // bass
+      if (k === 0) ch.forEach(f => v.osc("triangle", f * 2, at, s16 * 16, 0.035, 1800, 0, 0.5));        // pad
+      const pl = { 0: 0, 3: 2, 6: 1, 8: 2, 11: 0, 14: 1 }[k];
+      if (pl !== undefined) { v.osc("sine", ch[pl] * 4, at, 0.3, 0.08, 6000); v.osc("sine", ch[pl] * 8, at, 0.08, 0.015, 9000); } // kalimba
+      if (k === 0 || k === 8) v.osc("sine", 100, at, 0.35, 0.5, 500, 46);                              // soft kick
+      if (k === 4 || k === 12) v.hiss(at, 0.12, 0.12, "bandpass", 3000, 1.5);                           // brush
+      if (k % 2 === 1) v.hiss(at, 0.03, 0.07, "highpass", 8000);                                        // shaker
+      if ([0, 6, 8].includes(k)) v.osc("sine", root * 2, at, s16 * 2, 0.3, 300);                       // bass
     } },
-  market: { bpm: 122, level: 1, roots: [41.2, 32.7, 49, 36.71], chords: [[164.8, 196, 246.9], [130.8, 164.8, 196], [196, 246.9, 293.7], [146.8, 185, 220]],
+  market: { bpm: 124, level: 1, roots: [61.74, 49, 36.71, 46.25], chords: [[246.9, 293.7, 370], [196, 246.9, 293.7], [293.7, 370, 440], [185, 233.1, 277.2]],
     step(v, at, k, bar, ch, root, s16) {
-      if (k === 0 && bar % 2 === 0) { v.hiss(at, 1, 0.22, "highpass", 6000, 0.6); ch.forEach(f => v.osc("sawtooth", f, at, 1.2, 0.05, 1600, 0, 0.1)); }
-      if (k % 4 === 0) v.osc("sine", 150, at, 0.3, 0.9, 600, 45);                                   // kick
-      if (k === 4 || k === 12) v.hiss(at, 0.16, 0.42, "bandpass", 2200, 0.9);                        // clap
-      v.hiss(at, 0.025, k % 2 ? 0.07 : 0.12, "highpass", 10000);                                     // ticking hat
-      v.osc("square", ch[[0, 1, 2, 1][k % 4]] * 2, at, s16 * 0.7, 0.045, 2600);                    // arpeggio
-      if (k % 2 === 0) v.osc("sawtooth", root * 2, at, s16 * 1.4, 0.32, 380);                      // bass
+      if (k % 4 === 0) v.osc("sine", 150, at, 0.3, 0.85, 600, 45);                                      // kick
+      if (k % 3 === 0) v.osc("square", ch[(k / 3 | 0) % 3] * 2, at, s16 * 1.2, 0.04, 3000);           // dotted arpeggio
+      if (k === 4 || k === 12) v.hiss(at, 0.16, 0.35, "bandpass", 2400, 0.9);                           // clap
+      if (k === 7 || k === 15) v.hiss(at, 0.04, 0.15, "bandpass", 4000, 3);                             // rim
+      if (k % 4 === 2) { v.osc("sawtooth", root * 2, at, s16 * 1.6, 0.32, 450); v.hiss(at, 0.1, 0.1, "highpass", 7000); } // bass, open hat
+      if (k % 4 === 3) v.osc("sawtooth", root * 2, at, s16 * 0.8, 0.2, 450);
     } },
-  avo: { bpm: 96, level: 0.8, roots: [73.42, 58.27, 87.31, 65.41], chords: [[293.7, 349.2, 440], [233.1, 293.7, 349.2], [261.6, 349.2, 440], [261.6, 329.6, 392]],
+  avo: { bpm: 86, level: 0.8, roots: [41.2, 32.7, 36.71, 30.87], chords: [[164.8, 196, 246.9], [130.8, 164.8, 196], [146.8, 185, 220], [123.5, 146.8, 185]],
     step(v, at, k, bar, ch, root, s16) {
-      if (k === 0) ch.forEach(f => v.osc("triangle", f, at, s16 * 16, 0.045, 1300, 0, 0.8));          // soft pad
-      if (k === 0 && bar % 4 === 0) v.hiss(at, 2.2, 0.08, "highpass", 6000, 0.5);                     // gentle swell
-      if (k === 0 || k === 8) v.osc("sine", 96, at, 0.4, 0.42, 500, 44);                             // muted kick
-      if (k % 4 === 0) v.osc("sine", root, at, s16 * 3, 0.26, 280);                                  // heartbeat bass
-      if (k % 2 === 0) v.hiss(at, 0.02, k % 4 === 0 ? 0.07 : 0.045, "highpass", 9000);               // ticking clock
-      if (k === 4 || k === 12) v.hiss(at, 0.05, 0.05, "bandpass", 3800, 2);                          // soft tick accent
-      if (k % 4 === 2) v.osc("sine", ch[0] * 2, at, 0.16, 0.03, 2000);                               // newsroom pulse
-      if (bar % 2 === 1 && (k === 0 || k === 10)) v.osc("sine", ch[k === 0 ? 2 : 1] * 2, at, 1.4, 0.045, 6000); // sparse bell
+      if (k === 0) ch.forEach(f => v.osc("triangle", f * 2, at, s16 * 16, 0.04, 1200, 0, 0.9));         // pad
+      if (k === 0) v.osc("sine", ch[0] * 2, at, 1.2, 0.07, 5000);                                      // piano
+      if (k === 6) v.osc("sine", ch[2] * 2, at, 0.9, 0.05, 5000);
+      if (k === 10 && bar % 2 === 1) v.osc("sine", ch[1] * 4, at, 1.4, 0.04, 6000);
+      if (k === 0 || k === 8) v.osc("sine", root * 2, at, s16 * 4, 0.25, 260);                         // low pulse
+      if (k % 4 === 0) v.hiss(at, 0.02, 0.04, "highpass", 9000);
     } },
-  bulletin: { bpm: 140, roots: [73.42, 58.27, 65.41, 55], chords: [[293.7, 349.2, 440], [233.1, 293.7, 349.2], [261.6, 329.6, 392], [220, 277.2, 329.6]],
+  bulletin: { bpm: 130, level: 0.95, roots: [65.41, 51.91, 43.65, 49], chords: [[261.6, 311.1, 392], [207.7, 261.6, 311.1], [174.6, 207.7, 261.6], [196, 246.9, 293.7]],
     step(v, at, k, bar, ch, root, s16) {
-      if (k === 0 && bar % 4 === 0) { v.hiss(at, 1.6, 0.36, "highpass", 4500, 0.5); v.osc("sine", 90, at, 1.2, 0.9, 500, 38); }
-      if (k % 4 === 0) v.osc("sine", k === 0 ? 98 : 82, at, 0.45, k === 0 ? 0.95 : 0.7, 700, 55);   // timpani
-      if (k === 4 || k === 12) { v.hiss(at, 0.24, 0.6, "bandpass", 1700, 0.6); v.osc("triangle", 180, at, 0.12, 0.35, 1800); }
-      if (k % 2 === 0) v.hiss(at, 0.04, 0.13, "highpass", 7500);
-      v.osc("sawtooth", (k % 2 ? ch[2] : ch[0]) * 2, at, s16 * 0.9, 0.06, 1800);                  // strings ostinato
-      if (k % 4 === 0) v.osc("sawtooth", root, at, s16 * 3, 0.36, 450);
-      if (k === 0 || k === 6) ch.forEach(f => v.osc("sawtooth", f, at, 0.32, 0.085, 2600, 0, 0.02)); // brass stabs
+      v.osc("sawtooth", root * 2 * [1, 1, 1.5, 1][k % 4], at, s16 * 0.8, 0.1, 900);                     // cello ostinato
+      if (k === 0 || k === 8) v.osc("sine", 98, at, 0.45, 0.9, 700, 60);                               // timpani
+      if (bar % 2 === 1 && k >= 13) v.osc("sine", 98, at, 0.15, 0.35, 700, 70);                        // its roll
+      if (k === 0 && bar % 2 === 0) ch.forEach(f => v.osc("sawtooth", f, at, 0.7, 0.08, 2000, 0, 0.03)); // horns
+      if (k === 0) [ch[0], ch[2]].forEach(f => v.osc("triangle", f, at, s16 * 16, 0.04, 1400, 0, 0.6)); // choir pad
+      if (k === 4 || k === 12) v.hiss(at, 0.2, 0.35, "bandpass", 1800, 0.7);                            // snare
+      if (k % 2 === 0) v.hiss(at, 0.03, 0.08, "highpass", 8000);
     } },
-  // HEADLINES: its own signature, a driving countdown. A four-note motif (D–A–F–E) rings over a
-  // ticking clock and a pulsing bass, with a timpani roll and a brass hit every four bars.
-  heads: { bpm: 124, level: 0.9, roots: [73.42, 73.42, 58.27, 65.41], chords: [[293.7, 440, 349.2, 329.6], [293.7, 440, 349.2, 329.6], [233.1, 349.2, 293.7, 261.6], [261.6, 392, 329.6, 293.7]],
+  heads: { bpm: 122, level: 0.9, roots: [46.25, 46.25, 36.71, 55], chords: [[185, 277.2, 220, 246.9], [185, 277.2, 220, 246.9], [146.8, 220, 185, 196], [220, 329.6, 277.2, 293.7]],
     step(v, at, k, bar, ch, root, s16) {
-      if (k === 0 && bar % 4 === 0) { v.osc("sine", 62, at, 1.4, 0.9, 380, 30); v.hiss(at, 1.3, 0.26, "highpass", 5200, 0.5); [ch[0], ch[1], ch[2]].forEach(f => v.osc("sawtooth", f / 2, at, 0.5, 0.09, 2400, 0, 0.01)); }
-      if (k % 4 === 0) v.osc("sine", 140, at, 0.32, 0.85, 560, 46);                                 // kick
-      if (k === 4 || k === 12) v.hiss(at, 0.12, 0.34, "bandpass", 2600, 1.1);                        // snap
+      if (k === 0 && bar % 4 === 0) { v.osc("sine", 60, at, 1.4, 0.9, 380, 30); v.hiss(at, 1.3, 0.24, "highpass", 5200, 0.5); [ch[0], ch[1], ch[2]].forEach(f => v.osc("sawtooth", f, at, 0.8, 0.06, 1800, 0, 0.05)); }
+      if ([0, 6, 8].includes(k)) v.osc("sine", 140, at, 0.32, 0.85, 560, 46);                          // kick
+      if (k === 4 || k === 12) { v.hiss(at, 0.05, 0.25, "bandpass", 3500, 3); v.osc("triangle", 800, at, 0.03, 0.05, 4000); } // rim
       v.hiss(at, 0.02, k % 4 === 2 ? 0.12 : 0.06, "highpass", 9500);                                  // the clock
-      if (k % 2 === 0) v.osc("sawtooth", root * (k % 4 ? 2 : 1), at, s16 * 1.6, 0.3, 420);            // pulsing bass
-      if (k === 0 || k === 3 || k === 6 || k === 10) { const f = ch[[0, 3, 6, 10].indexOf(k)]; v.osc("triangle", f * 2, at, 0.5, 0.07, 6500); v.osc("sine", f * 4, at, 0.3, 0.025, 9000); } // the motif
-      if (bar % 4 === 3 && k >= 12) v.osc("sine", 96 + (k - 12) * 4, at, 0.16, 0.45, 600, 60);         // timpani roll into the next phrase
+      if (k === 0 || k === 8) v.osc("sine", root * 2, at, s16 * 6, 0.4, 300);                         // sub bass
+      if (k === 0 || k === 3 || k === 6 || k === 10) { const f = ch[[0, 3, 6, 10].indexOf(k)]; v.osc("sine", f * 2, at, 0.9, 0.09, 6000); v.osc("triangle", f * 4, at, 0.3, 0.02, 9000); } // the motif, on piano
     } }
 };
 export function newsBed(ctx, seconds = 10, { style = "headlines", level = 0.85, delay = 0, duck = 1, all = false } = {}) {
@@ -236,45 +232,46 @@ export function newsBed(ctx, seconds = 10, { style = "headlines", level = 0.85, 
     try { const t = ctx.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), t); out.gain.linearRampToValueAtTime(0.0001, t + fade); setTimeout(() => { try { out.disconnect(); } catch { /* done */ } }, (fade + 1.2) * 1000); } catch { /* none */ }
   };
 }
-// The channel ID's signature (about five seconds): a boom, a brass swell and a bell motif.
+// The channel ID's signature (about five seconds): a piano chord, a string swell, a rising bell
+// motif, and a low boom under the last note.
 function identSig(ctx) {
   if (!ctx) return;
   const out = ctx.createGain(); out.gain.value = 0.9; out.connect(busOf(ctx));
   const v = voice(ctx, out), t = ctx.currentTime + 0.03;
-  v.osc("sine", 70, t, 1.8, 1, 400, 28); v.hiss(t, 2.2, 0.4, "highpass", 4200, 0.5);
-  [146.8, 185, 220, 293.7].forEach(f => v.osc("sawtooth", f, t + 0.1, 3.8, 0.075, 2200, 0, 0.5));
-  [587.3, 880, 740, 1174.7].forEach((f, i) => { const at = t + 0.5 + i * 0.38; v.osc("sine", f, at, 1.6, 0.16, 8000); v.osc("triangle", f * 2, at, 0.8, 0.04, 9000); v.osc("sine", f, at + 0.3, 1.2, 0.05, 6000); });
-  v.osc("sine", 55, t + 2.1, 2.4, 0.7, 300); v.hiss(t + 2.1, 2.6, 0.18, "highpass", 6000, 0.5);
+  [185, 277.2, 370, 440].forEach(f => { v.osc("sine", f, t, 2.4, 0.09, 5000); v.osc("triangle", f * 2, t, 0.6, 0.02, 7000); });
+  [92.5, 138.6, 185, 277.2].forEach(f => v.osc("sawtooth", f, t + 0.1, 3.6, 0.07, 1800, 0, 1));
+  [554.4, 740, 830.6, 1108.7].forEach((f, i) => { const at = t + 0.6 + i * 0.45; v.osc("sine", f, at, 1.6, 0.14, 8000); v.osc("sine", f * 2, at, 0.5, 0.03, 10000); });
+  v.osc("sine", 50, t + 2.4, 2.2, 0.8, 300, 25); v.hiss(t + 1.6, 1.4, 0.16, "highpass", 6000, 0.5);
   setTimeout(() => { try { out.disconnect(); } catch { /* done */ } }, 7000);
 }
-// HEADLINES's stinger (five seconds): a reversed swell into a deep hit, the programme's four-note
-// motif in brass and bells, a clock ticking through it, and a last hit as the first headline comes in.
+// HEADLINES's stinger (five seconds): a reversed swell into a low hit, the programme's four-note
+// motif on piano over strings, a clock ticking through it, and a last hit as the first headline comes in.
 function headsSig(ctx) {
   if (!ctx) return;
   const out = ctx.createGain(); out.gain.value = 0.92; out.connect(busOf(ctx));
   const v = voice(ctx, out), t = ctx.currentTime + 0.03;
   const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
-  src.buffer = noise(ctx); bp.type = "bandpass"; bp.Q.value = 0.9; bp.frequency.setValueAtTime(260, t); bp.frequency.exponentialRampToValueAtTime(7000, t + 0.85);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.82); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+  src.buffer = noise(ctx); bp.type = "bandpass"; bp.Q.value = 0.9; bp.frequency.setValueAtTime(260, t); bp.frequency.exponentialRampToValueAtTime(6000, t + 0.85);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.82); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
   src.connect(bp).connect(g).connect(out); src.start(t, 0, 1);
-  v.osc("sine", 58, t + 0.9, 2.2, 1, 340, 26); v.hiss(t + 0.9, 1.6, 0.34, "highpass", 4800, 0.5);
-  [146.8, 220, 293.7].forEach(f => v.osc("sawtooth", f, t + 0.9, 1.1, 0.085, 2600, 0, 0.02));
-  [587.3, 880, 698.5, 659.3].forEach((f, i) => { const at = t + 1.3 + i * 0.42; v.osc("sawtooth", f / 2, at, 0.38, 0.07, 2400, 0, 0.02); v.osc("triangle", f * 2, at, 0.9, 0.06, 8000); v.osc("sine", f, at, 1.3, 0.12, 7000); });
+  v.osc("sine", 52, t + 0.9, 2.2, 1, 340, 24); v.hiss(t + 0.9, 1.4, 0.26, "highpass", 4800, 0.5);
+  [92.5, 138.6, 185].forEach(f => v.osc("sawtooth", f, t + 0.9, 2.2, 0.07, 1600, 0, 0.3));
+  [370, 554.4, 440, 493.9].forEach((f, i) => { const at = t + 1.3 + i * 0.42; v.osc("sine", f, at, 1.2, 0.12, 6000); v.osc("triangle", f * 2, at, 0.4, 0.03, 8000); });
   for (let i = 0; i < 8; i++) v.hiss(t + 1.1 + i * 0.42, 0.02, i % 2 ? 0.1 : 0.16, "highpass", 9500);
-  [293.7, 440, 587.3].forEach(f => v.osc("sawtooth", f, t + 3.1, 1.6, 0.075, 2800, 0, 0.3));
-  v.osc("sine", 52, t + 4.55, 1.8, 0.95, 300, 26); v.hiss(t + 4.55, 1.2, 0.3, "highpass", 5200, 0.5);
+  [185, 277.2, 370].forEach(f => v.osc("sawtooth", f, t + 3.1, 1.6, 0.07, 2200, 0, 0.3));
+  v.osc("sine", 48, t + 4.55, 1.8, 0.95, 300, 24); v.hiss(t + 4.55, 1.2, 0.26, "highpass", 5200, 0.5);
   setTimeout(() => { try { out.disconnect(); } catch { /* done */ } }, 8000);
 }
-// The stinger: a rising swoosh, then a deep hit with a metallic ring.
+// The stinger: a rising whoosh, then a low hit and a piano chord.
 export function stingerSound(ctx, { at = 0, keep = false } = {}) {
   if (!ctx) return;
   const t = ctx.currentTime + 0.02 + at, out = ctx.createGain(); out.gain.value = 0.85; out.connect(busOf(ctx));
   const v = voice(ctx, out), src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
-  src.buffer = noise(ctx); bp.type = "bandpass"; bp.Q.value = 1.2; bp.frequency.setValueAtTime(350, t); bp.frequency.exponentialRampToValueAtTime(5200, t + 0.5);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+  src.buffer = noise(ctx); bp.type = "bandpass"; bp.Q.value = 1; bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(4500, t + 0.48);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
   src.connect(bp).connect(g).connect(out); src.start(t, 0, 0.7);
-  v.osc("sine", 120, t + 0.5, 0.7, 0.95, 500, 36); v.hiss(t + 0.5, 0.5, 0.3, "bandpass", 3000, 0.9);
-  v.osc("triangle", 880, t + 0.52, 0.6, 0.08, 7000); v.osc("triangle", 1318.5, t + 0.52, 0.5, 0.05, 8000);
+  v.osc("sine", 90, t + 0.5, 0.8, 0.95, 400, 32); v.hiss(t + 0.5, 0.4, 0.2, "lowpass", 900, 0.7);
+  [370, 554.4, 740].forEach(f => v.osc("sine", f, t + 0.52, 0.9, 0.07, 6000));
   if (!keep) setTimeout(() => { try { out.disconnect(); } catch { /* done */ } }, 2500);
 }
 // A rising swoosh and a hit, for the "up next" card.
