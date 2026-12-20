@@ -59,9 +59,33 @@ A YouTube link is only usable for the person's own channel, downloaded by them f
    Actions "Raisina TV anchor voices" and "Raisina TV lip sync (real anchor)" then record and
    lip-sync every line; when they are in, move the key from `STAGING` to `READY`.
 
+## A soft or noisy recording
+
+A phone teleprompter app saves a heavily compressed picture, and a room without treatment leaves
+hiss. Both can be improved, not undone:
+- **Voice:** `--denoise <DeepFilterNet3 folder>` (DeepFilterNet, MIT/Apache-2.0) removes the noise
+  before the sample is cut (for Ilmaz Syed's recording it took the background from about 20 dB
+  below his speech to about 50 dB below).
+- **Face:** `video/anchor-real/enhance.py` rebuilds the resting loop with the face restored by
+  GFPGAN (Apache-2.0) at half strength on the full-resolution frames, then lightly denoised and
+  sharpened (detail measured about twice as sharp for his loop, with no visible shimmer).
+- **Not fixable from the footage:** a head cut off at the top of the frame, and eyes looking
+  slightly below the lens.
+
+## Ilmaz Syed (December 2026)
+
+From his teleprompter recording (3 min 25 s, 1080p): the resting loop is 2:04.5 to 2:15 (mouth
+closed, hands together), crop 982x1078 at 122,0, restored with enhance.py; the voice sample is
+1:21 to 1:36 after DeepFilterNet. The recording and the voice sample are kept outside the
+repository. He is in `STAGING`: once the voice sample is in the private store, the Actions make his
+29 fixed lines and their lip sync; he goes on air (`READY`) when he says.
+
 ## Speed and where it runs
 
 MuseTalk runs on GitHub's free runner (CPU) in "Raisina TV lip sync (real anchor)"; the slow part,
 preparing the resting loop, is done once and cached. The workflow "Real anchor lip sync speed test"
-measures it. On a free GPU (Kaggle: about 30 GPU hours a week) the same script,
+measures it: on the 4-core runner (AMD EPYC) in float32, a 12-second line took 21 minutes (about
+105 times its length; preparing the loop, 5 s a frame, once). That is enough for the channel's
+fixed lines (about 2 minutes of speech per anchor, made once) and new explainer intros, not for
+minutes of on-camera reading every day. On a free GPU (Kaggle: about 30 GPU hours a week) the same script,
 `video/anchor-real/musetalk_anchor.py`, runs near real time.

@@ -1,7 +1,7 @@
 """Turns a real person's recording into a Raisina TV anchor's face and voice (run once, by hand).
 
     python video/anchor-real/onboard.py <key> <recording.mp4> [--audio clean.wav] [--idle 3-15] [--voice 70-88]
-        [--out DIR] [--upload]
+        [--denoise DeepFilterNet3-folder] [--out DIR] [--upload]
 
 From the recording (anchors/REAL-ANCHOR.md says how to make it):
 - the resting loop public/anchors/<key>-idle.mp4: the quietest 10 seconds (or --idle START-END, in
@@ -97,6 +97,7 @@ def face_crop(src, start, length):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("key"); ap.add_argument("video")
     ap.add_argument("--audio"); ap.add_argument("--idle"); ap.add_argument("--voice"); ap.add_argument("--out", default="anchor-private")
+    ap.add_argument("--denoise", help="DeepFilterNet3 model folder (DeepFilterNet, MIT/Apache-2.0; pip install deepfilternet): much stronger noise removal than ffmpeg's")
     ap.add_argument("--upload", action="store_true"); a = ap.parse_args()
     key, src, out = a.key, Path(a.video), Path(a.out); out.mkdir(parents=True, exist_ok=True)
     pub = ROOT / "public/anchors"
@@ -115,10 +116,16 @@ def main():
 
     # The voice sample (private).
     vsrc = Path(a.audio) if a.audio else src
+    clean = "highpass=f=70,afftdn=nr=12:nf=-30:tn=1,loudnorm=I=-18:TP=-2"
+    if a.denoise:   # DeepFilterNet on the whole sound first (48 kHz), at most 38 dB of reduction so the voice stays natural
+        w48 = out / f"{key}-48k.wav"
+        run(["ffmpeg", "-v", "error", "-y", "-i", str(vsrc), "-vn", "-ac", "1", "-ar", "48000", str(w48)])
+        run(["deepFilter", "-m", a.denoise, "--atten-lim", "38", str(w48), "-o", str(out)])
+        vsrc = out / f"{key}-48k_DeepFilterNet3.wav"; clean = "highpass=f=70,loudnorm=I=-18:TP=-2"
     v0, v1 = map(float, a.voice.split("-")) if a.voice else (None, None)
     if v0 is None: v0 = clearest(vsrc); v1 = v0 + 15
     ref = out / f"{key}-ref.wav"
-    run(["ffmpeg", "-v", "error", "-y", "-ss", f"{v0}", "-t", f"{v1 - v0}", "-i", str(vsrc), "-vn", "-af", "highpass=f=70,afftdn=nr=12:nf=-30:tn=1,loudnorm=I=-18:TP=-2",
+    run(["ffmpeg", "-v", "error", "-y", "-ss", f"{v0}", "-t", f"{v1 - v0}", "-i", str(vsrc), "-vn", "-af", clean,
          "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", str(ref)])
     print(f"voice sample: {v0:.1f}-{v1:.1f} s of {vsrc.name} -> {ref} ({ref.stat().st_size // 1024} KB). Listen to it before uploading.")
     if a.upload:
