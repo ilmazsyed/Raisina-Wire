@@ -110,6 +110,7 @@ async function loadNow() {
     if (!r.ok) throw new Error();
     const next = await r.json(), current = feed?.playlist[idx];
     feed = next;
+    anchor?.setFaces(feed?.anchors?.faces !== false);
     // New explainers join without interrupting the one on air.
     if (current) { const k = feed.playlist.findIndex(v => v.id === current.id); if (k >= 0) idx = k; }
     renderTicker();
@@ -149,6 +150,7 @@ function build() {
     <div class="tv-ticker" aria-label="${esc(tr("Latest headlines"))}"><span class="tv-tk-break" hidden></span><div class="tv-tk-run"><div class="tv-tk-track"></div></div></div>`;
   video = root.querySelector("video");
   anchor = createAnchor(root.querySelector(".tv-screen"), { isPaused: () => paused, hearing: () => engaged && wantSound, label: tr, onSpeak: on => music.duck(on), onBlocked: () => { wantSound = false; applyMute(); syncSound(); } });
+  if (feed) anchor.setFaces(feed.anchors?.faces !== false);
   new Image().src = IDENT; // the ident, ready when it's due
   video.addEventListener("ended", onEnded);
   video.addEventListener("error", () => { if (mode === "ad") nextAd(); else if (mode === "story") setTimeout(() => advance(), 600); });

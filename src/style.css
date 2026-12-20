@@ -1856,6 +1856,8 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .ta-card{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:30%;opacity:0;transition:opacity .2s;background:radial-gradient(circle at 64% 45%,rgba(224,38,47,.3),rgba(7,10,18,.94) 58%)}
 .tv-anchor.voiceonly .ta-card{opacity:1}
 .tv-anchor.voiceonly .ta-frame{visibility:hidden}
+/* Voice only (src/anchors.js ON_CAMERA): never a face, the voice card throughout. */
+.tv-anchor.noface .ta-frame{display:none}.tv-anchor.noface .ta-card{opacity:1}.tv-anchor.noface.talking .ta-bars i{animation-play-state:running}
 .ta-bars{display:flex;align-items:center;gap:.9cqw;height:9cqw}
 .ta-bars i{width:1.1cqw;height:100%;border-radius:1cqw;background:#fff;transform:scaleY(.22);animation:ta-bar 1.1s ease-in-out infinite;animation-play-state:paused;will-change:transform}
 .ta-bars i:nth-child(2){animation-delay:-.25s}.ta-bars i:nth-child(3){animation-delay:-.6s}.ta-bars i:nth-child(4){animation-delay:-.4s}.ta-bars i:nth-child(5){animation-delay:-.8s}

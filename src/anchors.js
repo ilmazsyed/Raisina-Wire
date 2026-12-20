@@ -50,7 +50,11 @@ export const shiftAnchor = (now = Date.now()) => {
 // anchor on air in ROTA order (Tara first). STAGING: anchors being prepared (voice recordings and
 // lip sync made in the background) who are not on air yet; they move to READY when complete.
 export const READY = ["tara", "kabir"];
-export const STAGING = ["ilmaz"];   // Ilmaz Syed: his lines and lip sync are being made; on air when he says
+export const STAGING = [];
+// Faces on screen. Off (the editor's call, December 2026): the anchors are heard, never seen. Their
+// lines play over the voice card (sound bars, their name and "(AI)", the words on screen); no face,
+// resting loop or lip-synced clip is shown, and no lip sync is made. Set true to bring faces back.
+export const ON_CAMERA = false;
 const istHour = (now = Date.now()) => new Date(now + 5.5 * 3600e3).getUTCHours();
 export const onDuty = (now = Date.now()) => {
   const k = shiftAnchor(now);
@@ -74,7 +78,7 @@ const introVoice = (it, k) => (it.legacy ? ANCHORS[k].was || ANCHORS[k].kokoro |
 // Its recording: in the anchor's voice (a file in the site, VOICED, or recorded by the Action into
 // D1, `lines`), else the anchor's previous voice (`was`) until the new one is in.
 // `lips` maps a line's id to its clip ({v, hold}, see tvLips in src/worker.js).
-const clipOf = (id, lips) => { const c = lips.get?.(id); return c ? `/api/tv/lip/${id}${c.v === 3 ? `?v=3&h=${c.hold}` : ""}` : null; };
+const clipOf = (id, lips) => { if (!ON_CAMERA) return null; const c = lips.get?.(id); return c ? `/api/tv/lip/${id}${c.v === 3 ? `?v=3&h=${c.hold}` : ""}` : null; };
 async function line(anchor, text, lips = new Map(), lines = new Set(), voice = ANCHORS[anchor].voice) {
   const t = String(text || "").replace(/\s+/g, " ").trim();
   if (!t) return null;
@@ -136,6 +140,7 @@ export function allLines(anchor) {
 // `pip`: shown in the small window beside a title card (no face sharpening needed).
 export async function lipLines() {
   const out = [];
+  if (!ON_CAMERA) return out;
   for (const k of Object.keys(ANCHORS).filter(a => prepared(a) && ANCHORS[a].face)) {
     const pip = new Set([FIXED.news, FIXED.headlines, ...Array.from({ length: 24 }, (_, h) => FIXED.bulletin(h))]);
     for (const t of fixedLines(k)) out.push({ id: await lineId(k, t), anchor: k, text: t, pip: pip.has(t) });
@@ -175,7 +180,7 @@ export async function anchorLines({ playlist, input, breaking, force, voiced = n
     input ? read(READ.live(input.title), FIXED.live, clip(input.title, 120)) : null
   ]);
   return {
-    duty, roster: Object.fromEntries(Object.entries(ANCHORS).map(([k, a]) => [k, { name: a.name, role: a.role }])),
+    duty, faces: ON_CAMERA, roster: Object.fromEntries(Object.entries(ANCHORS).map(([k, a]) => [k, { name: a.name, role: a.role }])),
     intros, lines: { hello, news, bulletin, headlines, breaking: breakingLine, live }
   };
 }
