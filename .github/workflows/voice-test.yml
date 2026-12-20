@@ -1,0 +1,25 @@
+# Temporary: Indian English voice test (video/voicetest/parler.py). Runs on pushes to this branch only.
+name: Voice test
+on:
+  push:
+    branches: [voice-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: video/voicetest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q git+https://github.com/huggingface/parler-tts.git soundfile
+      - name: Speak
+        run: python video/voicetest/parler.py Thoma Mary
