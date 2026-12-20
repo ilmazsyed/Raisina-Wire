@@ -1,0 +1,45 @@
+# DefNet anchor voices: every 20 minutes, records the lines DefNet's TV is waiting for (bulletin,
+# HEADLINES, links) in Tara's and Kabir's own voices (Chatterbox, as on Raisina TV) and sends them to
+# DefNet, which checks GitHub's own token for this repository: no key to keep. See
+# video/voices/defnet_voices.py. DEFNET_URL, a repository variable, changes DefNet's address.
+name: DefNet anchor voices
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: defnet-voices
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write   # GitHub's token for DefNet
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    env:
+      DEFNET_URL: ${{ vars.DEFNET_URL }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            video
+            public/anchors
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: video/voices/requirements.txt
+      - name: Voice models (Chatterbox)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/rw-video
+            ~/.cache/huggingface
+          key: voices-kokoro1-chatterbox017
+      - name: Install
+        run: |
+          sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q -r video/voices/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Record and send
+        run: python video/voices/defnet_voices.py 17
