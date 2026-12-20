@@ -66,8 +66,10 @@ export function recordLiveReads(status = () => {}) {
   return (running ||= (async () => {
     const r = await fetch("/api/admin/tv/voice-todo", { cache: "no-store" });
     if (!r.ok) return 0;
-    const { todo } = await r.json();
-    if (!todo?.length) return 0;
+    // A real person's voice (anchors/REAL-ANCHOR.md) can't be made in the browser: the GitHub Action
+    // "Raisina TV live reads" records theirs with Chatterbox.
+    const todo = ((await r.json()).todo || []).filter(j => j.browser !== false);
+    if (!todo.length) return 0;
     const t = await engine(status);
     for (const [i, job] of todo.entries()) {
       status(`Recording the anchor's live read ${i + 1} of ${todo.length}: “${job.text}”`);

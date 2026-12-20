@@ -23,8 +23,15 @@ export const ANCHORS = {
   kabir:  { name: "Kabir",      role: "News Anchor (AI)", voice: "cb:kabir",  kokoro: "hm_psi:0.55+bm_fable:0.45", face: true },
   bharti: { name: "Bharti",     role: "News Anchor (AI)", voice: "cb:bharti", kokoro: "hf_alpha:0.6+bf_emma:0.4", face: true },
   vikram: { name: "Vikram",     role: "News Anchor (AI)", voice: "cb:vikram", kokoro: "hm_omega:0.55+bm_george:0.45", face: true },
-  ilmaz:  { name: "Ilmaz Syed", role: "Editor (AI)",      voice: "hm_omega:0.5+bm_daniel:0.5" }
+  // A real person, with his consent (anchors/REAL-ANCHOR.md): his own face (footage he recorded,
+  // MuseTalk lip sync) and his own voice (Chatterbox, from a sample kept in the site's private store,
+  // `privateRef`, never in the site). His Kokoro recordings stay on air until each line has its new one.
+  ilmaz:  { name: "Ilmaz Syed", role: "Editor (AI)",      voice: "cb:ilmaz", kokoro: "hm_omega:0.5+bm_daniel:0.5", was: "hm_omega:0.5+bm_daniel:0.5", privateRef: true, face: true }
 };
+// Where an anchor's Chatterbox voice sample is: in the site for the fictional anchors; for a real
+// person (`privateRef`), in the site's private store, which only the voice Actions can read
+// (GET /api/admin/tv/anchor-ref/<key> with the publish token; anchors/REAL-ANCHOR.md).
+export const refOf = k => (ANCHORS[k]?.privateRef ? `/api/admin/tv/anchor-ref/${k}` : `/anchors/${k}-ref.wav`);
 export const engineOf = k => (String(ANCHORS[k]?.voice).startsWith("cb:") ? "chatterbox" : "kokoro");
 // Live duty: 3-hour shifts (India time: 12–3 AM, 3–6 AM, … 9 PM–12 AM) taken in ROTA order, the order
 // moving on by one each day, so every anchor has every slot (mornings, primetime, nights) equally.
@@ -43,7 +50,7 @@ export const shiftAnchor = (now = Date.now()) => {
 // anchor on air in ROTA order (Tara first). STAGING: anchors being prepared (voice recordings and
 // lip sync made in the background) who are not on air yet; they move to READY when complete.
 export const READY = ["tara", "kabir"];
-export const STAGING = [];
+export const STAGING = ["ilmaz"];   // Ilmaz Syed: his lines and lip sync are being made; on air when he says
 const istHour = (now = Date.now()) => new Date(now + 5.5 * 3600e3).getUTCHours();
 export const onDuty = (now = Date.now()) => {
   const k = shiftAnchor(now);
@@ -109,7 +116,7 @@ export const READ = {
 export async function liveReads({ breaking = [], inputs = [], force = null, heads = [], now = Date.now() }) {
   const texts = [...new Set([...breaking.map(READ.breaking), ...(force?.text ? [READ.breaking(force.text)] : []), ...inputs.map(i => READ.live(i.title)), ...heads.filter(Boolean).map(READ.head)])];
   const out = [];
-  for (const k of new Set([onDuty(now), onDuty(now + 30 * 60e3)])) for (const t of texts) out.push({ id: await lineId(k, t), anchor: k, voice: ANCHORS[k].voice, kokoro: ANCHORS[k].kokoro || ANCHORS[k].voice, engine: engineOf(k), ref: `/anchors/${k}-ref.wav`, voiceFile: `/anchors/${k}-voice.bin`, text: t });
+  for (const k of new Set([onDuty(now), onDuty(now + 30 * 60e3)])) for (const t of texts) out.push({ id: await lineId(k, t), anchor: k, voice: ANCHORS[k].voice, kokoro: ANCHORS[k].kokoro || ANCHORS[k].voice, engine: engineOf(k), ref: refOf(k), voiceFile: `/anchors/${k}-voice.bin`, browser: !ANCHORS[k].privateRef, text: t });
   return out;
 }
 // Every line an anchor can say (for recording): the intros, both ways for the Editor's Picks, and

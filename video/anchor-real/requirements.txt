@@ -1,0 +1,17 @@
+# MuseTalk 1.5 lip sync for a real-person anchor (video/anchor-real/musetalk_anchor.py), CPU or GPU.
+# On CPU, take torch from the CPU index:
+#   pip install -r video/anchor-real/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1
+torchvision==0.20.1
+diffusers==0.30.2
+accelerate==0.28.0
+transformers==4.39.2
+huggingface_hub==0.30.2
+numpy<2
+opencv-python-headless==4.9.0.80
+librosa==0.11.0
+soundfile
+einops
+omegaconf
+face-alignment==1.4.1
+gdown

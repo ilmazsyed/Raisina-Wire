@@ -16,10 +16,24 @@ def _model():
     if _m is None: _m = ChatterboxTTS.from_pretrained(device="cpu")
     return _m
 
+def _private(ref):
+    """A real person's voice sample (anchors/REAL-ANCHOR.md) is not in the site: it comes from the
+    site's private store with the publish token, into a temporary file kept for this run only."""
+    import urllib.request
+    path = os.path.join(tempfile.gettempdir(), "rw-ref-" + ref.rstrip("/").rsplit("/", 1)[-1] + ".wav")
+    if not os.path.exists(path):
+        site = os.environ.get("RW_SITE", "https://raisinawire.calibrex.org").rstrip("/")
+        req = urllib.request.Request(site + ref, headers={"authorization": f"Bearer {os.environ.get('RW_PUBLISH_TOKEN', '')}", "user-agent": "raisina-anchor-voices"})
+        with urllib.request.urlopen(req, timeout=60) as r: data = r.read()
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f: f.write(data)
+    return path
+
 def speak(text, ref):
-    """MP3 bytes of `text` in the voice of `ref` (a path under the site, e.g. /anchors/tara-ref.wav)."""
+    """MP3 bytes of `text` in the voice of `ref` (a path under the site, e.g. /anchors/tara-ref.wav,
+    or the private store's /api/admin/tv/anchor-ref/<key> for a real person)."""
     global _ref
-    m = _model(); path = os.path.join(ROOT, "public", ref.lstrip("/"))
+    m = _model(); path = _private(ref) if ref.startswith("/api/") else os.path.join(ROOT, "public", ref.lstrip("/"))
     if _ref != path: m.prepare_conditionals(path, exaggeration=EXAGGERATION); _ref = path
     parts = [p for p in re.split(r"(?<=[.!?])\s+", text.strip()) if p]
     gap = np.zeros(int(0.32 * m.sr), np.float32); out = []
