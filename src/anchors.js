@@ -18,13 +18,14 @@ import { VOICED } from "./anchor-voices.js";
 // Actions. `was` is the voice the anchor's lines were recorded in before: those recordings (and their
 // lip-synced clips) stay on air until each line has its new one, so an anchor is never silent.
 // `face`: the anchor's face loops and lip-sync settings are made (video/lips/faces.json).
-// "g:f" / "g:m": Google's Indian English newsreader voices (Chirp 3 HD, en-IN), the woman's or the
-// man's voice chosen on the AVO desk (Newsreader voice), made by the Worker's minute cron
-// (src/anchorvoice.js) inside the free million characters a month; needs GOOGLE_TTS_API_KEY.
+// "pt:<speaker>": AI4Bharat's Indic Parler-TTS (Apache-2.0) Indian English newsreader voices ("Mary",
+// a woman's, and "Thoma", a man's: the model's recommended English speakers), recorded by the
+// GitHub Actions on GitHub's free runners (video/voices/parler_voice.py; needs the repository secret
+// HF_TOKEN, a Hugging Face read token whose account accepted the model's terms).
 // `prev`: the voice before that, whose recordings (in D1) stay on air until each line has its new one.
 export const ANCHORS = {
-  tara:   { name: "Tara",       role: "News Anchor (AI)", voice: "g:f", prev: "cb:tara",   kokoro: "hf_beta:0.6+bf_isabella:0.4", was: "hf_beta:0.6+bf_isabella:0.4", face: true },
-  kabir:  { name: "Kabir",      role: "News Anchor (AI)", voice: "g:m", prev: "cb:kabir",  kokoro: "hm_psi:0.55+bm_fable:0.45", face: true },
+  tara:   { name: "Tara",       role: "News Anchor (AI)", voice: "pt:Mary", prev: "cb:tara",   kokoro: "hf_beta:0.6+bf_isabella:0.4", was: "hf_beta:0.6+bf_isabella:0.4", face: true },
+  kabir:  { name: "Kabir",      role: "News Anchor (AI)", voice: "pt:Thoma", prev: "cb:kabir",  kokoro: "hm_psi:0.55+bm_fable:0.45", face: true },
   bharti: { name: "Bharti",     role: "News Anchor (AI)", voice: "cb:bharti", kokoro: "hf_alpha:0.6+bf_emma:0.4", face: true },
   vikram: { name: "Vikram",     role: "News Anchor (AI)", voice: "cb:vikram", kokoro: "hm_omega:0.55+bm_george:0.45", face: true },
   // A real person, with his consent (anchors/REAL-ANCHOR.md): his own face (footage he recorded,
@@ -36,7 +37,9 @@ export const ANCHORS = {
 // person (`privateRef`), in the site's private store, which only the voice Actions can read
 // (GET /api/admin/tv/anchor-ref/<key> with the publish token; anchors/REAL-ANCHOR.md).
 export const refOf = k => (ANCHORS[k]?.privateRef ? `/api/admin/tv/anchor-ref/${k}` : `/anchors/${k}-ref.wav`);
-export const engineOf = k => { const v = String(ANCHORS[k]?.voice); return v.startsWith("g:") ? "google" : v.startsWith("cb:") ? "chatterbox" : "kokoro"; };
+export const engineOf = k => { const v = String(ANCHORS[k]?.voice); return v.startsWith("pt:") ? "parler" : v.startsWith("cb:") ? "chatterbox" : "kokoro"; };
+// The Indic Parler speaker of a "pt:" voice.
+export const speakerOf = k => (String(ANCHORS[k]?.voice).startsWith("pt:") ? String(ANCHORS[k].voice).slice(3) : null);
 // Live duty: 3-hour shifts (India time: 12–3 AM, 3–6 AM, … 9 PM–12 AM) taken in ROTA order, the order
 // moving on by one each day, so every anchor has every slot (mornings, primetime, nights) equally.
 // The channel has two anchors on air, one woman and one man: Tara and Kabir. Bharti and Vikram stay
@@ -129,7 +132,7 @@ export const READ = {
 export async function liveReads({ breaking = [], inputs = [], force = null, heads = [], now = Date.now() }) {
   const texts = [...new Set([...breaking.map(READ.breaking), ...(force?.text ? [READ.breaking(force.text)] : []), ...inputs.map(i => READ.live(i.title)), ...heads.filter(Boolean).map(READ.head)])];
   const out = [];
-  for (const k of new Set([onDuty(now), onDuty(now + 30 * 60e3)])) for (const t of texts) out.push({ id: await lineId(k, t), anchor: k, voice: ANCHORS[k].voice, kokoro: ANCHORS[k].kokoro || ANCHORS[k].voice, engine: engineOf(k), ref: refOf(k), voiceFile: `/anchors/${k}-voice.bin`, browser: !ANCHORS[k].privateRef && engineOf(k) !== "google", text: t });
+  for (const k of new Set([onDuty(now), onDuty(now + 30 * 60e3)])) for (const t of texts) out.push({ id: await lineId(k, t), anchor: k, voice: ANCHORS[k].voice, kokoro: ANCHORS[k].kokoro || ANCHORS[k].voice, engine: engineOf(k), ref: refOf(k), voiceFile: `/anchors/${k}-voice.bin`, speaker: speakerOf(k), browser: !ANCHORS[k].privateRef && engineOf(k) !== "parler", text: t });
   return out;
 }
 // Every line an anchor can say (for recording): the intros, both ways for the Editor's Picks, and

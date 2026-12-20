@@ -68,7 +68,6 @@ import { handleShorts, shortsStep, shortsForApp } from "./shorts.js";
 import { libraryData, libraryPurge, libraryAvoKeep } from "./library.js";
 import { bulletinImages, bulletinImageRoute } from "./bulletinimg.js";
 import { prepareBulletinVoices, prepareLinks, voiceRoute } from "./bulletinvoice.js";
-import { prepareAnchorVoices } from "./anchorvoice.js";
 import { avoStep, avoImageRoute, avoPlayed, avoLog, avoFromBreaking, avoManualAdd, avoManualEdit, avoManualDelete, avoFromArticle, screenStory } from "./avo.js";
 import { marketBrief } from "./markets.js";
 import { handleControlRoom, control as ctlCommand } from "./controlroom.js";
@@ -95,7 +94,7 @@ import { recordEvent, audienceReport, countPush } from "./audience.js";
 import { tvAudienceReport, tvLive } from "./tvaudience.js";
 import { liveResults } from "./results.js";
 import { handleTts } from "./tts.js";
-import { anchorLines, liveReads, lipLines, allLines, ANCHORS, engineOf, lineId, READ, spoken, refOf } from "./anchors.js";
+import { anchorLines, liveReads, lipLines, allLines, ANCHORS, engineOf, speakerOf, lineId, READ, spoken, refOf } from "./anchors.js";
 import { VOICED } from "./anchor-voices.js";
 // Every headline Raisina TV can show (the anchor reads them): breaking lines, Breaking Headlines,
 // the News Update sets and the desk's own set.
@@ -489,8 +488,8 @@ async function tvLinesTodo(env) {
   await loadDeskIntros(env);
   const have = await tvLines(env), todo = [];
   for (const k of Object.keys(ANCHORS)) {
-    if (engineOf(k) !== "chatterbox") continue;
-    for (const t of allLines(k)) { const id = await lineId(k, t); if (!VOICED.has(id) && !have.has(id)) todo.push({ id, anchor: k, text: t, say: spoken(t), engine: "chatterbox", kokoro: ANCHORS[k].kokoro, ref: refOf(k) }); }
+    if (!["chatterbox", "parler"].includes(engineOf(k))) continue;
+    for (const t of allLines(k)) { const id = await lineId(k, t); if (!VOICED.has(id) && !have.has(id)) todo.push({ id, anchor: k, text: t, say: spoken(t), engine: engineOf(k), speaker: speakerOf(k), kokoro: ANCHORS[k].kokoro, ref: refOf(k) }); }
   }
   return todo;
 }
@@ -510,7 +509,7 @@ async function dispatchTv(env) {
     const r = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${file}/dispatches`, { method: "POST", headers: { authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "raisina-wire-cron", "content-type": "application/json" }, body: JSON.stringify({ ref: "main" }) });
     if (!r.ok) console.error(`dispatch ${file}: ${r.status} ${(await r.text()).slice(0, 200)}`);
   };
-  if (m % 10 === 3 && (await tvVoiceTodo(env, null)).todo.some(r => r.engine !== "google")) await run("live-reads.yml");   // Google's voices are made by the cron itself
+  if (m % 10 === 3 && (await tvVoiceTodo(env, null)).todo.length) await run("live-reads.yml");
   if (m % 15 === 4 && (await tvLipsTodo(env)).todo.length) await run("anchor-lips.yml");
   if (m % 15 === 9 && (await tvLinesTodo(env)).length) await run("anchor-voices.yml");
   if (m % 10 === 6 && (await env.DB.prepare("SELECT 1 FROM explainers WHERE status='queued' LIMIT 1").first().catch(() => null))) await run("explainer-render.yml");
@@ -2327,7 +2326,6 @@ async function scheduled(env) {
   await step("brand film", () => seedBrandFilm(env));
   await step("tv links", () => prepareLinks(env));
   await step("headline voices", async () => prepareHeadVoices(env, (await tvState(env, "h")).heads?.items || []));
-  await step("anchor voices", async () => prepareAnchorVoices(env, { lines: await tvLines(env), reads: (await tvVoiceTodo(env, null)).todo }));   // AI anchors in Google's voices
   await step("avo engine", () => avoStep(env));
   await step("shorts engine", () => shortsStep(env, env.CRON_TEST_NOW ? Date.parse(env.CRON_TEST_NOW) : Date.now()));
   await step("content library", () => libraryPurge(env));

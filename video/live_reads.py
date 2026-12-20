@@ -22,7 +22,7 @@ def call(method, path, body=None, ctype=None):
     req = urllib.request.Request(SITE + path, data=body, method=method, headers={"authorization": f"Bearer {TOKEN}", "user-agent": "raisina-live-reads", **({"content-type": ctype} if ctype else {})})
     with urllib.request.urlopen(req, timeout=60) as r: return json.loads(r.read() or b"{}")
 
-todo = [j for j in call("GET", "/api/admin/tv/voice-todo").get("todo", []) if j.get("engine") != "google"][:LIMIT]   # Google's voices: made by the Worker
+todo = call("GET", "/api/admin/tv/voice-todo").get("todo", [])[:LIMIT]
 print(f"{len(todo)} lines to record")
 if not todo: sys.exit(0)
 k = None
@@ -35,7 +35,11 @@ def kokoro(j):
     a = anchor_chain(trim(np.asarray(a, dtype=np.float32)), natural=True)
     a = np.concatenate([np.zeros(int(0.12 * SR), np.float32), a, np.zeros(int(0.25 * SR), np.float32)])
     return subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "libmp3lame", "-b:a", "64k", "-f", "mp3", "-"], input=a.tobytes(), capture_output=True, check=True).stdout
-def voice(j):   # Chatterbox anchors ("cb:" voices) speak in their reference clip's voice; others in Kokoro
+def voice(j):   # Indic Parler anchors ("pt:" voices) in AI4Bharat's Indian English voices; Chatterbox anchors ("cb:") in their reference clip's voice; others in Kokoro
+    if j.get("engine") == "parler":
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "voices"))
+        from parler_voice import speak as pspeak
+        return pspeak(j.get("say") or j["text"], j["speaker"])
     if j.get("engine") == "chatterbox":
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "voices"))
         from chatterbox_voice import speak

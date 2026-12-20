@@ -1,6 +1,10 @@
 # Raisina TV AI anchors (live channel only)
 
-**Voice only since December 2026** (the editor's call): `ON_CAMERA` in `src/anchors.js` is false, so the
+**Voice only since December 2026** (the editor's call). Tara and Kabir speak in AI4Bharat's Indic Parler-TTS
+Indian English voices (Apache-2.0): Tara as "Mary", Kabir as "Thoma" (`pt:` voices in `src/anchors.js`,
+`video/voices/parler_voice.py`), recorded on GitHub's free runners; the Actions need the repository
+secret `HF_TOKEN` (a Hugging Face read token whose account accepted the model's terms). Workflow
+"Anchor voice sample" makes a sample. `ON_CAMERA` in `src/anchors.js` is false, so the
 anchors are heard over the voice card and never seen; no face, resting loop or lip sync is shown or made.
 Everything below about faces applies again only if it is set back to true.
 

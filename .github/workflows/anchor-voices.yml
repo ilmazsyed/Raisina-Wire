@@ -13,6 +13,8 @@ permissions:
 jobs:
   voices:
     runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}   # Indic Parler-TTS (video/voices/parler_voice.py)
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
@@ -24,17 +26,23 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: video/voices/requirements.txt
+          cache-dependency-path: video/voices/requirements-parler.txt
       - name: Voice models
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: voices-chatterbox017
+          key: voices-kokoro1-parler1
+      - name: Waiting for the Hugging Face token
+        if: env.HF_TOKEN == ''
+        run: echo "::warning::Add the repository secret HF_TOKEN (a Hugging Face read token whose account accepted the terms of ai4bharat/indic-parler-tts) to record the anchors' voices."
       - name: Install
+        if: env.HF_TOKEN != ''
         run: |
           sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install -q -r video/voices/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r video/voices/requirements-parler.txt
+          pip install -q --force-reinstall --no-deps torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
       - name: Record and upload
+        if: env.HF_TOKEN != ''
         env:
           RW_PUBLISH_TOKEN: ${{ secrets.RW_PUBLISH_TOKEN }}
         run: python video/voices/lines_action.py 55

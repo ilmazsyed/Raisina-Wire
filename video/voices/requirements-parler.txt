@@ -1,0 +1,8 @@
+# Indic Parler-TTS (AI4Bharat, Apache-2.0) on CPU for the anchors' Indian English voices, with
+# Kokoro (live reads of anchors still on Kokoro). Torch from the CPU index, after parler-tts so its
+# dependencies can't move torch:
+#   pip install -r video/voices/requirements-parler.txt
+#   pip install --force-reinstall --no-deps torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+parler-tts @ git+https://github.com/huggingface/parler-tts.git@d108732cd57788ec86bc857d99a6cabd66663d68
+kokoro-onnx
+soundfile

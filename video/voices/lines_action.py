@@ -1,5 +1,5 @@
 """Raisina TV anchor voices: records the anchors' own lines the site is waiting for (hello, bulletins,
-News Update lines, intros of new explainers) with Chatterbox and uploads them. Run by the GitHub
+News Update lines, intros of new explainers) with Indic Parler-TTS or Chatterbox and uploads them. Run by the GitHub
 Action "Raisina TV anchor voices" (started by the site when lines are waiting).
   RW_PUBLISH_TOKEN=... python video/voices/lines_action.py [minutes]"""
 import json, os, sys, time, urllib.request
@@ -13,13 +13,18 @@ if not TOKEN: print("::warning::Add the repository secret RW_PUBLISH_TOKEN."); s
 todo = call("GET", "/api/admin/tv/lines-todo")["todo"]
 print(f"{len(todo)} lines to record", flush=True)
 if not todo: sys.exit(0)
-from chatterbox_voice import speak  # noqa: E402
 start, ok = time.time(), 0
 for j in todo:
     if time.time() - start > BUDGET: print("Time's up for this run; the next one carries on."); break
     t = time.time()
     try:
-        call("PUT", f"/api/admin/tv/line/{j['id']}", speak(j.get("say") or j["text"], j["ref"]), "audio/mpeg"); ok += 1
+        if j.get("engine") == "parler":
+            from parler_voice import speak as pspeak
+            mp3 = pspeak(j.get("say") or j["text"], j["speaker"])
+        else:
+            from chatterbox_voice import speak
+            mp3 = speak(j.get("say") or j["text"], j["ref"])
+        call("PUT", f"/api/admin/tv/line/{j['id']}", mp3, "audio/mpeg"); ok += 1
         print(f"ok {j['anchor']} {time.time() - t:.0f}s: {j['text'][:70]}", flush=True)
     except Exception as e: print(f"::warning::{j['id']}: {e}", flush=True)
 print(f"{ok} recorded")
