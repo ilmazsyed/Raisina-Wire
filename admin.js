@@ -511,6 +511,9 @@ async function render(view){
       <form id="inForm" class="inline-form"><input name="title" required placeholder="Title shown on screen, e.g. PM addresses the nation"><input name="url" required placeholder="https://www.youtube.com/live/… or …/stream.m3u8"><button class="button">Add</button></form>
       ${d.inputs.length?`<ul class="tv-list">${d.inputs.map(x=>`<li${x.onAir?' class="on-air"':""}><label class="switch"><input type="checkbox" data-in-on="${esc(x.id)}" ${x.onAir?"checked":""}><span></span></label><span class="tv-list-t"><b>${esc(x.title)}</b>${x.onAir?' <span class="pill bad">ON AIR</span>':""}<small>${esc(x.source?x.source.kind.toUpperCase():"can't be played")} · ${esc(x.url)}</small></span><span class="row-actions"><button class="action" data-in-del="${esc(x.id)}">Delete</button></span></li>`).join("")}</ul>`:empty("No live inputs saved.")}</div>
     <div class="panel" id="lipPanel"><h2>Anchor lip sync</h2><p class="muted" style="font-size:13px">Loading…</p></div>
+    <div class="panel" id="refPanel"><h2>Your own voice as an anchor</h2><p class="muted" style="font-size:13px">For Ilmaz Syed's AI anchor (anchors/REAL-ANCHOR.md): upload the 12–18 second WAV voice sample made from your recording. It is kept in the site's private store, never shown or played to readers; only the voice Actions read it to speak your lines.</p>
+      <p id="refState" class="muted" style="font-size:13px">Checking…</p>
+      <form id="refForm" class="inline-form"><input type="file" name="wav" accept="audio/wav,.wav" required><button class="button">Upload voice sample</button></form></div>
     <div class="split"><div class="panel"><h2>Between videos</h2><p class="muted" style="font-size:13px">A 5–7 second transition between explainers (four styles in rotation), and every few videos the full package: stinger, 15-second Raisina Wire promo and a News Update of full-screen headline sets.</p>
       <form id="seqForm"><div class="form-grid">
         <label class="field check"><input type="checkbox" name="stinger" ${S.seq.stinger?"checked":""}> Stinger</label><label class="field check"><input type="checkbox" name="promo" ${S.seq.promo?"checked":""}> 15-second promo</label>
@@ -591,6 +594,11 @@ async function render(view){
       $$("[data-lip-play]").forEach(b=>b.addEventListener("click",()=>{const v=$("#lipPrev");v.hidden=false;v.src=b.dataset.lipPlay;v.play().catch(()=>{})}));
       $$("[data-lip-retry]").forEach(b=>b.addEventListener("click",()=>done("It will be made again in the next run.",()=>put(`/api/admin/tv/lips/${encodeURIComponent(b.dataset.lipRetry)}/retry`,{},"POST"))));
     }).catch(e=>{const box=$("#lipPanel");if(box)box.innerHTML=`<h2>Anchor lip sync</h2><p class="muted">${esc(e.message)}</p>`});
+    // A real anchor's private voice sample (src/worker.js, /api/admin/tv/anchor-ref/<key>).
+    const refState=()=>api("/api/admin/tv/anchor-ref/ilmaz?info=1").then(r=>{$("#refState").textContent=r.have?`Voice sample in the private store (${Math.round(r.bytes/1024)} KB, ${new Date(r.updated_at).toLocaleString()}).`:"No voice sample yet: your lines can't be recorded until it's uploaded."}).catch(e=>{$("#refState").textContent=e.message});
+    refState();
+    $("#refForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget.wav.files[0];if(!f)return;
+      try{const r=await fetch("/api/admin/tv/anchor-ref/ilmaz",{method:"PUT",body:f,headers:{"content-type":"audio/wav"}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||`Upload failed (${r.status})`);notice("Voice sample saved privately. Your lines will be recorded in the next runs.");refState()}catch(x){notice(x.message)}});
     $("#ordSave").addEventListener("click",()=>done("Order saved. It takes effect at the next switch.",()=>put("/api/admin/tv/order",{rows:$$("[data-ord]").map(r=>({id:r.dataset.ord,pin:r.querySelector(".ord-pin").value,next:r.querySelector(".ord-next").checked,excluded:r.querySelector(".ord-out").checked}))})));
   }else if(view==="writers"){
     const d=await api("/api/admin/writers"),ed=d.writers.find(w=>w.key===state.writerEdit&&w.guest);

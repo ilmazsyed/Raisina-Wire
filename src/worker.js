@@ -1752,6 +1752,10 @@ async function api(request, env, ctx) {
     if (!isStaff(user)) return err("Editor access required.", 403);
     const k = url.pathname.slice(25);
     if (!ANCHORS[k]?.privateRef) return err("That anchor has no private voice sample.", 404);
+    if (request.method === "GET" && url.searchParams.has("info")) {
+      const row = await env.DB.prepare("SELECT length(data) AS bytes, updated_at FROM anchor_refs WHERE anchor=?").bind(k).first();
+      return json({ have: !!row, bytes: row?.bytes || 0, updated_at: row?.updated_at || null }, 200, { "cache-control": "no-store" });
+    }
     if (request.method === "GET") {
       const row = await env.DB.prepare("SELECT data FROM anchor_refs WHERE anchor=?").bind(k).first();
       if (!row) return err("No voice sample yet.", 404);
