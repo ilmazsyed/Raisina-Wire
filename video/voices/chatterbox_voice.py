@@ -8,6 +8,9 @@ from chatterbox.tts import ChatterboxTTS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXAGGERATION, CFG = 0.7, 0.35   # "expressive", the editor's choice for Tara
+# Speed per anchor (pitch kept): Kabir reads 8% faster, the editor's choice. Matches the "@1.08" in
+# his voice in src/anchors.js, which makes his lines be recorded again at the new pace.
+TEMPO = {"kabir": 1.08}
 torch.set_num_threads(os.cpu_count() or 4)
 _m, _ref = None, None
 
@@ -42,5 +45,7 @@ def speak(text, ref):
         out.append(m.generate(p, exaggeration=EXAGGERATION, cfg_weight=CFG).squeeze(0).numpy().astype(np.float32))
         if i < len(parts) - 1: out.append(gap)
     a = np.concatenate([np.zeros(int(0.12 * m.sr), np.float32), *out, np.zeros(int(0.25 * m.sr), np.float32)])
-    return subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(m.sr), "-ac", "1", "-i", "-", "-af", "loudnorm=I=-17:TP=-1.5",
+    tempo = TEMPO.get(os.path.basename(ref).split("-ref")[0], 1.0)
+    af = "loudnorm=I=-17:TP=-1.5" + (f",atempo={tempo}" if tempo != 1.0 else "")
+    return subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(m.sr), "-ac", "1", "-i", "-", "-af", af,
                            "-ar", "24000", "-c:a", "libmp3lame", "-b:a", "80k", "-f", "mp3", "-"], input=a.tobytes(), capture_output=True, check=True).stdout
