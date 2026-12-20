@@ -1,5 +1,9 @@
 # Raisina TV AI anchors (live channel only)
 
+**Voice only since December 2026** (the editor's call): `ON_CAMERA` in `src/anchors.js` is false, so the
+anchors are heard over the voice card and never seen; no face, resting loop or lip sync is shown or made.
+Everything below about faces applies again only if it is set back to true.
+
 Sources for the AI anchors who present on Raisina TV live (never inside explainer videos).
 Not served by the site: nothing here is under `public/`.
 

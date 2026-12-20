@@ -26,11 +26,20 @@ export function createAnchor(screen, { isPaused, hearing, label, onBlocked, onSp
   screen.querySelector(".tv-seq").after(el);
   const idle = el.querySelector(".ta-idle"), clip = el.querySelector(".ta-clip");
   idle.addEventListener("loadedmetadata", () => { if (idle.videoWidth) el.style.setProperty("--ta-aspect", idle.videoWidth / idle.videoHeight); });
-  let who = "", audio = null, speaking = false, clipOn = false, clipLive = false, covered = false;
+  let who = "", audio = null, speaking = false, clipOn = false, clipLive = false, covered = false, faces = true;
+  // Voice only (`faces` false in the feed, src/anchors.js ON_CAMERA): no face, photo or resting
+  // loop is shown or loaded; every line is heard over the voice card.
+  function setFaces(on) {
+    faces = on !== false; el.classList.toggle("noface", !faces);
+    if (!faces) { idle.pause(); idle.removeAttribute("src"); idle.removeAttribute("poster"); el.querySelector(".ta-fill").style.backgroundImage = "none"; who = ""; }
+  }
 
   function setWho(key, a) {
     if (who === key) return;
     who = key;
+    el.querySelector(".ta-aston-1").textContent = `${a?.name || ""}, Raisina Wire`;
+    el.querySelector(".ta-aston-2").textContent = label(a?.role || "News Anchor (AI)");
+    if (!faces) return;
     el.querySelector(".ta-fill").style.backgroundImage = `url('/anchors/${key}.jpg')`;
     // The aston, a broadcast lower third: "Tara, Raisina Wire" over "News Anchor (AI)".
     el.querySelector(".ta-aston-1").textContent = `${a?.name || ""}, Raisina Wire`;
@@ -216,7 +225,7 @@ export function createAnchor(screen, { isPaused, hearing, label, onBlocked, onSp
   const shotNow = () => (el.hidden ? "" : el.dataset.shot || "");
   // Sound switched on or off mid-line.
   const setHearing = h => { voice.muted = !h; clip.muted = !h; };
-  return { shot, say, hide, pause, shotNow, unlock, setHearing };
+  return { shot, say, hide, pause, shotNow, unlock, setHearing, setFaces };
 }
 
 // Warm the browser's cache for lines coming up (the clip, which carries the voice, or else the recording).
