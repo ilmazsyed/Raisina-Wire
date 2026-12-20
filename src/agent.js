@@ -423,7 +423,8 @@ export async function agentState(env, nowMs = Date.now()) {
   const held = rows.map(r => ({ r, x: screenStory(r) })).map(({ r, x }) => ({ id: x.id, title: x.title, tier: r.tier || "", status: r.status, lacks: r.status === "new" ? ["being prepared"] : avoLacks(x) })).filter(h => h.lacks.length);
   const log = (await env.DB.prepare("SELECT at, kind, ref, note FROM agent_log ORDER BY at DESC LIMIT 25").all()).results;
   const asks = (await env.DB.prepare("SELECT * FROM agent_asks WHERE (status='open' AND json_extract(data,'$.same') IS NULL) OR (status<>'open' AND at>=datetime('now','-1 day') AND answered_by NOT LIKE 'same story%') ORDER BY status='open' DESC, at DESC LIMIT 30").all()).results
-    .map(r => ({ id: r.id, at: r.at, kind: r.kind, kindBn: ASK_BN[r.kind] || r.kind, ref: r.ref, title: r.title, why: r.why, source: r.source, status: r.status, answeredAt: r.answered_at, answeredBy: r.answered_by }));
+    .map(r => ({ id: r.id, at: r.at, kind: r.kind, kindBn: ASK_BN[r.kind] || r.kind, ref: r.ref, title: r.title, why: r.why, source: r.source, status: r.status, answeredAt: r.answered_at, answeredBy: r.answered_by,
+      note: FLAG_KINDS.includes(r.kind) && !HOLD_KINDS.includes(r.kind) }));
   const ai = await get(env, "agent:ai", null), rw = await get(env, "agent:rw", null);
   return {
     cfg: { on: cfg.on, caps: cfg.caps, channels: cfg.channels, match: cfg.match, mode: cfg.mode, brain: cfg.brain, budget: cfg.budget, wait: cfg.wait, videos: cfg.videos, breaking: cfg.breaking, rw: cfg.rw }, tones: TONES, toneBn: TONE_BN, modes: MODES, brains: BRAINS,
@@ -465,11 +466,18 @@ export async function saveAgentCfg(env, b) {
 /* ---------- Step 3: the owner's approval queue ---------- */
 
 const FLAG_KINDS = ["legal", "communal", "unconfirmed", "charter", "claim", "election", "doubt"];
+// Verified news is never stopped. Only these two hold a story off air until the owner answers:
+// communal violence, and a story that rests on a rumour or social media. Every other flag is a
+// note: the story airs, the owner is told, and the owner's no takes it off air. (The wire desk
+// already never names victims of sexual offences or minors: src/wiredesk.js, rule 5.)
+export const HOLD_KINDS = ["communal", "unconfirmed"];
+const HOLD_SQL = `kind IN (${HOLD_KINDS.map(k => `'${k}'`).join(",")})`;
 export const ASK_BN = { breaking: "ব্রেকিং", legal: "আইনি ঝুঁকি", communal: "সাম্প্রদায়িক", unconfirmed: "নিশ্চিত নয়", charter: "চার্টারের বাইরে", claim: "দাবি নিজেদের গলায়", election: "নির্বাচনী বিধি", doubt: "এজেন্ট নিশ্চিত নয়", caps: "সীমা বাড়ানো", lead: "প্রধান খবর" };
-// Stories held for the owner: a question not answered yet, or answered no. (A lead question only
-// decides the tier; it holds nothing.)
+// Stories held off air: a holding question not answered yet, or any flag answered no. (A lead
+// question only decides the tier; it holds nothing.)
+const HELD_WHERE = `ref<>'' AND kind IN (${FLAG_KINDS.map(k => `'${k}'`).join(",")}) AND (status='no' OR (status='open' AND ${HOLD_SQL}))`;
 async function heldIds(env) {
-  const { results } = await env.DB.prepare(`SELECT ref FROM agent_asks WHERE status IN ('open','no') AND ref<>'' AND kind IN (${FLAG_KINDS.map(() => "?").join(",")})`).bind(...FLAG_KINDS).all();
+  const { results } = await env.DB.prepare(`SELECT ref FROM agent_asks WHERE ${HELD_WHERE}`).all();
   return [...new Set(results.map(r => r.ref))];
 }
 // One question per event. A new version of a story the owner is already being asked about joins
@@ -523,7 +531,7 @@ async function raiseAsk(env, cfg, { kind, ref = "", title = "", why = "", source
       await env.DB.prepare("UPDATE agent_asks SET alerted_at=?, alerts=1 WHERE id=?").bind(new Date().toISOString(), id).run();
     }
   }
-  if (FLAG_KINDS.includes(kind)) await settle(env);
+  if (HOLD_KINDS.includes(kind)) await settle(env);
   return id;
 }
 // The questions that joined another (same event) take its answer, or its lapse.
@@ -536,10 +544,14 @@ async function syncSame(env, nowMs = Date.now()) {
 }
 async function sendAsk(env, cfg, a, again = false) {
   const head = `${again ? "আবার মনে করাচ্ছি · " : ""}${ASK_BN[a.kind] || a.kind}`;
-  const held = FLAG_KINDS.includes(a.kind) ? "\nউত্তর না পাওয়া পর্যন্ত খবরটি সম্প্রচারে যাবে না।" : "";
-  await ownerPush(env, { title: `অ্যামির প্রশ্ন: ${head}`, body: a.title, url: "/mybrief" });
-  await ownerTelegram(env, `<b>অ্যামির প্রশ্ন · ${esc(head)}</b>\n${esc(a.title)}\n${esc(a.why)}${held}`,
-    [[{ text: a.kind === "caps" ? "হ্যাঁ, বাড়াও" : a.kind === "breaking" ? "হ্যাঁ, এখনই চালাও" : "হ্যাঁ, চালাও", callback_data: `ag:y:${a.id}` }, { text: a.kind === "caps" ? "না" : "না, আটকে রাখো", callback_data: `ag:n:${a.id}` }], [{ text: "অ্যাপে দেখুন", url: `${site(env)}/mybrief` }]]);
+  // (a note: the story is on air; the owner may take it off)
+  const note = FLAG_KINDS.includes(a.kind) && !HOLD_KINDS.includes(a.kind);
+  const tail = HOLD_KINDS.includes(a.kind) ? "\nউত্তর না পাওয়া পর্যন্ত খবরটি সম্প্রচারে যাবে না।" : note ? "\nখবরটি সম্প্রচারে চলছে। আপত্তি থাকলে সরিয়ে নিন।" : "";
+  const kindWord = note ? "অ্যামির নোট" : "অ্যামির প্রশ্ন";
+  await ownerPush(env, { title: `${kindWord}: ${head}`, body: a.title, url: "/mybrief" });
+  await ownerTelegram(env, `<b>${kindWord} · ${esc(head)}</b>\n${esc(a.title)}\n${esc(a.why)}${tail}`,
+    [[{ text: a.kind === "caps" ? "হ্যাঁ, বাড়াও" : a.kind === "breaking" ? "হ্যাঁ, এখনই চালাও" : note ? "ঠিক আছে, চলুক" : "হ্যাঁ, চালাও", callback_data: `ag:y:${a.id}` },
+      { text: a.kind === "caps" ? "না" : note ? "সম্প্রচার থেকে সরাও" : "না, আটকে রাখো", callback_data: `ag:n:${a.id}` }], [{ text: "অ্যাপে দেখুন", url: `${site(env)}/mybrief` }]]);
 }
 export async function answerAsk(env, id, yes, by = "") {
   const r = await env.DB.prepare("UPDATE agent_asks SET status=?, answered_at=?, answered_by=? WHERE id=? AND status='open'").bind(yes ? "yes" : "no", new Date().toISOString(), String(by).slice(0, 80), String(id)).run();
@@ -559,7 +571,8 @@ export async function answerAsk(env, id, yes, by = "") {
 // Each minute: questions held back by the hourly limit go out; a flagged story's question is
 // raised once more after the owner's wait (10 minutes for unconfirmed news, an hour otherwise).
 // Unanswered, a question lapses: a lead question in 30 minutes (the story stays major), the day's
-// limit question with the day, a flagged story's in six hours (it stays off air).
+// limit question with the day, a note in two hours (the story stays on air), a holding question
+// in six hours (the story stays off air).
 // Breaking news waiting for the owner: kept for an hour, then it lapses (the desk sees it).
 const BREAK_STALE = 60 * 60e3;
 let breakingSender = null;
@@ -581,14 +594,18 @@ async function askStep(env, cfg, nowMs) {
   const lapse = (why, where, ...b) => env.DB.prepare(`UPDATE agent_asks SET status='no', answered_at=?, answered_by=? WHERE status='open' AND json_extract(data,'$.same') IS NULL AND ${where}`).bind(iso, why, ...b).run().catch(() => {});
   await lapse("lapsed (no answer in 30 minutes: it stays a major story)", "kind='lead' AND at < ?", before(30));
   await lapse("lapsed (the day ended)", "kind='caps' AND ref<>?", `major:${istDay(nowMs)}`);
-  await lapse("lapsed (no answer in six hours: it stays off air)", `kind IN (${FLAG_KINDS.map(() => "?").join(",")}) AND at < ?`, ...FLAG_KINDS, before(360));
+  await lapse("lapsed (no answer in six hours: it stays off air)", `${HOLD_SQL} AND at < ?`, before(360));
+  await env.DB.prepare(`UPDATE agent_asks SET status='yes', answered_at=?, answered_by='lapsed (no objection in two hours: it stays on air)' WHERE status='open' AND json_extract(data,'$.same') IS NULL AND kind IN (${FLAG_KINDS.filter(k => !HOLD_KINDS.includes(k)).map(k => `'${k}'`).join(",")}) AND at < ?`)
+    .bind(iso, before(120)).run().catch(() => {});
   await syncSame(env, nowMs).catch(() => {});
+  // (the sheet's holds follow the questions: a lapse or a note releases nothing it should keep)
+  await settle(env, nowMs).catch(() => {});
   let room = ASKS_PER_HOUR - await sentLastHour(env, nowMs);
   const { results } = await env.DB.prepare("SELECT * FROM agent_asks WHERE status='open' AND alerts<2 AND json_extract(data,'$.same') IS NULL ORDER BY alerts, at LIMIT 10").all();
   for (const a of results) {
     if (a.alerts > 0) {
       // (one reminder, and only for a story held off air or a breaking)
-      if (!FLAG_KINDS.includes(a.kind) && a.kind !== "breaking") continue;
+      if (!HOLD_KINDS.includes(a.kind) && a.kind !== "breaking") continue;
       const wait = (["unconfirmed", "breaking"].includes(a.kind) ? cfg.wait.unconfirmed : cfg.wait.other) * 60e3;
       if (nowMs - Date.parse(a.alerted_at || a.at) < wait) continue;
     }
@@ -601,8 +618,8 @@ async function askStep(env, cfg, nowMs) {
 // Without AI too: a story about communal violence, or one that may name a victim or a minor,
 // goes to the owner first.
 const RULE_FLAGS = [
-  ["communal", /সাম্প্রদায়িক|দাঙ্গা|গোষ্ঠী\s*সংঘর্ষ|ধর্মীয়\s*উত্তেজনা|communal|riot/i, "সাম্প্রদায়িক হিংসার খবর। চার্টার অনুযায়ী আগে আপনার অনুমতি।"],
-  ["legal", /ধর্ষণ|নির্যাতিতা|নাবালক|নাবালিকা|পকসো|POCSO|rape|minor/i, "নির্যাতিতা বা নাবালকের পরিচয় প্রকাশের ঝুঁকি। আগে আপনার অনুমতি।"]
+  ["communal", /সাম্প্রদায়িক|দাঙ্গা|গোষ্ঠী\s*সংঘর্ষ|ধর্মীয়\s*উত্তেজনা|communal|riot/i, "সাম্প্রদায়িক হিংসার খবর। চার্টার অনুযায়ী আগে আপনার অনুমতি।"]
+  // (no rule for victims or minors: the wire desk never names them, so those stories air)
 ];
 async function rulesFlags(env, cfg, sheet, nowMs) {
   if (new Date(nowMs).getUTCMinutes() % 2) return;
@@ -659,7 +676,7 @@ The owner's sheet for now (it binds you, under the charter): tone ${TONE_EN[shee
 
 Tiers. lead: the 3 to 5 biggest stories of the day for a Bengal audience, at the top of every bulletin. major: 8 to 12 a day, important but not the top. brief: one headline line. skip: website only. A story that ABP Ananda and News18 Bangla both run, or run live, matters more in Bengal. Today so far: ${used.lead || 0} lead (limit ${cfg.caps.lead}), ${used.major || 0} major (limit ${cfg.caps.major}).
 
-Flags hold a story off air until the owner answers, so they are rare: most hours have none, and a wrong flag keeps real news off the channel. Flag only when airing the story could break the law or the charter, and say exactly what the risk is.
+This is a newsroom: verified news goes on air. A communal or unconfirmed flag holds a story off air until the owner answers; every other flag only tells the owner while the story airs. Flags are rare: most hours have none, and a wrong flag keeps real news off the channel or wastes the owner's time. Flag only when airing the story could break the law or the charter, and say exactly what the risk is.
 - legal: only when it may identify a victim of a sexual crime, a minor (victim or accused) or someone who died by suicide; or it comments on a case being tried in court (sub judice); or it states an unproven accusation as fact in our own voice. NOT legal: naming a person arrested, charged or named in an FIR; a death toll; the dead or injured in an accident, a fire or a disaster; DNA tests; a court's order.
 - communal: only violence or tension between religious communities, or a story that names a religious community as attacker or victim. NOT communal: a clash between political parties, an attack on a politician, a politician's name.
 - unconfirmed: only when the story itself rests on social media, a viral video, a rumour or an unnamed source. A story from one news agency is NOT unconfirmed.
@@ -825,7 +842,7 @@ async function rwPush(env, cfg, rw, nowMs) {
   const bar = cfg.match - 0.06;
   const cover = ours.filter(x => { const v = vecs.get(x.a.id); return v && !rwVecs.some(o => cos(o, v) >= bar); }).slice(0, 6).map(pick);
   // Stories held for the owner's answer: Raisina Wire's desk should wait on them too.
-  const holds = (await env.DB.prepare(`SELECT kind, title FROM agent_asks WHERE status IN ('open','no') AND kind IN (${FLAG_KINDS.map(() => "?").join(",")}) AND at>=datetime('now','-1 day') ORDER BY at DESC LIMIT 10`).bind(...FLAG_KINDS).all().catch(() => ({ results: [] }))).results.map(r => ({ kind: r.kind, title: r.title }));
+  const holds = (await env.DB.prepare(`SELECT kind, title FROM agent_asks WHERE ${HELD_WHERE} AND at>=datetime('now','-1 day') ORDER BY at DESC LIMIT 10`).all().catch(() => ({ results: [] }))).results.map(r => ({ kind: r.kind, title: r.title }));
   const ai = await get(env, "agent:ai", null);
   const plan = { at: new Date(nowMs).toISOString(), from: origin, note: ai && nowMs - Date.parse(ai.at) < 90 * 60e3 ? String(ai.note || "").slice(0, 600) : "", leads, cover, holds };
   const r = await fetch(`${cfg.rw.url}/api/agent/plan`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.RW_AGENT_TOKEN}`, "user-agent": "RashtrixAgent/1.0" }, body: JSON.stringify(plan), signal: AbortSignal.timeout(15000) });

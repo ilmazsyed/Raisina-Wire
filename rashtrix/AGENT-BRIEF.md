@@ -241,10 +241,13 @@ region only if the voice reserve is ever needed.
   +10, skip −15). The file-photo library (`agent_photos`). Video first: Rashtrix's own YouTube
   videos at :05 and :20 of each half-hour (Live Rundown adds), matched to the stories on air.
   Shift reports on Telegram at 08:00, 14:00, 20:00 and 23:00.
-- **Step 3**: the approval queue (`agent_asks`): flagged stories are held off air (bulletins,
-  headlines, AVOs) until the owner answers on Telegram, `/mybrief` or `/agent.html`; one reminder
-  at the owner's interval (10 minutes for unconfirmed news, 60 otherwise). Without AI, rules flag
-  communal violence and possible naming of victims or minors. Refined after the first week (the AI
+- **Step 3**: the approval queue (`agent_asks`). Verified news is never stopped: only a communal or
+  an unconfirmed flag (`HOLD_KINDS`) holds a story off air (bulletins, headlines, AVOs) until the
+  owner answers on Telegram, `/mybrief` or `/agent.html`, with one reminder at the owner's interval
+  (10 minutes for unconfirmed news, 60 for communal). Every other flag is a note: the story airs,
+  the owner is told ("অ্যামির নোট"), and a no takes it off air; with no answer in two hours it stays
+  on air. Without AI, rules flag communal violence (no rule for victims or minors: the wire desk
+  never names them). Refined after the first week (the AI
   raised 340 questions in six days, most of them wrong):
   - An AI flag stands only when the story's own words show the risk (`FLAG_SHOWS` in
     `src/agent.js`: sexual crime, minors, suicide, sub judice for legal; religion or community for
@@ -256,8 +259,8 @@ region only if the voice reserve is ever needed.
     only at 0.75 or more.
   - At most four question messages an hour on Telegram (a breaking always goes); the rest wait on
     `/mybrief` and go out as the hour allows.
-  - Questions lapse: a lead question in 30 minutes, the day's limit question with the day, a flagged
-    story's in six hours (it stays off air).
+  - Questions lapse: a lead question in 30 minutes, the day's limit question with the day, a note
+    in two hours (on air), a holding question in six hours (it stays off air).
   - Approve mode: one lead question at a time; the story airs as major while it waits, and the
     owner's yes makes it a lead. Autonomy: advise / approve
   / do (one setting for both channels). The kill switch: `/mybrief`, `/agent.html`, Companion

@@ -1335,6 +1335,8 @@ export default {
   "That breaking is over an hour old. It was not sent.": "यह ब्रेकिंग एक घंटे से पुरानी है। इसे भेजा नहीं गया।",
   "No": "नहीं",
   "No, keep it off": "नहीं, रोक कर रखें",
+  "Fine, it stays on air": "ठीक है, चलने दें",
+  "Take it off air": "प्रसारण से हटाएँ",
   "Thinking with": "सोच रहा है",
   "this month": "इस महीने",
   "Control room panel": "कंट्रोल रूम पैनल",
