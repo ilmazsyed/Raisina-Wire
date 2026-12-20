@@ -141,3 +141,9 @@ Names are recorded as they're said ("Raisina" as "Rayseena"): `SAY` in `src/anch
 and then backward (11.1 s), so the loop never jumps back to its first frame. Clips are made on that
 same loop frame for frame, so when a clip ends the player carries the resting face on from the frame
 the clip stopped at (`src/tvanchor.js`); when she starts speaking the clip blends in over 0.12 s.
+
+DefNet uses the same two voices: the Action "DefNet anchor voices" (`.github/workflows/defnet-voices.yml`,
+every 20 minutes) asks DefNet which lines it is waiting for, records them as Mary (Tara) and Thoma
+(Kabir) and sends them there, signed in with GitHub's own token, so DefNet keeps no key for it. DefNet
+takes them once its OnAir site has "Newsreader voices recorded by the newsroom's own GitHub Actions"
+ticked with this repository named.
