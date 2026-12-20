@@ -8,6 +8,9 @@ on:
       seconds:
         description: Seconds of the resting loop to prepare
         default: "8"
+      bf16:
+        description: Run the networks in bfloat16 on the CPU (1) or not (0)
+        default: "1"
   push:
     branches: [ai-anchor-real]
     paths: [video/anchor-real/**, .github/workflows/anchor-real-bench.yml]
@@ -42,7 +45,7 @@ jobs:
       - name: Speed test
         run: |
           lscpu | grep -E "Model name|^CPU\(s\)|Flags" | cut -c1-200
-          MUSETALK=~/rw-musetalk/MuseTalk python video/anchor-real/musetalk_anchor.py bench public/anchors/tara-idle.mp4 public/anchors/voice/12ed2f5cd16d25cdbef2.mp3 out ${{ inputs.seconds || '8' }}
+          RW_MT_BF16=${{ inputs.bf16 || '1' }} MUSETALK=~/rw-musetalk/MuseTalk python video/anchor-real/musetalk_anchor.py bench public/anchors/tara-idle.mp4 public/anchors/voice/12ed2f5cd16d25cdbef2.mp3 out ${{ inputs.seconds || '8' }}
           { echo '```json'; cat out/bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

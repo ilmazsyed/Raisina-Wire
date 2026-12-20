@@ -32,6 +32,9 @@ EXTRA_MARGIN = 10        # MuseTalk 1.5: the crop runs this many pixels below th
 BATCH = int(os.environ.get("RW_MT_BATCH", "8"))
 DEV = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 HALF = DEV.type == "cuda"
+# On CPU, RW_MT_BF16=1 runs the networks in bfloat16 (faster on CPUs with AVX-512 BF16, such as
+# GitHub's AMD EPYC runners; the face may come out very slightly softer).
+BF16 = DEV.type == "cpu" and os.environ.get("RW_MT_BF16") == "1"
 if DEV.type == "cpu": torch.set_num_threads(os.cpu_count() or 4)
 
 
@@ -61,6 +64,7 @@ def models():
     unet = UNet(unet_config=str(MT / "models/musetalkV15/musetalk.json"), model_path=str(MT / "models/musetalkV15/unet.pth"), use_float16=HALF, device=DEV)
     pe = PositionalEncoding(d_model=384).to(DEV)
     if HALF: pe = pe.half()
+    if BF16: unet.model.to(torch.bfloat16); vae.vae.to(torch.bfloat16); pe = pe.to(torch.bfloat16)
     return vae, unet, pe
 
 
@@ -185,7 +189,7 @@ def render(avatar, voice, out, hold=0, silent=False, tail=0.0):
     if enc.returncode: raise RuntimeError("ffmpeg couldn't write the clip")
     took = time.time() - t0
     return {"frames": n, "seconds_of_video": round(n / FPS, 2), "took": round(took, 1), "net": round(t_net, 1), "blend": round(t_blend, 1),
-            "fps": round(n / took, 2), "realtime_x": round(took / (n / FPS), 1), "device": DEV.type, "threads": torch.get_num_threads()}
+            "fps": round(n / took, 2), "realtime_x": round(took / (n / FPS), 1), "device": DEV.type, "threads": torch.get_num_threads(), "dtype": str(dtype)}
 
 
 def bench(idle, voice, outdir, seconds=8):
