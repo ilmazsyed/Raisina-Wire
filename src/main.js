@@ -1704,7 +1704,7 @@ function agentHTML(a) {
   const v = a.voice, open = (a.asks || []).filter(q => q.status === "open");
   const BR = { haiku: "Claude Haiku", mistral: "Mistral", rules: "Rules only (no AI)" };
   const asks = open.length ? `<div class="ag-asks"><h3 class="mb-sec">${t("Questions for you")} (${digits(String(open.length))})</h3>${open.map(q => `<div class="ag-held"><b>${esc(q.kindBn)}</b> ${bnTitle(q.title)}<small>${bnTitle(q.why)}</small>
-      <div class="mb-acts"><button type="button" data-ayes="${esc(q.id)}">${t(q.kind === "caps" ? "Yes, raise it" : q.kind === "breaking" ? "Yes, send it now" : "Yes, it may air")}</button><button type="button" data-ano="${esc(q.id)}">${t(q.kind === "caps" ? "No" : q.kind === "breaking" ? "No, don't send it" : "No, keep it off")}</button></div></div>`).join("")}</div>` : "";
+      <div class="mb-acts"><button type="button" data-ayes="${esc(q.id)}">${t(q.kind === "caps" ? "Yes, raise it" : q.kind === "breaking" ? "Yes, send it now" : q.note ? "Fine, it stays on air" : "Yes, it may air")}</button><button type="button" data-ano="${esc(q.id)}">${t(q.kind === "caps" ? "No" : q.kind === "breaking" ? "No, don't send it" : q.note ? "Take it off air" : "No, keep it off")}</button></div></div>`).join("")}</div>` : "";
   const brain = `<p class="muted">${t("Thinking with")}: <b data-no-tr>${esc(BR[a.brain?.now] || "")}</b>${a.cfg.brain === "haiku" ? ` · ${t("this month")} <span data-no-tr>$${(a.brain.usage.cost || 0).toFixed(2)} / $${a.cfg.budget}</span>` : ""} · <a href="/agent.html">${t("Control room panel")}</a></p>${a.ai?.note ? `<p class="ag-note">${bnTitle(a.ai.note)}</p>` : ""}`;
   return `<section class="mb-box ag">${head}${brain}${asks}
     <div class="ag-sheet"><h3>${bnTitle(a.slot.label)}</h3><p>${status}</p>

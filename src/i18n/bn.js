@@ -1389,6 +1389,8 @@ export default {
   "That breaking is over an hour old. It was not sent.": "ব্রেকিংটি এক ঘণ্টার বেশি পুরনো। সেটি পাঠানো হয়নি।",
   "No": "না",
   "No, keep it off": "না, আটকে রাখুন",
+  "Fine, it stays on air": "ঠিক আছে, চলুক",
+  "Take it off air": "সম্প্রচার থেকে সরান",
   "Thinking with": "ভাবছে",
   "this month": "এ মাসে",
   "Control room panel": "কন্ট্রোল রুমের প্যানেল",

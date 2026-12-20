@@ -42,9 +42,9 @@ function draw() {
 
   <div class="grid2">
   <section class="panel"><h2>Questions for you ${open.length ? `<span class="tag red">${open.length}</span>` : ""}</h2>
-    ${open.length ? open.map(a => `<div class="ag-ask"><div><span class="tag ${["caps", "lead"].includes(a.kind) ? "amber" : "red"}">${esc(a.kind)}</span> <b lang="bn">${esc(a.title)}</b></div><p lang="bn">${esc(a.why)}</p>
-      <small class="muted">${t(a.at)} · from ${esc(a.source)}${["caps", "lead"].includes(a.kind) ? "" : a.kind === "breaking" ? " · goes out the moment you say yes (an hour at most)" : " · held off air until you answer"}</small>
-      <div class="row"><button class="btn sm green" data-yes="${a.id}" type="button">${a.kind === "caps" ? "Yes, raise it" : a.kind === "breaking" ? "Yes, send it now" : "Yes, it may air"}</button><button class="btn sm red" data-no="${a.id}" type="button">${a.kind === "caps" ? "No" : a.kind === "breaking" ? "No, don't send it" : "No, keep it off"}</button></div></div>`).join("") : `<p class="muted">Nothing is waiting for you.</p>`}
+    ${open.length ? open.map(a => `<div class="ag-ask"><div><span class="tag ${["caps", "lead"].includes(a.kind) || a.note ? "amber" : "red"}">${esc(a.kind)}</span> <b lang="bn">${esc(a.title)}</b></div><p lang="bn">${esc(a.why)}</p>
+      <small class="muted">${t(a.at)} · from ${esc(a.source)}${["caps", "lead"].includes(a.kind) ? "" : a.kind === "breaking" ? " · goes out the moment you say yes (an hour at most)" : a.note ? " · on air now: say no to take it off" : " · held off air until you answer"}</small>
+      <div class="row"><button class="btn sm green" data-yes="${a.id}" type="button">${a.kind === "caps" ? "Yes, raise it" : a.kind === "breaking" ? "Yes, send it now" : a.note ? "Fine, it stays on air" : "Yes, it may air"}</button><button class="btn sm red" data-no="${a.id}" type="button">${a.kind === "caps" ? "No" : a.kind === "breaking" ? "No, don't send it" : a.note ? "Take it off air" : "No, keep it off"}</button></div></div>`).join("") : `<p class="muted">Nothing is waiting for you.</p>`}
     ${done.length ? `<details><summary>Answered today (${done.length})</summary>${done.map(a => `<div class="ag-li"><span class="tag ${a.status === "yes" ? "green" : "red"}">${a.status}</span> <span lang="bn">${esc(a.title)}</span> <small class="muted">${esc(a.kind)} · ${t(a.answeredAt)} · ${esc(a.answeredBy)}</small></div>`).join("")}</details>` : ""}
   </section>
 
