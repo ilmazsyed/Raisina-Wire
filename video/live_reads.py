@@ -22,7 +22,7 @@ def call(method, path, body=None, ctype=None):
     req = urllib.request.Request(SITE + path, data=body, method=method, headers={"authorization": f"Bearer {TOKEN}", "user-agent": "raisina-live-reads", **({"content-type": ctype} if ctype else {})})
     with urllib.request.urlopen(req, timeout=60) as r: return json.loads(r.read() or b"{}")
 
-todo = call("GET", "/api/admin/tv/voice-todo").get("todo", [])[:LIMIT]
+todo = [j for j in call("GET", "/api/admin/tv/voice-todo").get("todo", []) if j.get("engine") != "google"][:LIMIT]   # Google's voices: made by the Worker
 print(f"{len(todo)} lines to record")
 if not todo: sys.exit(0)
 k = None
