@@ -5,6 +5,7 @@
 import { ABOUT, LEGAL, LEGAL_ORDER, LEGAL_UPDATED } from "./legal.js";
 import { listPublished, getBySlug, textBlocks, storyPath, isPublic, tagSlug, WRITERS, writer } from "./store.js";
 import { readerIssue } from "./magazine.js";
+import { magCardPath } from "./ogcard.js";
 import { LANGS, localiseArticles, articleTranslations, localisePage } from "./translate.js";
 
 // Hindi and Bengali pages live under /hi/ and /bn/. Story and site pages are served in the
@@ -253,7 +254,7 @@ async function pageFor(path, url, env, o, lang = "en") {
     if (!is?.cover) return day ? { status: 404, title: `Issue not found · ${SITE}`, description: "", noindex: true, body: `<h1>Issue not found</h1><p><a href="/magazine">The latest issue</a></p>` }
       : { title: `Raisina Wire Magazine · ${SITE}`, description: "Raisina Wire, the daily magazine: one issue every morning in English, Hindi and Bengali.", body: "<h1>Raisina Wire Magazine</h1>" };
     const c = is.cover, href = `/magazine/${is.day}`;
-    return { title: `${c.line} · Raisina Wire Magazine, ${is.day}`, ogTitle: c.line, description: clip(c.sub || c.story.dek || c.story.title, 160), image: abs(o, c.image), canonicalPath: href,
+    return { title: `${c.line} · Raisina Wire Magazine, ${is.day}`, ogTitle: `${c.line} · Raisina Wire Magazine`, description: clip(c.sub || c.story.dek || c.story.title, 160), image: abs(o, c.image), shareCard: `${o}${magCardPath(is.day, lang)}`, canonicalPath: href,
       ld: [{ "@context": "https://schema.org", "@type": "PublicationIssue", issueNumber: String(is.number), datePublished: is.publishedAt, url: `${o}${href}`, name: c.line,
         isPartOf: { "@type": "Periodical", name: "Raisina Wire", publisher: organization(o) }, hasPart: [c.story, ...is.sections.flatMap(x => x.items)].map(x => ({ "@type": "NewsArticle", headline: clip(x.title, 110), url: `${o}${x.href}` })) }],
       body: `<h1>${esc(c.line)}</h1>${c.sub ? `<p>${esc(c.sub)}</p>` : ""}<p><a href="${c.story.href}">${esc(c.story.title)}</a></p>${is.sections.map(x => `<h2>${esc(x.title)}</h2><ul class="ssr-list">${x.items.map(i => `<li><a href="${i.href}">${esc(i.title)}</a></li>`).join("")}</ul>`).join("")}` };

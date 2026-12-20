@@ -10,6 +10,7 @@
 // site card, as a picture.
 import puppeteer from "@cloudflare/puppeteer";
 import { getBySlug, isPublic } from "./store.js";
+import { readerIssue } from "./magazine.js";
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // The desks in their colours (the brand kit).
@@ -61,8 +62,86 @@ ${photo ? `<img class="bg" src="${esc(photo)}" alt="">` : `<img class="sky" src=
 </div></body></html>`;
 }
 
+// The magazine's share card: the day's cover beside its cover line, the issue and three stories
+// inside, in the magazine's own look (src/magreader.js). One per issue and language, kept in
+// og_cards as "mag:<day>:<lang>".
+const MAG_UI = {
+  en: { mag: "The daily magazine", issue: "Issue", inside: "Inside", read: "Read the issue", font: "" },
+  hi: { mag: "दैनिक पत्रिका", issue: "अंक", inside: "अंदर", read: "अंक पढ़ें", font: "Noto+Serif+Devanagari:wght@600;800" },
+  bn: { mag: "দৈনিক পত্রিকা", issue: "সংখ্যা", inside: "ভেতরে", read: "সংখ্যাটি পড়ুন", font: "Noto+Serif+Bengali:wght@600;800" }
+};
+export const magCardPath = (day, lang = "en") => `/og/mag/${day}-${lang}.jpg`;
+export function magCardHTML(is, lang = "en") {
+  const ui = MAG_UI[lang] || MAG_UI.en, c = is.cover, line = String(c.line || ""), n = line.length;
+  const size = n < 22 ? 92 : n < 36 ? 78 : n < 56 ? 64 : 52, csize = n < 22 ? 58 : n < 36 ? 46 : 38;
+  const locale = { en: "en-IN", hi: "hi-IN", bn: "bn-IN" }[lang] || "en-IN";
+  let date = ""; try { date = new Date(`${is.day}T00:00:00+05:30`).toLocaleDateString(locale, { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" }); } catch { /* none */ }
+  const num = x => Number(x).toLocaleString(locale);
+  const w = line.trim().split(/\s+/), acc = w.length < 2 ? esc(line) : `${esc(w.slice(0, -1).join(" "))} <em>${esc(w[w.length - 1])}</em>`;
+  const serif = lang === "en" ? "'Bodoni Moda',Georgia,serif" : `'${lang === "hi" ? "Noto Serif Devanagari" : "Noto Serif Bengali"}',serif`;
+  const teasers = (c.teasers || []).slice(0, 3);
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,700;0,6..96,800;1,6..96,600&family=Manrope:wght@600;700;800&family=Newsreader:ital,opsz,wght@1,6..72,400${ui.font ? `&family=${ui.font}` : ""}&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1200px;height:630px;overflow:hidden;background:#0f0c0a}
+.c{position:relative;width:1200px;height:630px;overflow:hidden;color:#fff;font-family:Manrope,sans-serif;background:radial-gradient(900px 600px at 80% -10%,#3a2f28 0%,#1b1613 55%,#0f0c0a 100%)}
+.cv{position:absolute;left:58px;top:40px;width:412px;height:550px;overflow:hidden;background:radial-gradient(130% 90% at 80% 0%,#8a1424,#3d0911 46%,#140406);box-shadow:0 30px 60px -20px rgba(0,0,0,.9),0 0 0 1px rgba(220,194,138,.3);transform:rotate(-2.2deg)}
+.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:contrast(1.08) saturate(1.06) brightness(.94)}
+.cv::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,4,3,.75) 0%,rgba(6,4,3,0) 30%,rgba(6,4,3,0) 45%,rgba(6,4,3,.9) 85%)}
+.fr{position:absolute;inset:11px;border:1px solid rgba(220,194,138,.6);z-index:2}
+.mast{position:absolute;z-index:3;left:24px;right:24px;top:22px;text-align:center;font:800 44px/1 'Bodoni Moda',serif;letter-spacing:-.005em;white-space:nowrap;border-bottom:1px solid rgba(220,194,138,.7);padding-bottom:10px}
+.cl{position:absolute;z-index:3;left:26px;right:26px;bottom:34px;font:800 ${csize}px/.96 ${serif};text-wrap:balance}
+.cl em,h1 em{font-style:italic;font-weight:600;color:#dcc28a}
+${lang === "en" ? "" : ".cl em,h1 em{font-style:normal;font-weight:800}"}
+.r{position:absolute;left:540px;right:60px;top:56px;bottom:48px;display:flex;flex-direction:column}
+.k{display:flex;align-items:center;gap:16px;font:800 19px Manrope,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:#dcc28a}
+.k i{flex:1;height:1px;background:rgba(220,194,138,.5)}
+.m{margin-top:14px;font:800 52px/1 'Bodoni Moda',serif;letter-spacing:-.005em}
+.d{margin-top:10px;font:italic 400 24px Newsreader,serif;color:rgba(255,255,255,.8)}
+h1{margin-top:auto;font:800 ${size}px/1 ${serif};letter-spacing:-.012em;text-wrap:balance}
+.t{margin-top:22px;display:flex;flex-direction:column;gap:8px;border-top:2px solid #b8924a;padding-top:14px}
+.t div{display:flex;gap:14px;align-items:baseline;font:700 21px/1.25 Manrope,${serif};color:#f3e9da}
+.t b{font:700 20px 'Bodoni Moda',serif;color:#dcc28a;min-width:22px}
+.u{margin-top:20px;display:flex;justify-content:space-between;font:700 17px Manrope,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.65)}
+.u span:last-child{color:#fff;background:#9e1020;padding:8px 14px;letter-spacing:.12em}
+</style></head><body><div class="c">
+<div class="cv">${c.image ? `<img src="${esc(c.image)}" alt="">` : ""}<i class="fr"></i><div class="mast">RAISINA WIRE</div><div class="cl">${acc}</div></div>
+<div class="r"><div class="k">${esc(ui.mag)}<i></i>${esc(ui.issue)} ${esc(num(is.number))}</div><div class="m">Raisina Wire</div><div class="d">${esc(date)}</div>
+<h1>${acc}</h1>
+${teasers.length ? `<div class="t">${teasers.map((t, i) => `<div><b>${esc(num(i + 1))}</b><span>${esc(t)}</span></div>`).join("")}</div>` : ""}
+<div class="u"><span>raisinawire.calibrex.org</span><span>${esc(ui.read)} →</span></div></div>
+</div></body></html>`;
+}
+async function magRoute(url, env) {
+  const p = url.pathname.match(/^\/og\/magcard\/(\d{4}-\d{2}-\d{2})\/(en|hi|bn)$/);
+  if (p) {
+    const is = await readerIssue(env, { day: p[1], lang: p[2] }).catch(() => null);
+    if (!is?.cover) return new Response("Not found", { status: 404 });
+    return new Response(magCardHTML(is, p[2]), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  }
+  const j = url.pathname.match(/^\/og\/mag\/(\d{4}-\d{2}-\d{2})-(en|hi|bn)\.jpg$/);
+  if (!j) return null;
+  const [, day, lang] = j, key = `mag:${day}:${lang}`;
+  const jpeg = (bytes, age = 86400) => new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": `public, max-age=${age}` } });
+  const is = await readerIssue(env, { day, lang }).catch(() => null);
+  const row = await env.DB.prepare("SELECT img,title FROM og_cards WHERE slug=?").bind(key).first().catch(() => null);
+  if (row?.img && (!is || row.title === is.cover?.line)) return jpeg(new Uint8Array(row.img));
+  if (is?.cover && env.BROWSER && !await resting(env)) {
+    const made = await renderSlugs(env, url.origin, [{ slug: key, title: is.cover.line, path: `/og/magcard/${day}/${lang}` }]).catch(() => null);
+    if (made?.[0]) return jpeg(made[0]);
+  }
+  try {
+    if (is?.cover?.image) { const r = await fetch(new URL(is.cover.image, url.origin)); if (r.ok) return new Response(r.body, { headers: { "content-type": r.headers.get("content-type") || "image/jpeg", "cache-control": "public, max-age=600" } }); }
+  } catch { /* fall through */ }
+  const site = await env.ASSETS.fetch(new Request(new URL("/og-image.jpg", url.origin)));
+  return new Response(site.body, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=600" } });
+}
+
 // /og/card/<slug> (the page to photograph) and /og/<slug>.jpg (the picture).
 export async function ogRoute(url, env) {
+  if (url.pathname.startsWith("/og/mag")) return magRoute(url, env);
   const m = url.pathname.match(/^\/og\/card\/([^/]+)$/);
   if (m) {
     const a = await getBySlug(env, decodeURIComponent(m[1])).catch(() => null);
@@ -100,7 +179,7 @@ async function renderSlugs(env, origin, rows) {
     await page.setViewport({ width: 1200, height: 630, deviceScaleFactor: 1 });
     for (const r of rows) {
       try {
-        await page.goto(`${origin}/og/card/${encodeURIComponent(r.slug)}`, { waitUntil: "networkidle0", timeout: 20000 });
+        await page.goto(`${origin}${r.path || `/og/card/${encodeURIComponent(r.slug)}`}`, { waitUntil: "networkidle0", timeout: 20000 });
         await page.evaluate(() => document.fonts.ready);
         const shot = await page.screenshot({ type: "jpeg", quality: 84 });
         const bytes = shot instanceof Uint8Array ? shot : new Uint8Array(shot);

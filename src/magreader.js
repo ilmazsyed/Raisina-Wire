@@ -14,9 +14,9 @@ const num = n => Number(n).toLocaleString(LOCALE);
 export const masthead = (cls = "mz-mast") => `<svg class="${cls}" viewBox="0 54 1038 100" role="img" aria-label="Raisina Wire"><text x="0" y="150">RAISINA WIRE</text></svg>`;
 
 const UI = {
-  en: { contents: "Contents", cover: "Cover story", read: "Read the full story", photo: "Photograph", issue: "Issue", tagline: "The daily magazine of India and the world", past: "Past issues", page: "Page", of: "of", prev: "Previous page", next: "Next page", toc: "Contents", open: "Open the article", watch: "Watch Raisina TV", tvline: "The world. Decoded.", tvsub: "Live bulletins, explainers and the big picture, every hour.", colophon: "Raisina Wire is published every morning from New Delhi. Photographs are credited on each page.", inside: "Inside", stories: "stories", daily: "Daily · New Delhi", hint: "Turn the page with the arrows, the arrow keys or a swipe" },
-  hi: { contents: "विषय-सूची", cover: "आवरण कथा", read: "पूरी कहानी पढ़ें", photo: "फ़ोटो", issue: "अंक", tagline: "भारत और दुनिया की दैनिक पत्रिका", past: "पिछले अंक", page: "पृष्ठ", of: "/", prev: "पिछला पृष्ठ", next: "अगला पृष्ठ", toc: "विषय-सूची", open: "लेख खोलें", watch: "रायसीना टीवी देखें", tvline: "दुनिया, आसान भाषा में।", tvsub: "हर घंटे लाइव बुलेटिन, एक्सप्लेनर और पूरी तस्वीर।", colophon: "रायसीना वायर हर सुबह नई दिल्ली से प्रकाशित होता है। हर पृष्ठ पर फ़ोटो का श्रेय दिया गया है।", inside: "अंदर", stories: "ख़बरें", daily: "दैनिक · नई दिल्ली", hint: "तीर, तीर कुंजियों या स्वाइप से पन्ना पलटें" },
-  bn: { contents: "সূচিপত্র", cover: "প্রচ্ছদ কাহিনি", read: "পুরো খবর পড়ুন", photo: "ছবি", issue: "সংখ্যা", tagline: "ভারত ও বিশ্বের দৈনিক পত্রিকা", past: "আগের সংখ্যা", page: "পৃষ্ঠা", of: "/", prev: "আগের পৃষ্ঠা", next: "পরের পৃষ্ঠা", toc: "সূচিপত্র", open: "লেখাটি খুলুন", watch: "রাইসিনা টিভি দেখুন", tvline: "বিশ্ব, সহজ করে।", tvsub: "প্রতি ঘণ্টায় লাইভ বুলেটিন, ব্যাখ্যা ও পুরো ছবি।", colophon: "রাইসিনা ওয়্যার প্রতিদিন সকালে নয়াদিল্লি থেকে প্রকাশিত হয়। প্রতিটি পৃষ্ঠায় ছবির কৃতিত্ব দেওয়া আছে।", inside: "ভেতরে", stories: "খবর", daily: "দৈনিক · নয়াদিল্লি", hint: "তির, তির-চাবি বা সোয়াইপ করে পাতা ওল্টান" }
+  en: { contents: "Contents", cover: "Cover story", read: "Read the full story", photo: "Photograph", issue: "Issue", tagline: "The daily magazine of India and the world", past: "Past issues", page: "Page", of: "of", prev: "Previous page", next: "Next page", toc: "Contents", open: "Open the article", watch: "Watch Raisina TV", tvline: "The world. Decoded.", tvsub: "Live bulletins, explainers and the big picture, every hour.", colophon: "Raisina Wire is published every morning from New Delhi. Photographs are credited on each page.", inside: "Inside", stories: "stories", daily: "Daily · New Delhi", hint: "Turn the page with the arrows, the arrow keys or a swipe", share: "Share", shareNative: "Share…", sharePic: "Share the cover picture", copy: "Copy link", copied: "Link copied", shareTitle: "Share this issue" },
+  hi: { contents: "विषय-सूची", cover: "आवरण कथा", read: "पूरी कहानी पढ़ें", photo: "फ़ोटो", issue: "अंक", tagline: "भारत और दुनिया की दैनिक पत्रिका", past: "पिछले अंक", page: "पृष्ठ", of: "/", prev: "पिछला पृष्ठ", next: "अगला पृष्ठ", toc: "विषय-सूची", open: "लेख खोलें", watch: "रायसीना टीवी देखें", tvline: "दुनिया, आसान भाषा में।", tvsub: "हर घंटे लाइव बुलेटिन, एक्सप्लेनर और पूरी तस्वीर।", colophon: "रायसीना वायर हर सुबह नई दिल्ली से प्रकाशित होता है। हर पृष्ठ पर फ़ोटो का श्रेय दिया गया है।", inside: "अंदर", stories: "ख़बरें", daily: "दैनिक · नई दिल्ली", hint: "तीर, तीर कुंजियों या स्वाइप से पन्ना पलटें", share: "शेयर करें", shareNative: "शेयर करें…", sharePic: "आवरण की तस्वीर शेयर करें", copy: "लिंक कॉपी करें", copied: "लिंक कॉपी हो गया", shareTitle: "यह अंक शेयर करें" },
+  bn: { contents: "সূচিপত্র", cover: "প্রচ্ছদ কাহিনি", read: "পুরো খবর পড়ুন", photo: "ছবি", issue: "সংখ্যা", tagline: "ভারত ও বিশ্বের দৈনিক পত্রিকা", past: "আগের সংখ্যা", page: "পৃষ্ঠা", of: "/", prev: "আগের পৃষ্ঠা", next: "পরের পৃষ্ঠা", toc: "সূচিপত্র", open: "লেখাটি খুলুন", watch: "রাইসিনা টিভি দেখুন", tvline: "বিশ্ব, সহজ করে।", tvsub: "প্রতি ঘণ্টায় লাইভ বুলেটিন, ব্যাখ্যা ও পুরো ছবি।", colophon: "রাইসিনা ওয়্যার প্রতিদিন সকালে নয়াদিল্লি থেকে প্রকাশিত হয়। প্রতিটি পৃষ্ঠায় ছবির কৃতিত্ব দেওয়া আছে।", inside: "ভেতরে", stories: "খবর", daily: "দৈনিক · নয়াদিল্লি", hint: "তির, তির-চাবি বা সোয়াইপ করে পাতা ওল্টান", share: "শেয়ার করুন", shareNative: "শেয়ার করুন…", sharePic: "প্রচ্ছদের ছবি শেয়ার করুন", copy: "লিংক কপি করুন", copied: "লিংক কপি হয়েছে", shareTitle: "এই সংখ্যাটি শেয়ার করুন" }
 };
 
 const ledeHtml = (x, cls = "") => (x.lede || []).map((p, i) => `<p${i === 0 ? ` class="mz-first${cls}"` : ""}>${esc(p)}</p>`).join("") || (x.dek ? `<p class="mz-first${cls}">${esc(x.dek)}</p>` : "");
@@ -154,6 +154,55 @@ function fitPage(root) {
   }
 }
 
+// Sharing the issue: the phone's own share sheet (the link, or the cover card as a picture), the
+// main apps directly, or the link copied. Shared links show the issue's card (src/ogcard.js).
+const issueUrl = (is, lang) => `${location.origin}${withLang(`/magazine/${is.day}`, lang)}`;
+const shareText = is => `${is.cover.line}${is.cover.sub ? ` — ${is.cover.sub}` : ""}`;
+const ICONS = {
+  wa: '<path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/><path d="M8.8 8.6c.2-.5.5-.5.8-.5h.5c.2 0 .4 0 .5.4l.7 1.6c.1.2 0 .4-.1.6l-.4.5c-.1.1-.2.3 0 .5.4.7 1.3 1.6 2.1 2 .2.1.4.1.5 0l.5-.6c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5 0 .6-.4 1.6-1.6 1.7-1.3.1-3.5-.7-5.2-2.6-1.4-1.6-1.8-3.3-1.1-4.8z"/>',
+  x: '<path d="M4 4l16 16M20 4L4 20"/>', fb: '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v5h4v-5h3l1-4h-4V8z"/>',
+  in: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/>', tg: '<path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', pic: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', more: '<path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5"/>'
+};
+const ico = k => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+function shareMenu(is, ui, lang) {
+  const u = encodeURIComponent(issueUrl(is, lang)), t = encodeURIComponent(shareText(is));
+  const a = (k, label, href) => `<a role="menuitem" href="${esc(href)}" target="_blank" rel="noopener">${ico(k)}<span>${esc(label)}</span></a>`;
+  return `<span class="mz-share-card"><img src="/og/mag/${esc(is.day)}-${esc(lang)}.jpg" alt="" loading="lazy" data-hide-on-error></span>
+    <button type="button" role="menuitem" data-share="native" hidden>${ico("more")}<span>${esc(ui.shareNative)}</span></button>
+    <button type="button" role="menuitem" data-share="pic" hidden>${ico("pic")}<span>${esc(ui.sharePic)}</span></button>
+    ${a("wa", "WhatsApp", `https://wa.me/?text=${t}%20${u}`)}${a("x", "X", `https://twitter.com/intent/tweet?text=${t}&url=${u}`)}${a("fb", "Facebook", `https://www.facebook.com/sharer/sharer.php?u=${u}`)}${a("in", "LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${u}`)}${a("tg", "Telegram", `https://t.me/share/url?url=${u}&text=${t}`)}
+    <button type="button" role="menuitem" data-share="copy">${ico("link")}<span>${esc(ui.copy)}</span></button>`;
+}
+function wireShare(host, is, ui, lang) {
+  const btn = host.querySelector(".mz-sharebtn"), menu = host.querySelector(".mz-share");
+  if (!btn || !menu) return;
+  const url = issueUrl(is, lang), title = `${is.cover.line} · Raisina Wire`, card = `/og/mag/${is.day}-${lang}.jpg`;
+  const nat = menu.querySelector('[data-share="native"]'), picB = menu.querySelector('[data-share="pic"]');
+  if (navigator.share) nat.hidden = false;
+  if (navigator.canShare) { try { if (navigator.canShare({ files: [new File([new Blob(["x"], { type: "image/jpeg" })], "c.jpg", { type: "image/jpeg" })] })) picB.hidden = false; } catch { /* no files */ } }
+  const open = v => { menu.hidden = !v; btn.setAttribute("aria-expanded", String(v)); };
+  btn.addEventListener("click", e => { e.stopPropagation(); open(menu.hidden); });
+  document.addEventListener("click", e => { if (!menu.hidden && !menu.contains(e.target)) open(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) { open(false); btn.focus(); } });
+  menu.addEventListener("click", async e => {
+    const b = e.target.closest("[data-share]");
+    if (!b) { if (e.target.closest("a")) open(false); return; }
+    try {
+      if (b.dataset.share === "native") await navigator.share({ title, text: shareText(is), url });
+      else if (b.dataset.share === "pic") {
+        const blob = await (await fetch(card)).blob();
+        await navigator.share({ files: [new File([blob], `raisina-wire-${is.day}.jpg`, { type: blob.type || "image/jpeg" })], title, text: `${shareText(is)}\n${url}` });
+      } else if (b.dataset.share === "copy") {
+        await navigator.clipboard.writeText(url);
+        const s = b.querySelector("span"), was = s.textContent; s.textContent = ui.copied; setTimeout(() => { s.textContent = was; }, 1800);
+        return;
+      }
+    } catch { /* cancelled */ }
+    open(false);
+  });
+}
+
 // The reader. `host` is emptied and filled; returns nothing. Leaves when the page changes.
 export function mountMagazine(host, is, issues, { lang = "en", date }) {
   const ui = UI[lang] || UI.en, P = buildPages(is, issues, ui, date, lang), N = P.length;
@@ -164,7 +213,10 @@ export function mountMagazine(host, is, issues, { lang = "en", date }) {
       <div class="mz-book" aria-roledescription="magazine" aria-label="Raisina Wire, ${esc(date)}"><div class="mz-slot mz-sl"></div><div class="mz-slot mz-sr"></div></div>
       <button type="button" class="mz-nav mz-next" aria-label="${esc(ui.next)}"><span aria-hidden="true">›</span></button>
     </div>
-    <div class="mz-bar"><button type="button" class="mz-tocbtn" data-go="1">${esc(ui.toc)}</button><span class="mz-count" aria-live="polite"></span><span class="mz-hint">${esc(ui.hint)}</span></div>`;
+    <div class="mz-bar"><button type="button" class="mz-tocbtn" data-go="1">${esc(ui.toc)}</button><span class="mz-count" aria-live="polite"></span><span class="mz-hint">${esc(ui.hint)}</span>
+      <span class="mz-sharewrap"><button type="button" class="mz-tocbtn mz-sharebtn" aria-haspopup="true" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7h16v-7M12 3v12M7 8l5-5 5 5"/></svg> ${esc(ui.share)}</button>
+      <span class="mz-share" role="menu" aria-label="${esc(ui.shareTitle)}" hidden>${shareMenu(is, ui, lang)}</span></span></div>`;
+  wireShare(host, is, ui, lang);
   const book = host.querySelector(".mz-book"); book.classList.add(`mz-lang-${lang}`); const L = host.querySelector(".mz-sl"), R = host.querySelector(".mz-sr"), count = host.querySelector(".mz-count");
   const prevB = host.querySelector(".mz-prev"), nextB = host.querySelector(".mz-next");
   let cur = Math.min(N - 1, Math.max(0, Number((location.hash.match(/^#p(\d+)$/) || [])[1] || 1) - 1)), busy = false;

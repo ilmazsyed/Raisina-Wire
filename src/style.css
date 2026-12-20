@@ -2181,6 +2181,17 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
 .mz-tocbtn:hover{background:var(--gold);color:#160f0a}
 .mz-count{font:italic 500 15px "Newsreader",Georgia,serif;color:#efe4d3}
 .mz-hint{opacity:.6;font-size:12px}
+.mz-sharewrap{position:relative}
+.mz-sharebtn{display:inline-flex;align-items:center;gap:7px;background:var(--gold);color:#160f0a;border-color:var(--gold)}
+.mz-sharebtn:hover{background:var(--gold-2)}
+.mz-share{position:absolute;z-index:30;right:0;bottom:calc(100% + 10px);width:290px;display:flex;flex-direction:column;padding:8px;border-radius:14px;background:#1a1512;border:1px solid rgba(220,194,138,.35);box-shadow:0 24px 50px -10px rgba(0,0,0,.8)}
+.mz-share[hidden]{display:none}
+.mz-share-card{display:block;margin-bottom:6px;border-radius:8px;overflow:hidden;aspect-ratio:1200/630;background:#2a211c}
+.mz-share-card img{display:block;width:100%;height:100%;object-fit:cover}
+.mz-share a,.mz-share button{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;font:600 14px "Manrope",system-ui,sans-serif;color:#f3e9da}
+.mz-share a:hover,.mz-share button:hover,.mz-share a:focus-visible,.mz-share button:focus-visible{background:rgba(220,194,138,.14);color:#fff}
+.mz-share [hidden]{display:none}
+.mz-share svg{flex:none;color:var(--gold-2)}
 /* The nameplate */
 .mz-mast,.mz-mini-mast,.mag-mini-mast,.hx-mag-mast{display:block;width:100%;height:auto;overflow:visible}
 .mz-mast text,.mz-mini-mast text,.mag-mini-mast text,.hx-mag-mast text{font:700 136px var(--didone,"Bodoni Moda",Georgia,serif);fill:currentColor;letter-spacing:0}
@@ -2360,6 +2371,7 @@ body.tvmode .ticker,body.tvmode header,body.tvmode .nav-dock,body.tvmode .site-f
   .mz-book{--pw:min(calc(100vw - 24px),600px)}
   .mz-bar{margin-top:18px;min-height:42px;padding:0 70px}
   .mz-hint{display:none}
+  .mz-share{position:fixed;left:12px;right:12px;bottom:12px;width:auto}
 }
 /* Past issues, under the reader */
 .mag-past{padding-top:8px;padding-bottom:8px;color:#f3e9da}
