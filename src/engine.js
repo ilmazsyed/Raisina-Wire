@@ -15,6 +15,7 @@
 // On-air graphics are in Bengali whatever the reader's language.
 import "./tv.css";
 import { LAYOUTS } from "./scenes.js";
+import { fbVideo } from "./fbvideo.js";
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bnDigits = s => String(s).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
@@ -954,7 +955,16 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       // (cannot play: an error, or no movement for eight seconds)
       slot.dead = () => src.kind === "clip" && !v.ended && (clipErr || Date.now() - Math.max(clipMoved, clipT0, st.breakUntil || 0, st.backAt || 0) > 8000);
     } else if (src.kind === "fb" && src.url) {   // a Facebook live video, through Facebook's player
-      el.innerHTML = `<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(src.url)}&show_text=false&autoplay=true&mute=${mute() ? 1 : 0}&width=1280" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title=""></iframe><div class="tvp-shield"></div>`;
+      // (Facebook's own player: its plain embed always plays muted, so the live had no sound)
+      // Where the browser allows its sound only from a tap on the video itself, the cover is lifted
+      // so the tap reaches Facebook's player, with a line saying so.
+      el.innerHTML = `<div class="tvp-shield"></div>`;
+      const tapHere = () => { if (!st.alive || !el.isConnected || !isMain || output) return; el.classList.add("tap-play"); el.querySelector(".tvs-hint")?.remove(); el.insertAdjacentHTML("beforeend", `<span class="tvs-hint">${mode === "app" ? "🔊 শব্দ শুনতে ভিডিওতে একবার ট্যাপ করুন" : "🔊 Tap the video once for its sound"}</span>`); };
+      const tapped = () => { el.classList.remove("tap-play"); el.querySelector(".tvs-hint")?.remove(); };
+      const fb = fbVideo(el, src.url, { muted: mute(), onBlocked: tapHere, onTapped: tapped });
+      slot.setMuted = m => fb.setMuted(m || !isMain);
+      slot.play = () => fb.play();
+      slot.destroy = () => fb.destroy();
     } else if (src.kind === "vdo" && src.url) {
       el.innerHTML = `<iframe src="${esc(src.url)}" allow="autoplay; camera; microphone; fullscreen" title=""></iframe><div class="tvp-shield"></div>${src.name ? `<span class="tvs-name"><b>${esc(src.name)}</b></span>` : ""}`;
     } else if (src.kind === "image" && src.url) {

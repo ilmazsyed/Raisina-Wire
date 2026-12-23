@@ -12,6 +12,7 @@ import { mountTV } from "./engine.js";
 import { digits } from "./i18n.js";
 import { libraryPicker } from "./libpick.js";
 import { avoWindow } from "./pcrsrc.js";
+import { fbVideo } from "./fbvideo.js";
 
 const S = { d: null, sets: [], dirty: false, mon: {}, listen: {}, pv: null, sound: false };
 const CH = { h: "Rashtrix TV", v: "Rashtrix Shorts" };
@@ -35,17 +36,31 @@ const frameSrc = (p, sound) => p.kind === "yt"
 // ---- the preview ----
 function drawPreview() {
   const host = $("#lfPv"), p = S.pv;
+  // A Facebook preview is drawn with Facebook's own player, which can be unmuted (its plain embed
+  // always plays muted); Check the audio unmutes it in place, so it keeps playing.
+  // (moving its frame would reload it, so only the controls under it are drawn again)
+  const keepFb = !!(p && p.kind === "fb" && S.fb && S.fbFor === p && host.querySelector(".lf-frame"));
+  if (!keepFb && S.fb) { S.fb.destroy(); S.fb = null; S.fbFor = null; }
   if (!p) { host.innerHTML = `<div class="lf-empty">Paste a live link above and press Preview, or press Preview on a live below.</div>`; return; }
   const saved = p.srcId ? (S.d?.lives || []).find(x => x.id === p.srcId) : null;
-  host.innerHTML = `<div class="lf-frame"><iframe src="${esc(frameSrc(p, S.sound))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Preview"></iframe></div>
-    <div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
+  const ctl = `<div class="row" style="flex-wrap:wrap;gap:8px;align-items:center">
       <span class="tag ${p.kind === "fb" ? "" : "red"}">${p.kind === "fb" ? "FACEBOOK" : "YOUTUBE"}</span><b data-no-tr style="flex:1;min-width:160px">${esc(p.title || p.id || p.url)}</b>
       <button class="btn sm ${S.sound ? "green" : ""}" type="button" id="lfSound">${S.sound ? "🔊 Sound on: listening" : "🔇 Check the audio"}</button>
       ${saved ? (saved.on_air ? `<button class="btn sm" type="button" data-air="${esc(saved.id)}" data-v="0">Back to the running order</button>` : `<button class="btn sm red" type="button" data-air="${esc(saved.id)}" data-v="1">Cut to this live</button>`)
         : `<select id="lfPvCh"><option value="h">Rashtrix TV</option><option value="v">Rashtrix Shorts</option></select><button class="btn sm" type="button" id="lfPvAdd">Add</button><button class="btn sm red" type="button" id="lfPvCut">Add and cut live</button>`}
       <button class="btn sm" type="button" id="lfPvX">Close</button></div>
-    <p class="muted" style="margin:0">${S.sound ? "Listen for a few seconds. If there is no sound, the live has none or has not started yet." : "The preview plays muted. Press Check the audio to hear it before you cut to it."}</p>`;
-  $("#lfSound").onclick = () => { S.sound = !S.sound; drawPreview(); };
+    <p class="muted" style="margin:0" id="lfPvNote">${S.sound ? "Listen for a few seconds. If there is no sound, the live has none or has not started yet." : "The preview plays muted. Press Check the audio to hear it before you cut to it."}</p>`;
+  if (keepFb) $("#lfPvCtl").innerHTML = ctl;
+  else host.innerHTML = `<div class="lf-frame">${p.kind === "fb" ? "" : `<iframe src="${esc(frameSrc(p, S.sound))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Preview"></iframe>`}</div><div id="lfPvCtl" style="display:contents">${ctl}</div>`;
+  if (p.kind === "fb" && !keepFb) {
+    // (in a browser, Facebook gives its sound only after a tap on the video itself)
+    const note = t => { const n = $("#lfPvNote"); if (n) n.textContent = t; };
+    S.fb = fbVideo(host.querySelector(".lf-frame"), p.url, { muted: !S.sound,
+      onBlocked: () => note("Facebook gives its sound only after a tap on the video: tap the video once to hear it. On air (OBS) it plays with its sound."),
+      onTapped: () => note("Listen for a few seconds. If there is no sound, the live has none or has not started yet.") });
+    S.fbFor = p;
+  }
+  $("#lfSound").onclick = () => { S.sound = !S.sound; S.fb?.setMuted(!S.sound); drawPreview(); };
   $("#lfPvX").onclick = () => { S.pv = null; S.sound = false; drawPreview(); };
   $("#lfPvAdd")?.addEventListener("click", () => addLive(p.link, $("#lfPvCh").value, p.title, false));
   $("#lfPvCut")?.addEventListener("click", () => addLive(p.link, $("#lfPvCh").value, p.title, true));

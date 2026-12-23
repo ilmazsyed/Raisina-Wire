@@ -2265,3 +2265,6 @@ html.tvp-fs-lock,html.tvp-fs-lock body{overflow:hidden}
 .sp-mbox{flex:1;min-height:0;position:relative;border-radius:14px;overflow:hidden;background:#000;margin:0 26px 26px}
 .sp-mbox video,.sp-mbox iframe,.sp-mbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border:0;display:block}
 .sp-mbox iframe{pointer-events:none}
+/* Facebook's player (fbvideo.js) fills its slot; Facebook sizes its own box in pixels */
+.fbv,.fbv .fb-video,.fbv .fb-video>span{position:absolute!important;inset:0;width:100%!important;height:100%!important;background:#000}
+.fbv iframe{position:absolute;inset:0;width:100%!important;height:100%!important;border:0}
