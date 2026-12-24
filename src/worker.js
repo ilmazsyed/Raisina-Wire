@@ -487,8 +487,11 @@ async function tvLines(env) {
 async function tvLinesTodo(env) {
   await loadDeskIntros(env);
   const have = await tvLines(env), todo = [];
+  // A real person's lines wait until their voice sample is in the private store (anchors/REAL-ANCHOR.md),
+  // so the voice Action isn't started for lines it can't record.
+  const refs = new Set((await env.DB.prepare("SELECT anchor FROM anchor_refs").all().catch(() => ({ results: [] }))).results.map(r => r.anchor));
   for (const k of Object.keys(ANCHORS)) {
-    if (engineOf(k) !== "chatterbox") continue;
+    if (engineOf(k) !== "chatterbox" || (ANCHORS[k].privateRef && !refs.has(k))) continue;
     for (const t of allLines(k)) { const id = await lineId(k, t); if (!VOICED.has(id) && !have.has(id)) todo.push({ id, anchor: k, text: t, say: spoken(t), engine: "chatterbox", kokoro: ANCHORS[k].kokoro, ref: refOf(k) }); }
   }
   return todo;
