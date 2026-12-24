@@ -821,6 +821,51 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     try { y.player.mute(); y.player.loadVideoById({ videoId: want.id, startSeconds: Math.floor(want.at || 0) }); } catch { y.pre = null; y.preloading = false; }
   }
   const ytPos = id => { try { return st.nowYt?.id === id ? st.yt?.player?.getCurrentTime?.() || 0 : 0; } catch { return 0; } };
+  // An uploaded clip that must not stop (the AVO's full picture, a clip among its pictures, an
+  // explainer's clip): if it stands still while it should play, it is told to play; still stuck,
+  // it is loaded again at the same moment (from a fresh address every other time); stuck twice at
+  // the same moment, it steps a second past it; an error loads it again at once. Refused sound, it
+  // goes on muted. Several clips play one after another. It stops watching when it leaves the screen.
+  function guardVid(v, { list = [v.currentSrc || v.src], at = 0 } = {}) {
+    if (!v || v.dataset.g) return; v.dataset.g = "1";
+    let i = 0, last = -1, still = Date.now(), tries = 0, stuckAt = -1, stuckN = 0;
+    const base = () => list[i % list.length];
+    const go = () => { const p = v.play(); if (p?.catch) p.catch(() => { if (!v.muted) { v.muted = true; v.play().catch(() => {}); } }); };
+    // (the last frame stays on screen over a reload, until the picture moves again)
+    const hold = () => {
+      if (v.readyState < 2 || !v.videoWidth || v.parentElement?.querySelector(":scope > .tvs-hold")) return;
+      try {
+        const cv = document.createElement("canvas"); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext("2d").drawImage(v, 0, 0);
+        cv.className = "tvs-hold"; cv.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${getComputedStyle(v).objectFit || "cover"};pointer-events:none`; v.after(cv);
+        const from = v.currentTime, off = () => { if (!v.isConnected || (!v.paused && v.readyState >= 3 && Math.abs(v.currentTime - from) > 0.2)) { cv.remove(); v.removeEventListener("timeupdate", off); } };
+        v.addEventListener("timeupdate", off); setTimeout(() => cv.remove(), 30000);
+      } catch { /* none */ }
+    };
+    const load = (t, fresh) => {
+      hold();
+      const u = base(); v.src = fresh ? `${u}${u.includes("?") ? "&" : "?"}r=${Date.now()}` : u;
+      if (t > 0.3) v.addEventListener("loadedmetadata", () => { try { v.currentTime = Math.min(t, Math.max(0, (v.duration || t + 1) - 0.4)); } catch { /* none */ } }, { once: true });
+      go();
+    };
+    if (at > 0.5) v.addEventListener("loadedmetadata", () => { try { const d = v.duration || 0; v.currentTime = d ? at % d : at; } catch { /* none */ } }, { once: true });
+    if (list.length > 1) { v.loop = false; v.addEventListener("ended", () => { i++; last = -1; still = Date.now(); load(0, false); }); }
+    v.addEventListener("error", () => { if (!v.isConnected) return; setTimeout(() => { if (v.isConnected) { tries++; load(Math.max(0, last), tries % 2 === 0); } }, 800); });
+    go();
+    const wd = setInterval(() => {
+      if (!v.isConnected || !st.alive) { clearInterval(wd); return; }
+      if (document.hidden || Date.now() < (st.breakUntil || 0)) { still = Date.now(); return; }
+      const t = v.currentTime;
+      if (t !== last && !(v.paused && !v.ended)) { last = t; still = Date.now(); tries = 0; return; }
+      if (v.ended && !v.loop && list.length < 2) return;
+      const for_ = Date.now() - still;
+      if (for_ > 2500 && tries === 0) { tries = 1; go(); return; }
+      if (for_ > 5000 + tries * 2000) {
+        tries++; still = Date.now();
+        if (Math.abs(t - stuckAt) < 0.5) stuckN++; else { stuckAt = t; stuckN = 1; }
+        load(stuckN >= 2 ? t + 1 : t, tries % 2 === 0);
+      }
+    }, 1000);
+  }
   function makeSource(el, src, offset, isMain, solo) {
     const slot = { el, src, destroy() {}, setMuted() {}, stalled: () => false };
     const mute = () => st.muted || !isMain;
@@ -1010,9 +1055,16 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   const AVO_VIS_MAX = 45, PHONE_WIPE = 1.2;
   // (a full-length video: as long as it is, at most 45 seconds, and, muted under the reading, at
   //  least as long as the reading; a length set on the desk: never shorter than the reading)
+  // Clips uploaded to an AVO story (its videos) are its picture for the whole reading: played
+  // muted under it, one after another, from start to end, the headline and the story's lines over
+  // them (the full-video look). They were shown only as one or two short slides among the motion
+  // graphics, each a new player starting from nothing, so a clip seemed not to play at all.
+  // (the story keeps its length: as long as its reading, or the length set on the desk)
+  const clipVids = x => (x?.videos || []).filter(v => v && v.kind !== "yt" && v.url);
+  const withClips = x => { if (!x || x.full?.url || x.ex) return x; const c = clipVids(x); return c.length ? { ...x, full: { kind: "file", url: c[0].url, list: c.map(v => v.url), sound: false, auto: true } } : x; };
   const storyLen = x => {
     const v = avoVoiceLen(x), voiced = Number(x?.secs) > 0;
-    if (x?.full?.url) return Math.min(AVO_VIS_MAX, x.full.sound ? Number(x.full.secs) || 30 : Math.max(Number(x.full.secs) || 30, v));
+    if (x?.full?.url && !x.full.auto) return Math.min(AVO_VIS_MAX, x.full.sound ? Number(x.full.secs) || 30 : Math.max(Number(x.full.secs) || 30, v));
     if (x?.len) return Math.min(AVO_VIS_MAX, Math.max(x.len, voiced ? v : 0));
     return Math.min(AVO_VIS_MAX, v);
   };
@@ -1964,7 +2016,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       if ((now() - (sc.startAt || now())) / 1000 < 2) playLink(`seg:${name}`, el);
       st.resumeVoice = () => { if (el.isConnected && shownI >= 0) say(items[shownI]); };
     } else if (g.kind === "avo") {   // the AVO Breaking Engine: each story 30 seconds, read over its pictures
-      const list = (g.stories || []).filter(Boolean), at0 = sc.startAt || now();
+      const list = (g.stories || []).filter(Boolean).map(withClips), at0 = sc.startAt || now();
       // Every byte plays in full: the block's clock (lag) stops while a byte loads and while it runs
       // past its planned length, and jumps on when it ends early.
       let lag = 0, lastTick = Date.now();
@@ -2203,24 +2255,37 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
             try { if (fv.ended || fv.currentTime > 0.2) fv.currentTime = 0; } catch { /* none */ }
             const box = el.querySelector(".avo-byte"), start = () => { const pr = fv.play(); if (pr?.catch) pr.catch(() => { fv.muted = true; fv.play().catch(() => {}); }); };
             start();
-            let lastT = -1, moved = 0, since = Date.now(), tries = 0;
+            let lastT = -1, moved = 0, since = Date.now(), tries = 0, good = 0, reloads = 0, reloading = false, backAt = -1, stuckN = 0;
+            // A byte that stops is loaded again at the place it had reached (a fresh copy every other
+            // time) and started there, never from the top; loaded and stuck at the same place twice,
+            // a second past it. (A load that fails, the network being down, is tried again at once and
+            // does not count: the byte goes on from where it was when the network is back.)
+            const reload = () => {
+              if (reloading || !el.isConnected || st.byteKey !== bkey || run.ended) return; reloading = true; reloads++;
+              const t = good + (stuckN >= 2 ? 1 : 0);
+              const back = () => { reloading = false; if (Math.abs(good - backAt) < 0.5) stuckN++; else { backAt = good; stuckN = 1; } try { if (t > 0.3) fv.currentTime = t; } catch { /* none */ } start(); };
+              fv.addEventListener("loadedmetadata", back, { once: true });
+              setTimeout(() => { if (reloading) { reloading = false; start(); } }, 6000);
+              try { fv.src = reloads % 2 ? `${b.url}${b.url.includes("?") ? "&" : "?"}r=${Date.now() % 1e6}` : b.url; fv.load(); } catch { reloading = false; }
+            };
+            fv.addEventListener("error", () => { if (!run.ended && st.byteKey === bkey) { reloading = false; setTimeout(reload, 600); } });
             const wd = setInterval(() => {
               if (!el.isConnected || st.byteKey !== bkey || run.ended) { clearInterval(wd); return; }
               if (Date.now() < (st.breakUntil || 0) || document.hidden) { since = Date.now(); return; }
               if (fv.currentTime > lastT + 0.02 && !fv.paused) {
-                lastT = fv.currentTime; moved = Date.now(); since = 0; run.started = true;
+                if (fv.currentTime > good + 1) reloads = 0; lastT = fv.currentTime; good = fv.currentTime; moved = Date.now(); since = 0; run.started = true;
                 if (!playing) { playing = true; lift(); } box?.classList.remove("wait"); return;
               }
               since ||= Date.now(); const stuck = Date.now() - since;
               if (stuck > 400) box?.classList.add("wait");
-              if (stuck > 1500 && tries < 4 && stuck > 1500 * (tries + 1)) { tries++; if (tries >= 2) fv.muted = true; start(); }
-              // never started in 8 s, or stalled for 6 s: the byte gives way (the story carries on)
-              if ((!moved && stuck > 8000) || (moved && stuck > 6000)) { run.started = true; run.ended = true; over(); lift(); clearInterval(wd); }
+              if (!reloading && stuck > 1500 * (tries + 1)) { tries++; if (tries === 2 && !output) fv.muted = true; if (tries >= 3) reload(); else start(); }
+              // never started in 15 s, or stuck for 14 s after reloads: the byte gives way (the story carries on)
+              if ((!moved && stuck > 15000) || (moved && stuck > 14000)) { run.started = true; run.ended = true; over(); lift(); clearInterval(wd); }
             }, 250);
           }
           // (a finished byte rests on the studio picture, never on its last frame or a black screen)
           const over = () => { const bx = el.querySelector(".avo-byte"); if (bx) bx.classList.add("over"); };
-          if (fv) { fv.addEventListener("playing", () => { run.started = true; }); fv.addEventListener("ended", () => { run.ended = true; over(); }); fv.addEventListener("error", () => { run.started = true; run.ended = true; over(); }); }
+          if (fv) { fv.addEventListener("playing", () => { run.started = true; }); fv.addEventListener("ended", () => { run.ended = true; over(); }); }
           const f = el.querySelector("iframe.byte-yt"); if (!f) return;
           const box = el.querySelector(".avo-byte"), cmd = (func, args = []) => { try { f.contentWindow.postMessage(JSON.stringify({ event: "command", func, args, id: bkey, channel: "widget" }), "*"); } catch { /* fine */ } };
           let heard = false, state = -1, showT = 0, nudged = 0;
@@ -2317,7 +2382,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
         if (f.sound) { st.bed?.(); st.bed = null; } else if (!st.bed) startBed(st.current?.scene);
         const off = Math.max(0, t);
         const media = f.kind === "yt" ? `<iframe class="fv-yt" src="https://www.youtube.com/embed/${esc(f.id)}?autoplay=1&mute=${sound ? 0 : 1}&start=${Math.floor(off)}&controls=0&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&disablekb=1&loop=1&playlist=${esc(f.id)}" allow="autoplay; encrypted-media" title=""></iframe>`
-          : `<video class="fv-vid" src="${esc(f.url)}" autoplay playsinline ${sound ? "" : "muted"} ${f.sound ? "" : "loop"} preload="auto"></video>`;
+          : `<video class="fv-vid" src="${esc(f.url)}" autoplay playsinline ${sound ? "" : "muted"} ${f.sound || (f.list || []).length > 1 ? "" : "loop"} preload="auto"></video>`;
         el.innerHTML = `<div class="avo-full${V}"><div class="fv-media">${media}</div><i class="fv-shade"></i>
           <div class="fv-top"><span class="fv-tag"><i class="lt-pulse"></i>${calm(x) ? "NEWS" : "RIGHT NOW"}</span><span class="fv-desk">${esc(deskOf(x))}</span></div>
           <h2 class="fv-title">${String(x.title || "").split(/\s+/).map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(" ")}</h2>
@@ -2325,7 +2390,10 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
           <div class="fv-prog"><i></i></div>
           <div class="avo-steps">${list.map((_, j) => `<i class="${j < k ? "done" : j === k ? "on" : ""}" style="--d:${lens[j]}s"></i>`).join("")}</div></div>`;
         const vid = el.querySelector("video.fv-vid");
-        if (vid) { vid.addEventListener("loadedmetadata", () => { try { if (off > 0.5) vid.currentTime = Math.min(off, Math.max(0, vid.duration - 0.3)); } catch { /* none */ } }, { once: true }); const pr = vid.play(); if (pr?.catch) pr.catch(() => { vid.muted = true; vid.play().catch(() => {}); }); }
+        // (with its own sound it plays once from where it should be; muted, it loops; either way
+        //  it is watched so it never stands still)
+        if (vid && f.sound) vid.addEventListener("loadedmetadata", () => { try { if (off > 0.5) vid.currentTime = Math.min(off, Math.max(0, vid.duration - 0.3)); } catch { /* none */ } }, { once: true });
+        if (vid) guardVid(vid, { list: f.list?.length ? f.list : [f.url], at: f.sound ? 0 : off });
         tick();
         if (!f.sound) { speakAvo(x); st.resumeVoice = () => { if (el.isConnected) speakAvo(x); }; }
       };
@@ -2363,6 +2431,8 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
         if (!el.isConnected && st.current) return;
         // The NEWS NOW sting first (AVO_INTRO seconds), then the stories.
         byteClock();
+        // (every uploaded clip on screen is watched so it never stands still)
+        el.querySelectorAll("video.avo-vid:not([data-g])").forEach(v => guardVid(v));
         const e0 = (now() - at0 - lag) / 1000;
         if (e0 < AVO_INTRO && shownK < 0) {
           if (!el.querySelector(".nn")) {

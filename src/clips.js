@@ -8,6 +8,11 @@ import { adClips } from "./ads.js";
 const PART = 20 * 1024 * 1024;   // upload part size (R2 needs at least 5 MB except the last)
 const now = () => new Date().toISOString();
 const ready = env => Boolean(env.CLIPS);
+// Each video clip's picture for the lists (its first frame, a small JPEG) is kept beside it:
+// clips/<day>/<id>.mp4 → clips/<day>/<id>.jpg. The browser that first lists the clip makes it
+// (src/clipthumb.js) and sends it here; after that every list shows it at once.
+export const thumbKey = k => String(k).replace(/\.\w+$/, "") + ".jpg";
+const dropThumb = (env, key) => env.CLIPS.delete(thumbKey(key)).catch(() => {});
 
 // Served from Cloudflare's cache near the viewer once anyone has played it (whole clips up to 300 MB;
 // the cache answers byte ranges itself), so a byte starts at once instead of waiting on storage.
@@ -52,7 +57,7 @@ export async function handleClips(request, env, url, user, { json, err, audit })
   if (!id && m === "GET") {
     const { results } = await env.DB.prepare("SELECT * FROM clips ORDER BY created_at DESC LIMIT 300").all();
     const used = results.reduce((a, c) => a + (c.bytes || 0), 0);
-    return json({ clips: results.map(c => ({ ...c, url: `/${c.r2_key}` })), usedBytes: used, retentionDays: Number(env.CLIP_RETENTION_DAYS || 30) }, 200, { "cache-control": "no-store" });
+    return json({ clips: results.map(c => ({ ...c, url: `/${c.r2_key}`, ...(/^video\//.test(c.mime || "") ? { thumb: `/${thumbKey(c.r2_key)}` } : {}) })), usedBytes: used, retentionDays: Number(env.CLIP_RETENTION_DAYS || 30) }, 200, { "cache-control": "no-store" });
   }
   if (!id && m === "POST") {   // start an upload: { title, filename, size, mime, duration }
     const b = await request.json().catch(() => ({}));
@@ -80,7 +85,7 @@ export async function handleClips(request, env, url, user, { json, err, audit })
     for (const x of old) {
       if (used.has(x.r2_key)) { spared++; continue; }
       if (x.status !== "ready" && x.upload_id) await env.CLIPS.resumeMultipartUpload(x.r2_key, x.upload_id).abort().catch(() => {});
-      await env.CLIPS.delete(x.r2_key).catch(() => {}); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(x.id).run(); n++; if (x.status === "ready") freed += x.bytes || 0;
+      await env.CLIPS.delete(x.r2_key).catch(() => {}); await dropThumb(env, x.r2_key); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(x.id).run(); n++; if (x.status === "ready") freed += x.bytes || 0;
     }
     await audit("clip.cleanup", "clip", "", { hours, deleted: n, freed });
     return ok({ deleted: n, freedBytes: freed, spared });
@@ -97,7 +102,7 @@ export async function handleClips(request, env, url, user, { json, err, audit })
     const r3 = await env.DB.prepare("UPDATE ad_library SET url=? WHERE url=?").bind(to, from).run().catch(() => ({ meta: {} }));
     await env.DB.prepare("UPDATE clips SET keep=1 WHERE r2_key=?").bind(to.slice(1)).run();
     const old = await env.DB.prepare("SELECT id FROM clips WHERE r2_key=?").bind(from.slice(1)).first();
-    if (old) { await env.CLIPS.delete(from.slice(1)).catch(() => {}); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(old.id).run(); }
+    if (old) { await env.CLIPS.delete(from.slice(1)).catch(() => {}); await dropThumb(env, from.slice(1)); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(old.id).run(); }
     await audit("clip.lighten", "clip", old?.id || "", { from, to });
     return ok({ stories: r1.meta?.changes || 0, items: r2.meta?.changes || 0, ads: r3.meta?.changes || 0 });
   }
@@ -134,7 +139,16 @@ export async function handleClips(request, env, url, user, { json, err, audit })
     return ok({ id: cid, url: `/${key}` });
   }
   if (!sub && m === "PUT") { const b = await request.json().catch(() => ({})); await env.DB.prepare("UPDATE clips SET title=?, keep=?, duration=? WHERE id=?").bind(String(b.title ?? c.title).slice(0, 160), b.keep === undefined ? c.keep : b.keep ? 1 : 0, b.duration ?? c.duration, id).run(); return ok(); }
-  if (!sub && m === "DELETE") { await env.CLIPS.delete(c.r2_key); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(id).run(); await audit("clip.delete", "clip", id, {}); return ok(); }
+  // The clip's first frame, made in the browser: a JPEG of at most 400 KB.
+  if (sub === "thumb" && m === "PUT") {
+    if (!/^video\//.test(c.mime || "")) return err("Only a video has a picture.");
+    const buf = await request.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 400 * 1024) return err("The picture must be a JPEG of at most 400 KB.");
+    const b = new Uint8Array(buf, 0, 3); if (b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return err("The picture must be a JPEG.");
+    await env.CLIPS.put(thumbKey(c.r2_key), buf, { httpMetadata: { contentType: "image/jpeg" } });
+    return ok({ thumb: `/${thumbKey(c.r2_key)}` });
+  }
+  if (!sub && m === "DELETE") { await dropThumb(env, c.r2_key); await env.CLIPS.delete(c.r2_key); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(id).run(); await audit("clip.delete", "clip", id, {}); return ok(); }
   return err("Not found.", 404);
 }
 
@@ -147,7 +161,7 @@ export async function clipHousekeeping(env) {
   const days = Number(env.CLIP_RETENTION_DAYS || 30), cut = new Date(Date.now() - days * 864e5).toISOString();
   const { results } = await env.DB.prepare("SELECT id,r2_key,upload_id,status FROM clips WHERE keep=0 AND ((COALESCE(last_used_at,created_at) < ?) OR (status='uploading' AND created_at < ?)) LIMIT 200").bind(cut.replace("T", " ").slice(0, 19), new Date(Date.now() - 864e5).toISOString().replace("T", " ").slice(0, 19)).all();
   for (const c of results) {
-    try { if (c.status === "uploading" && c.upload_id) await env.CLIPS.resumeMultipartUpload(c.r2_key, c.upload_id).abort(); else await env.CLIPS.delete(c.r2_key); } catch { /* already gone */ }
+    try { if (c.status === "uploading" && c.upload_id) await env.CLIPS.resumeMultipartUpload(c.r2_key, c.upload_id).abort(); else { await env.CLIPS.delete(c.r2_key); await dropThumb(env, c.r2_key); } } catch { /* already gone */ }
     await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(c.id).run();
   }
   return { deleted: results.length };

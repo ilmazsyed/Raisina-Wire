@@ -6,6 +6,7 @@ import { shell, api, toast, fail, esc, $, $$, fmt, parseTime, istDay, istClock, 
 import { ITEM_TYPES, LAYOUTS, timings, autopilotOn } from "./scenes.js";
 import { digits } from "./i18n.js";
 import { libraryPicker } from "./libpick.js";
+import { thumbImg, clipThumbs } from "./clipthumb.js";
 
 const S = { ch: "h", day: istDay(), list: [], rd: null, sel: null, clips: [], templates: [], onair: null, archive: false };
 const main = $("main");
@@ -319,7 +320,7 @@ async function clipsDialog() {
   await loadClips();
   const d = dialog(`<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">Clips library</h3><button class="btn red" type="button" id="cOld">Delete clips older than 24 hours</button></div><p class="muted">MP4 (H.264) plays everywhere. Clips are kept in Cloudflare R2 (10 GB free) and deleted after 30 days unused unless marked “keep”.</p>
     ${S.clipsInfo ? `<p class="tag amber">${esc(S.clipsInfo)}</p>` : `<div class="grid2"><label>Upload a video<input type="file" id="cf" accept="video/mp4,video/quicktime,video/webm"></label><label>Or paste a Google Drive link<span class="row"><input id="cd" placeholder="https://drive.google.com/file/d/…" style="flex:1"><button class="btn" id="cdGo">Copy</button></span></label></div><div class="bar" hidden><i></i></div><div class="clips-list"></div>`}`);
-  const draw = () => { const L = $(".clips-list", d); if (!L) return; L.innerHTML = S.clips.map(c => `<div class="clip"><div><b data-no-tr>${esc(c.title)}</b><br><small>${digits((c.bytes / 1048576).toFixed(1))} MB${c.status === "ready" ? "" : ` · ${c.status}`}${c.keep ? " · Keep" : ""}</small></div><div class="row"><a class="btn sm" href="${esc(c.url)}" target="_blank">Play</a><button class="btn sm" data-keep="${c.id}">${c.keep ? "Unkeep" : "Keep"}</button><button class="btn sm" data-del="${c.id}">Delete</button></div></div>`).join("") || `<p class="muted">No clips yet.</p>`;
+  const draw = () => { const L = $(".clips-list", d); if (!L) return; L.innerHTML = S.clips.map(c => `<div class="clip">${c.thumb && c.status === "ready" ? `<span class="clip-th">${thumbImg(c)}</span>` : ""}<div><b data-no-tr>${esc(c.title)}</b><br><small>${digits((c.bytes / 1048576).toFixed(1))} MB${c.status === "ready" ? "" : ` · ${c.status}`}${c.keep ? " · Keep" : ""}</small></div><div class="row"><a class="btn sm" href="${esc(c.url)}" target="_blank">Play</a><button class="btn sm" data-keep="${c.id}">${c.keep ? "Unkeep" : "Keep"}</button><button class="btn sm" data-del="${c.id}">Delete</button></div></div>`).join("") || `<p class="muted">No clips yet.</p>`; clipThumbs(L);
     $$("[data-keep]", L).forEach(b => b.onclick = async () => { const c = S.clips.find(x => x.id === b.dataset.keep); await api(`/api/admin/clips/${c.id}`, { method: "PUT", body: { keep: !c.keep } }).catch(fail); await loadClips(); draw(); });
     $$("[data-del]", L).forEach(b => b.onclick = async () => { if (!confirm("Delete this clip from storage?")) return; await api(`/api/admin/clips/${b.dataset.del}`, { method: "DELETE" }).catch(fail); await loadClips(); draw(); }); };
   draw();
