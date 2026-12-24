@@ -43,8 +43,14 @@ export function timeline(x) {
 
 /* ---------- loading what a film draws ---------- */
 const loadImg = src => new Promise(res => { if (!src) return res(null); const i = new Image(); i.crossOrigin = "anonymous"; i.decoding = "async"; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+// (an uploaded clip that fails to load is tried again, from a fresh address every other time, and
+//  kept: it was dropped for the whole film after one failed load or 15 slow seconds)
+const fresh = (u, n) => n % 2 ? `${u}${u.includes("?") ? "&" : "?"}r=${Date.now() % 1e6}` : u;
 const loadVid = src => new Promise(res => { if (!src || isYT(src)) return res(null); const v = document.createElement("video"); v.crossOrigin = "anonymous"; v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = src;
-  const ok = () => res(v); v.addEventListener("loadeddata", ok, { once: true }); v.addEventListener("error", () => res(null), { once: true }); setTimeout(() => res(v.readyState >= 2 ? v : null), 15000); });
+  let n = 0; v.__src = src;
+  v.addEventListener("loadeddata", () => res(v), { once: true });
+  v.addEventListener("error", () => { if (++n > 6) return res(null); setTimeout(() => { v.src = fresh(src, n); try { v.load(); } catch { /* none */ } }, Math.min(4000, 600 * n)); });
+  setTimeout(() => res(v), 15000); });
 export async function loadAssets(x) {
   await Promise.all(['800 60px "Noto Serif Bengali"', '700 40px "Hind Siliguri"', '600 30px "Hind Siliguri"', '900 40px Montserrat', '800 30px Montserrat'].map(f => document.fonts?.load(f, "অআকখ RX ০১২").catch(() => {})));
   const urls = new Set(), vids = new Set();
@@ -355,6 +361,26 @@ export async function playExplainer(host, x, { orient = "h", startAt = Date.now(
   const stopVoice = (all = false) => { const v = voiceEl; voiceEl = null; if (!v) return; try { if (all || !(v.duration - v.currentTime < 1.0)) v.pause(); } catch { /* none */ } };
   const ctx = audio || (() => { try { return new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } })();
   if (ctx && !muted) { try { if (ctx.state !== "running") ctx.resume(); bed = newsBed(ctx, F.total, { style: F.style.bed, duck: 0.45 }); } catch { /* no music */ } }
+  // The clip on screen is watched: standing still for 2.5 s while it should play, it is told to
+  // play; still stuck, it is loaded again at the moment it should be at (the canvas keeps its last
+  // frame meanwhile). Refused sound, it goes on muted.
+  const WV = { el: null, last: -1, since: 0, tries: 0 };
+  const watch = (s, t) => {
+    const v = s && (s.t === "video" || s.t === "byte") ? A.vid.get(s.media) : null;
+    if (v !== WV.el) { WV.el = v; WV.last = -1; WV.since = Date.now(); WV.tries = 0; }
+    if (!v || document.hidden) { WV.since = Date.now(); return; }
+    if (v.currentTime !== WV.last && !v.paused) { WV.last = v.currentTime; WV.since = Date.now(); WV.tries = 0; return; }
+    if (v.ended && s.t === "byte") return;
+    const still = Date.now() - WV.since;
+    const want = () => Math.max(0, t - s.t0 - (s.t === "byte" ? .3 : 0));
+    const go = () => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+    if (still > 2500 && WV.tries === 0) { WV.tries = 1; go(); return; }
+    if (still > 5000 + WV.tries * 2000) {
+      WV.tries++; WV.since = Date.now(); const at = want(), src = v.__src || v.currentSrc;
+      v.addEventListener("loadedmetadata", () => { try { const d = v.duration || 0; v.currentTime = s.t === "byte" ? Math.min(at, Math.max(0, d - .3)) : d ? at % d : at; } catch { /* none */ } go(); }, { once: true });
+      v.src = fresh(src, WV.tries); try { v.load(); } catch { /* none */ }
+    }
+  };
   const frame = () => {
     if (!alive) return;
     if (!host.isConnected) { destroy(); return; }
@@ -376,6 +402,7 @@ export async function playExplainer(host, x, { orient = "h", startAt = Date.now(
         }
       }
     }
+    watch(s, t);
     F.draw(c, t);
     raf = requestAnimationFrame(frame);
   };

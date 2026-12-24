@@ -3,6 +3,7 @@
 // desk sees the same 36 hours, with what is kept, what aired and what a rundown still has to air.
 import { api, toast, esc, $, $$, fmt } from "./crshell.js";
 import { digits } from "./i18n.js";
+import { thumbImg, clipThumbs } from "./clipthumb.js";
 
 let cache = null, cacheAt = 0;
 export async function libraryItems(force = false) {
@@ -11,7 +12,7 @@ export async function libraryItems(force = false) {
   const videos = d.playlists.flatMap(p => p.videos.map(v => ({ ...v, playlist: p.title }))).filter(v => !v.deleted && v.playable)
     .map(v => ({ type: "video", id: v.ytId, ch: v.ch, title: v.title, dur: v.dur || 0, thumb: v.thumb, url: `https://www.youtube.com/watch?v=${v.ytId}`, at: v.addedAt, keep: !!(v.keep || v.keepAll || v.evergreen), meta: v.playlist, aired: v.aired, vertical: v.vertical }));
   const avo = d.avo.filter(x => ["ready", "off"].includes(x.status)).map(x => ({ type: "avo", id: x.id, title: x.title, dur: Math.round(x.secs || 0), thumb: x.images?.[0]?.src || "", at: x.made, keep: x.keep, meta: `${x.desk || ""}`, kind: x.kind, aired: x.aired, story: x }));
-  const clips = d.clips.map(c => ({ type: "clip", id: c.id, title: c.title, dur: c.dur || 0, url: c.url, at: c.at, keep: c.keep || c.ad, meta: c.audio ? "Audio" : "Video file", audio: c.audio, aired: c.aired }));
+  const clips = d.clips.map(c => ({ type: "clip", id: c.id, title: c.title, dur: c.dur || 0, url: c.url, at: c.at, keep: c.keep || c.ad, meta: c.audio ? "Audio" : "Video file", audio: c.audio, aired: c.aired, thumb: c.thumb || "" }));
   const xpl = (d.explainers || []).filter(e => e.status === "voiced").map(e => ({ type: "xpl", id: e.id, title: e.title, dur: Math.round(e.secs || 0), thumb: "", at: e.createdAt, keep: e.keep, meta: "Explainer", aired: e.aired }));
   cache = { videos, avo, clips, xpl, hours: d.hours }; cacheAt = Date.now();
   return cache;
@@ -36,10 +37,11 @@ export async function libraryPicker({ title = "Content Library", note = "", type
   const draw = () => {
     const list = pool();
     $("#lpList", d).innerHTML = list.length ? list.map((x, i) => `<div class="lp-row">
-        <span class="lp-th">${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy">` : `<i>${x.type === "clip" ? (x.audio ? "AUDIO" : "MP4") : x.type === "xpl" ? "XPL" : "AVO"}</i>`}<em>${x.type === "avo" ? `${digits(x.dur)} s` : digits(fmt(x.dur || 0))}</em></span>
+        <span class="lp-th">${x.type === "clip" && x.thumb ? thumbImg(x) : x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy">` : `<i>${x.type === "clip" ? (x.audio ? "AUDIO" : "MP4") : x.type === "xpl" ? "XPL" : "AVO"}</i>`}<em>${x.type === "avo" ? `${digits(x.dur)} s` : digits(fmt(x.dur || 0))}</em></span>
         <span class="lp-tx"><b data-no-tr>${esc(x.title)}</b><small data-no-tr>${esc(x.meta || "")}${x.meta ? " · " : ""}${ago(x.at)}${x.keep ? " · kept" : ""}${x.aired ? ` · aired ${digits(x.aired)}×` : ""}</small></span>
         <button class="btn sm green" data-lpuse="${i}">Use</button></div>`).join("")
       : `<p class="muted">Nothing in the library's ${digits(L.hours)} hours here. Keep items in the Content Library to hold them longer.</p>`;
+    clipThumbs($("#lpList", d));
     $$("[data-lpuse]", d).forEach(b => b.onclick = async () => {
       const x = pool()[+b.dataset.lpuse]; b.disabled = true;
       try { await onPick?.(x, b); if (!keepOpen) d.close(); else b.textContent = "Added"; } catch (e) { toast(e.message || String(e), true); b.disabled = false; }

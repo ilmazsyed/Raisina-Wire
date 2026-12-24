@@ -16,6 +16,7 @@ import { LIB_HOURS } from "./tvchannel.js";
 import { screenStory, avoManualDelete } from "./avo.js";
 import { adClips } from "./ads.js";
 import { explainerList } from "./explainer.js";
+import { thumbKey } from "./clips.js";
 // Explainers take an editor's work: they stay seven days (not 36 hours) unless kept.
 const XPL_DAYS = 7;
 
@@ -90,7 +91,7 @@ export async function libraryData(env) {
   const clips = clipRows.map(c => {
     const t = Math.max(ms(c.created_at), ms(c.last_used_at)), url = `/${c.r2_key}`, ad = adSet.has(c.r2_key);
     const a = aired("clip", c.title);
-    return { id: c.id, title: c.title, url, mime: c.mime, bytes: c.bytes, dur: c.duration, keep: !!c.keep, ad, audio: /^audio\//.test(c.mime || ""),
+    return { id: c.id, title: c.title, url, mime: c.mime, bytes: c.bytes, dur: c.duration, keep: !!c.keep, ad, audio: /^audio\//.test(c.mime || ""), thumb: /^video\//.test(c.mime || "") ? `/${thumbKey(c.r2_key)}` : "",
       at: iso(t || now), aired: a.n, lastAired: a.last, inRundowns: usedIn(up, url), clearsAt: c.keep || ad ? null : iso(t + LIB_HOURS * 3600e3) };
   }).filter(c => c.keep || c.ad || ms(c.at) >= cut || c.inRundowns.length);
 
@@ -130,7 +131,7 @@ export async function libraryClear(env, { what = ["avo", "clips", "explainers"],
     const { results: clips } = await env.DB.prepare("SELECT id, r2_key, created_at, last_used_at FROM clips WHERE keep=0 AND status='ready' LIMIT 600").all().catch(() => ({ results: [] }));
     for (const c of clips) {
       if (Math.max(ms(c.created_at), ms(c.last_used_at)) > cut || ads.has(c.r2_key) || live.has(c.r2_key) || busy(`/${c.r2_key}`)) continue;
-      await env.CLIPS.delete(c.r2_key).catch(() => {}); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(c.id).run(); clipGone++;
+      await env.CLIPS.delete(c.r2_key).catch(() => {}); await env.CLIPS.delete(thumbKey(c.r2_key)).catch(() => {}); await env.DB.prepare("DELETE FROM clips WHERE id=?").bind(c.id).run(); clipGone++;
     }
   }
   if (what.includes("explainers")) {

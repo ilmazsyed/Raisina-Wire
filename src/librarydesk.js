@@ -6,6 +6,7 @@ import { shell, api, toast, fail, esc, $, $$, fmt } from "./crshell.js";
 import { digits } from "./i18n.js";
 import { mountTV } from "./engine.js";
 import "./library.css";
+import { thumbImg, clipThumbs } from "./clipthumb.js";
 
 const S = { d: null, tab: "yt", ch: "all", age: "all", q: "", kind: "all", showDel: false, sel: new Set(), open: new Set() };
 const CH = { h: "TV", v: "Shorts" };
@@ -47,7 +48,7 @@ function draw() {
       <div class="lb-bulk" ${S.sel.size ? "" : "hidden"}><b>${digits(S.sel.size)} selected</b><button class="btn sm green" data-bulk="keep">Keep</button><button class="btn sm" data-bulk="unkeep">Stop keeping</button><button class="btn sm red" data-bulk="del">Delete</button><button class="btn sm" data-bulk="none">Clear selection</button></div>
     </section>
     <section class="lb-body">${S.tab === "yt" ? drawYT() : S.tab === "avo" ? drawAvo() : S.tab === "xpl" ? drawXpl() : S.tab === "clips" ? drawClips() : drawLives()}</section></div>`;
-  wire();
+  wire(); clipThumbs($("main"));
 }
 
 /* ---------- YouTube ---------- */
@@ -120,7 +121,7 @@ function drawClips() {
   const list = S.d.clips.filter(c => qOk(c.title) && ageOk(c.at, c.keep || c.ad));
   return `<p class="muted">Video and audio files uploaded for AVO stories, bytes, phone-ins and ads. A clip an ad uses never clears.</p>
     <div class="lb-grid">${list.map(c => { const k = `c|${c.id}`; return `<div class="lb-card${S.sel.has(k) ? " sel" : ""}">
-      <button class="lb-thumb" data-pc="${esc(c.id)}" aria-label="Preview"><span class="lb-noimg">${c.audio ? "AUDIO" : "MP4"}</span><i>▶</i><em>${digits(fmt(c.dur || 0))}</em></button>
+      <button class="lb-thumb" data-pc="${esc(c.id)}" aria-label="Preview">${thumbImg(c) || `<span class="lb-noimg">${c.audio ? "AUDIO" : "MP4"}</span>`}<i>▶</i><em>${digits(fmt(c.dur || 0))}</em></button>
       <label class="lb-pick"><input type="checkbox" data-sel="${esc(k)}" ${S.sel.has(k) ? "checked" : ""}></label>
       <div class="lb-meta"><b data-no-tr>${esc(c.title)}</b><small>${ago(c.at)} · ${digits((c.bytes / 1048576).toFixed(1))} MB${c.ad ? " · used by an ad" : ""}</small>
         <div class="lb-tags">${clears(c.clearsAt)}${used(c)}</div></div>
