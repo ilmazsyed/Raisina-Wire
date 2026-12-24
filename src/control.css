@@ -83,6 +83,10 @@ dialog::backdrop { background: #000a; }
 .src-row .full { grid-column: 1 / -1; }
 .clips-list { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
 .clip { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; padding: 8px; background: #0b0e14; border-radius: 6px; }
+.clip:has(> .clip-th) { grid-template-columns: 96px 1fr auto; }
+.clip-th { display: block; width: 96px; aspect-ratio: 16/9; border-radius: 4px; overflow: hidden; background: #05070b; }
+.clip-th img, img.cthumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+img.cthumb.none { visibility: hidden; }
 .clip small { color: var(--mute); }
 .bar { height: 6px; border-radius: 3px; background: #0b0e14; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--green); width: 0; }
