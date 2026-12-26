@@ -1,4 +1,5 @@
 import { breakingOf } from "./breakingof.js";
+import { LOOKS } from "./looks.js";
 // Realtime control for Rashtrix TV: one Durable Object per channel ("ctl:h", "ctl:v") and one per
 // live-studio room ("room:<id>"). Screens connect over WebSocket and get every change in about a
 // second: the OBS/vMix outputs, the PCR, the producer, the app's players and the studio's guests.
@@ -26,7 +27,7 @@ const DEFAULT = {
   transition: { type: "mix", ms: 600 },
   layers: { bug: true, live: true, clock: true, lower: true, ticker: true, ad: true, weather: true },
   lower: null, breaking: null, delay: 0, dumpAt: 0, standby: { on: false, auto: false, reason: "" },
-  overlay: { poll: null, results: null, comments: null }, sponsor: null, ticker: [], split: null, bigBreak: null, version: 0, updatedAt: 0
+  overlay: { poll: null, results: null, comments: null }, sponsor: null, ticker: [], split: null, bigBreak: null, look: null, version: 0, updatedAt: 0
 };
 
 export class TvControl {
@@ -123,6 +124,9 @@ export class TvControl {
       }
       case "transition": s.transition = { type: ["cut", "mix", "wipe", "stinger"].includes(a.type) ? a.type : "mix", ms: Math.max(0, Math.min(3000, Number(a.ms) || 600)) }; break;
       case "layers": s.layers = { ...s.layers, ...Object.fromEntries(Object.entries(a).filter(([k]) => k in DEFAULT.layers).map(([k, v]) => [k, !!v])) }; break;
+      // The on-air look, switched live from the PCR: a look key (src/looks.js) re-skins every output
+      // in about a second; null clears it, back to the channel's own look.
+      case "look": s.look = a && a.look && LOOKS[a.look] ? a.look : null; break;
       case "lower": s.lower = a && a.name ? { name: String(a.name).slice(0, 80), title: String(a.title || "").slice(0, 120) } : null; break;
       case "ticker": s.ticker = (a.lines || []).map(x => String(x).slice(0, 160)).filter(Boolean).slice(0, 20); break;
       case "breaking": {
