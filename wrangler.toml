@@ -90,3 +90,37 @@ new_sqlite_classes = ["TvControl"]
 [[r2_buckets]]
 binding = "CLIPS"
 bucket_name = "rashtrix-clips"
+
+# Pull-request previews (`npx wrangler preview`, run by Workers Builds on each PR branch).
+# A preview gets its OWN isolated data so it can never read or write the live site: a separate
+# D1 database (rashtrix-db-preview) and R2 bucket (rashtrix-clips-preview), both empty and
+# free-tier. No secrets are set on previews, so the wire desk, TTS and the YouTube/Wix/NRCS
+# imports stay off there; SITE_URL is blank so the preview uses its own workers.dev address for
+# canonical links instead of the production domain. Durable Objects (CONTROL) and the asset
+# bundle are inherited from the production config above.
+[previews.vars]
+APP_NAME = "Rashtrix 24×7 News"
+ADMIN_EMAIL = "ilmazsyed@gmail.com"
+SITE_URL = ""
+WIX_SITE = ""
+GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash"
+GEMINI_DAILY_LIMIT = "1000"
+YOUTUBE_DAILY_UNITS = "8000"
+ARCHIVE_DAYS = "90"
+CLIP_RETENTION_DAYS = "30"
+NRCS_URL = ""
+NRCS_USERNAME = ""
+
+[[previews.d1_databases]]
+binding = "DB"
+database_id = "259a7831-9151-4af3-911d-a0bd068969c2"
+
+[[previews.r2_buckets]]
+binding = "CLIPS"
+bucket_name = "rashtrix-clips-preview"
+
+[previews.browser]
+binding = "BROWSER"
+
+[previews.ai]
+binding = "AI"
