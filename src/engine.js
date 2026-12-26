@@ -15,6 +15,7 @@
 // On-air graphics are in Bengali whatever the reader's language.
 import "./tv.css";
 import { LAYOUTS } from "./scenes.js";
+import { LOOKS } from "./looks.js";
 import { fbVideo } from "./fbvideo.js";
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3242,7 +3243,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     if (mode === "app") { preloadYT(st.preWant); preRoll(); }
     const b = st.ctl?.breaking || st.tv?.breaking;
     if (mode !== "scene" && b && st.shownBreaking !== b.at && now() - Date.parse(b.at) < 90e3) { st.shownBreaking = b.at; showBreaking(b); }
-    drawJacket(); drawBigBreak(); fillAds(); fillWx(); drawCues();
+    applyLiveLook(st.ctl?.look); drawJacket(); drawBigBreak(); fillAds(); fillWx(); drawCues();
     // Health: a source that has not moved for ten seconds is reported (outputs only).
     const stalled = st.current?.slots.some(s => s.stalled());
     st.stalledSince = stalled ? st.stalledSince || Date.now() : 0;
@@ -3254,6 +3255,15 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   async function loadTv() {
     if (mode === "scene" && !fixedScene?.needsTv) { /* the PCR preview still wants headlines for graphics */ }
     try { const r = await fetch(`/api/tv/${channel}`, { cache: "no-store" }); if (r.ok) { const s = await r.json(); setSkew(s.serverTime - Date.now()); if (keepOrder) LAST[channel] = { tv: s, skew: st.skew, at: Date.now() }; if (!s.loop?.length && st.tv?.loop?.length) { s.loop = st.tv.loop; s.schedule = st.tv.schedule; } st.tv = s; const head = s.loop?.find(x => x.type === "video")?.ytId; if (st.seq && head && head !== st.seq.head) { st.seq.head = head; st.seq.restart = true; } } } catch { /* keep */ }
+  }
+  // The live on-air look (src/control.js "look"): re-skin this player to a control-room look, or
+  // back to the channel's own look when it is cleared. One data attribute drives the CSS variants in
+  // src/tv.css (.tvp[data-look=…]); the brand marks, logo, layout and content never change. Only
+  // writes when it changed, so the re-skin fires on a switch and not every frame.
+  function applyLiveLook(key) {
+    const k = key && LOOKS[key] ? key : "";
+    if ((stage.dataset.look || "") === k) return;
+    if (k) stage.dataset.look = k; else delete stage.dataset.look;
   }
   function applyCtl(state, serverTime) {
     if (serverTime) setSkew(serverTime - Date.now());

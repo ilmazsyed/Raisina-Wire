@@ -7,6 +7,7 @@ import "./tv.css";
 import { shell, api, toast, fail, esc, $, $$, fmt, istClock } from "./crshell.js";
 import { mountTV } from "./engine.js";
 import { LAYOUTS, TRANSITIONS, autopilotOn } from "./scenes.js";
+import { LOOKS } from "./looks.js";
 import { digits } from "./i18n.js";
 import { loadSourceData, buildSourceList, sourceTile, addSourceDialog, removeSource, clearSources, toggleMute, splitScene, avoScene } from "./pcrsrc.js";
 
@@ -153,6 +154,12 @@ function drawState() {
   $$("[data-tr]").forEach(b => b.onclick = () => cmd("transition", { type: b.dataset.tr, ms: b.dataset.tr === "cut" ? 0 : b.dataset.tr === "stinger" ? 1200 : b.dataset.tr === "wipe" ? 700 : 600 }));
   $(".layers").innerHTML = Object.entries(LAYER_NAMES).map(([k, n]) => `<button class="btn sm ${c.layers?.[k] ? "on" : ""}" data-layer="${k}">${n}</button>`).join("");
   $$("[data-layer]").forEach(b => b.onclick = () => cmd("layers", { [b.dataset.layer]: !c.layers?.[b.dataset.layer] }));
+  const looksEl = $(".looks");
+  if (looksEl) {
+    looksEl.innerHTML = `<button class="btn sm ${!c.look ? "on" : ""}" data-look="">As built</button>` +
+      Object.entries(LOOKS).map(([k, l]) => `<button class="btn sm ${c.look === k ? "on" : ""}" data-look="${k}">${esc(l.label)}</button>`).join("");
+    $$("[data-look]").forEach(b => b.onclick = () => cmd("look", { look: b.dataset.look || null }));
+  }
   $("#delay").value = String(c.delay || 0);
   $("#standby").classList.toggle("on", !!c.standby?.on);
   const fz = $("#freeze"); if (fz) { fz.classList.toggle("on", !!c.freeze?.on); fz.classList.toggle("red", !!c.freeze?.on); fz.textContent = c.freeze?.on ? "Release freeze" : "Freeze"; }
@@ -280,6 +287,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
       <div class="panel"><h2>Graphics</h2><div class="layers"></div>
         <div class="row" style="margin-top:8px"><input id="lowerName" placeholder="Name strap: name" data-no-tr><input id="lowerTitle" placeholder="Title" data-no-tr><button class="btn" id="lowerShow">Show (L)</button><button class="btn" id="lowerClear">Clear</button><span id="lowerNow" class="muted"></span></div>
         <div class="row" style="margin-top:8px"><textarea id="ticker" rows="2" placeholder="Ticker lines (one a line). Empty = the latest headlines." data-no-tr></textarea><button class="btn" id="tickerSet">Set ticker</button></div></div>
+      <div class="panel"><h2>On-air look</h2><div class="looks"></div><p class="muted" style="font-size:12px;margin:8px 0 0">Re-skins every output live. The logo, layout and content stay.</p></div>
       <div class="panel"><h2>Macros</h2><div class="macros row"></div></div>
     </div><div class="tbar"><button class="btn red take" id="take" data-cmd="take">TAKE</button><button class="btn green auto" id="auto" data-cmd="auto">AUTO</button><p class="muted" style="max-width:150px;font-size:12px">TAKE puts preview on air. AUTO goes back to the rundown (or the running order).</p></div></div>
   </section><aside class="side">

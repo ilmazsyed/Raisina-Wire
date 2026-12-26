@@ -2268,3 +2268,31 @@ html.tvp-fs-lock,html.tvp-fs-lock body{overflow:hidden}
 /* Facebook's player (fbvideo.js) fills its slot; Facebook sizes its own box in pixels */
 .fbv,.fbv .fb-video,.fbv .fb-video>span{position:absolute!important;inset:0;width:100%!important;height:100%!important;background:#000}
 .fbv iframe{position:absolute;inset:0;width:100%!important;height:100%!important;border:0}
+
+/* ---- On-air looks (src/looks.js), switched live from the PCR (src/control.js "look"; the engine
+   sets data-look on .tvp). A look only re-skins the backdrop, the ticker and a few accents; the
+   logo, the layout and the content never change, and the brand red/maroon/gold stay. No data-look
+   is the channel's own look. ---- */
+/* Classic bulletin: calm and still — the moving arcs and sheen off, the dot field quiet. */
+.tvp[data-look=classic] .tvp-bg{background:#faf7f2}
+.tvp[data-look=classic] .tvp-bg .arc,.tvp[data-look=classic] .tvp-bg .sheen{display:none}
+.tvp[data-look=classic] .tvp-bg .dots{opacity:.4;animation:none}
+.tvp[data-look=classic] .tv-ticker{background:var(--maroon)}
+/* Aurora glass: a warm gradient wash and a glassy, translucent ticker; the arcs kept faint. */
+.tvp[data-look=aurora] .tvp-bg{background:radial-gradient(135% 125% at 12% -15%,#fff 52%,#f6e6cc 100%)}
+.tvp[data-look=aurora] .tvp-bg .dots{opacity:.22}
+.tvp[data-look=aurora] .tvp-bg .arc{opacity:.5}
+.tvp[data-look=aurora] .tvp-bg .sheen{opacity:.7}
+.tvp[data-look=aurora] .tv-ticker{background:linear-gradient(90deg,rgba(170,4,4,.86),rgba(164,63,68,.82));backdrop-filter:blur(6px);box-shadow:0 -1px 0 rgba(255,255,255,.25) inset}
+.tvp[data-look=aurora] .tk-label{background:rgba(255,255,255,.88)}
+/* Bold / breaking: stark and high-contrast — a plain stage, a black ticker, a red label block. */
+.tvp[data-look=bold] .tvp-bg{background:#fff}
+.tvp[data-look=bold] .tvp-bg .dots,.tvp[data-look=bold] .tvp-bg .arc,.tvp[data-look=bold] .tvp-bg .sheen{display:none}
+.tvp[data-look=bold] .tv-ticker{background:#0d0d10;box-shadow:0 -3px 0 var(--gold) inset}
+.tvp[data-look=bold] .tk-label{background:var(--red);color:#fff;clip-path:none;padding-right:26px}
+.tvp[data-look=bold] .tv-live{background:#0d0d10;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+/* Data desk: a fine blueprint grid behind the news and a maroon ticker; the markets look. */
+.tvp[data-look=data] .tvp-bg{background:#fbfbfd}
+.tvp[data-look=data] .tvp-bg .arc,.tvp[data-look=data] .tvp-bg .sheen{display:none}
+.tvp[data-look=data] .tvp-bg .dots{inset:0;opacity:1;animation:none;background:linear-gradient(rgba(17,17,40,.07) 1px,transparent 1px) 0 0/58px 58px,linear-gradient(90deg,rgba(17,17,40,.07) 1px,transparent 1px) 0 0/58px 58px}
+.tvp[data-look=data] .tv-ticker{background:var(--maroon)}
