@@ -9,6 +9,7 @@
 // The changes are kept in settings under `lrd:<channel>`; a change whose time has passed is dropped.
 import { clockOf, SEG_NAMES } from "./segments.js";
 import { headsSettings } from "./headlines.js";
+import { freshVideo } from "./freshness.js";
 
 const IST = 5.5 * 3600e3;
 export const istDayOf = (t = Date.now()) => new Date(t + IST).toISOString().slice(0, 10);
@@ -34,9 +35,20 @@ function expandDaily(adds) {
   return out;
 }
 // What the screens get with the channel's state: the changes still to come (and the last hour's).
+// A YouTube video in the changes plays only if it was uploaded in the 24 hours before its time
+// (src/freshness.js), or the control room keeps it ("keep running" or "evergreen"): the desk's and
+// the agent's, planned earlier or repeated daily. A video not among the channel's own (a link
+// from elsewhere) has no known upload time and plays as the desk put it in.
 export async function lrdForScreens(env, ch) {
   const e = await lrdEdits(env, ch), cut = Date.now() - 3600e3;
-  return { skip: e.skip.filter(k => Number(String(k).split(":")[1]) > cut), adds: expandDaily(e.adds).filter(a => a.at > cut), shift: e.shift };
+  let adds = expandDaily(e.adds).filter(a => a.at > cut);
+  const ids = [...new Set(adds.filter(a => a.kind === "video" && a.ref).map(a => String(a.ref)))];
+  if (ids.length) {
+    const rows = (await env.DB.prepare(`SELECT yt_id, MAX(published_at) AS published_at, MAX(keep) AS keep, MAX(evergreen) AS evergreen FROM tv_items WHERE yt_id IN (${ids.map(() => "?").join(",")}) GROUP BY yt_id`).bind(...ids).all().catch(() => ({ results: [] }))).results;
+    const known = new Map(rows.map(r => [r.yt_id, r]));
+    adds = adds.filter(a => { if (a.kind !== "video") return true; const r = known.get(String(a.ref)); return !r || r.keep || r.evergreen || freshVideo(r.published_at, Math.max(Date.now(), a.at)); });
+  }
+  return { skip: e.skip.filter(k => Number(String(k).split(":")[1]) > cut), adds, shift: e.shift };
 }
 
 // The channel's clock for a day: each fixed item with its time (ms), kind and key.
