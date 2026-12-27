@@ -81,6 +81,7 @@ import { handleStudio } from "./studioapi.js";
 import { indexNow } from "./indexnow.js";
 import { briefStep, briefState, briefPick, saveBriefRules, sendBrief, telegramConnect, telegramHook, ownerTelegram } from "./ownerbrief.js";
 import { ogRoute, renderCards } from "./ogcard.js";
+import { renderSocialCard } from "./socialcard.js";
 import { handleExtras, tvExtras, weather as delhiWeather, weatherBrief } from "./extras.js";
 import { rundownHousekeeping, rundownCues } from "./rundown.js";
 import { shortsList, CHANNELS, tvSettings as chSettings, saveTvSettings as saveChSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins } from "./tvchannel.js";
@@ -1213,6 +1214,33 @@ async function api(request, env, ctx) {
     if (!isStaff(user)) return err("Editor access required.", 403);
     const { results } = await env.DB.prepare("SELECT id,mime,width,height,bytes,alt,created_at AS createdAt FROM images ORDER BY created_at DESC LIMIT 60").all();
     return json({ images: results.map(r => ({ ...r, url: `/media/${r.id}.${r.mime.split("/")[1].replace("jpeg", "jpg")}` })) }, 200, { "cache-control": "no-store" });
+  }
+
+  // The breaking-news social card (1080×1080, src/socialcard.js): the desk's inputs drawn and
+  // photographed by Browser Rendering and returned as a PNG to download and post on social media.
+  if (url.pathname === "/api/admin/social-card" && request.method === "POST") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    if (!env.BROWSER) return err("Card images need Cloudflare Browser Rendering, which is not switched on for this Worker.", 503);
+    const b = await request.json().catch(() => ({}));
+    const line = String(b.line || "").trim();
+    const image = String(b.image || "").trim();
+    if (!line) return err("Write the breaking headline.");
+    if (!image) return err("Add a picture for the card.");
+    try {
+      const bytes = await renderSocialCard(env, url.origin, {
+        line: line.slice(0, 200), sub: String(b.sub || "").trim().slice(0, 160),
+        lang: ["en", "hi", "bn"].includes(b.lang) ? b.lang : "en",
+        desk: b.desk, kind: b.kind, image,
+        site: env.SITE_URL ? env.SITE_URL.replace(/^https?:\/\//, "").replace(/\/$/, "") : "raisinawire.calibrex.org",
+        dateISO: new Date().toISOString()
+      });
+      await audit(env, user, "socialcard.make", "card", (b.lang || "en"), { desk: b.desk || "", kind: b.kind || "" }).catch(() => {});
+      const fname = `raisina-breaking-${["en", "hi", "bn"].includes(b.lang) ? b.lang : "en"}-${Date.now()}.png`;
+      return new Response(bytes, { headers: { "content-type": "image/png", "content-disposition": `attachment; filename="${fname}"`, "cache-control": "no-store" } });
+    } catch (e) {
+      return err("The card could not be made: " + (e?.message || e), 500);
+    }
   }
 
   // ---- Corrections: pull a story in one tap, put it back, or correct it with a public note.
