@@ -3,8 +3,9 @@
 // screen, sponsors for the ad box with the proof-of-play report, and the audit log report.
 import { shell, api, toast, fail, esc, $, $$, istDay, printDoc } from "./crshell.js";
 import { digits } from "./i18n.js";
+import { mountSocialCard } from "./socialcarddesk.js";
 
-const TABS = { polls: "Polls", results: "Results", comments: "Comments", sponsors: "Sponsors", reports: "Reports" };
+const TABS = { polls: "Polls", results: "Results", comments: "Comments", sponsors: "Sponsors", card: "Social card", reports: "Reports" };
 let tab = new URLSearchParams(location.search).get("tab") || "polls";
 const CH = { h: "Raisina TV", v: "Raisina Shorts" };
 const ctl = (ch, cmd, args) => api(`/api/ctl/${ch}/cmd`, { method: "POST", body: { cmd, args } });
@@ -17,6 +18,8 @@ async function draw() {
 }
 
 const VIEWS = {
+  // The breaking social card (1080×1080) to download and post on Facebook, Instagram, X or YouTube.
+  async card(el) { el.innerHTML = `<div class="panel"></div>`; mountSocialCard($(".panel", el)); },
   async polls(el) {
     const { polls } = await api("/api/admin/polls");
     el.innerHTML = `<div class="panel"><h2>New poll</h2><form id="pf" class="stack"><input name="q" placeholder="Question, e.g. Should India join the new trade pact?" required data-no-tr>
