@@ -10,8 +10,10 @@ import { shell, api, toast, fail, esc, $, $$, istClock } from "./crshell.js";
 import { mountTV } from "./engine.js";
 import { digits } from "./i18n.js";
 import { libraryPicker } from "./libpick.js";
+import { socialCardHTML, DESK, deskLabel, kindLabel } from "./socialcard-html.js";
 
-const S = { d: null, mon: {}, lines: [""], media: null, bb: null, bbDirty: false };
+const S = { d: null, mon: {}, lines: [""], media: null, bb: null, bbDirty: false,
+  card: { lang: "bn", desk: "Kolkata", kind: "breaking", line: "", sub: "", image: "" } };
 const CH = { h: "Rashtrix TV", v: "Rashtrix Shorts" };
 const when = t => { try { return istClock(Date.parse(t), false); } catch { return ""; } };
 
@@ -152,6 +154,107 @@ function drawBig() {
   $("#bbOff")?.addEventListener("click", () => send(false));
 }
 
+// The breaking social card (1080×1080): the desk writes a headline, picks the language, the flash
+// and the desk, adds a picture, and downloads the card to post on Facebook, Instagram or YouTube.
+// It is drawn by src/socialcard-html.js (the live preview) and photographed by Browser Rendering
+// on download (src/socialcard.js), so Bengali and Hindi are shaped correctly.
+const SC_KINDS = [["breaking", "ব্রেকিং নিউজ · BREAKING"], ["justin", "এইমাত্র · JUST IN"], ["big", "বড় খবর · BIG STORY"], ["exclusive", "একান্ত · EXCLUSIVE"]];
+const SC_LANGS = [["bn", "বাংলা"], ["en", "English"], ["hi", "हिन्दी"]];
+const scPlaceholder = l => l === "hi" ? "ब्रेकिंग हेडलाइन लिखें" : l === "en" ? "Write the breaking headline" : "ব্রেকিং শিরোনাম লিখুন";
+const scSubPlaceholder = l => l === "hi" ? "दूसरी लाइन (वैकल्पिक)" : l === "en" ? "Second line (optional)" : "দ্বিতীয় লাইন (ঐচ্ছিক)";
+
+function cardPreviewHTML() {
+  const c = S.card;
+  return socialCardHTML({ line: c.line.trim() || scPlaceholder(c.lang), sub: c.sub, lang: c.lang, desk: c.desk, kind: c.kind, image: c.image, base: location.origin + "/", dateISO: new Date().toISOString() });
+}
+let scPrevTimer;
+function updateCardPreview() {
+  const dl = $("#scDl"); if (dl) dl.disabled = !(S.card.line.trim() && S.card.image);
+  clearTimeout(scPrevTimer);
+  scPrevTimer = setTimeout(() => { const f = $("#scPrev"); if (f) f.srcdoc = cardPreviewHTML(); }, 350);
+}
+
+// Pick a picture already uploaded to the control room (the last 60).
+async function pickUpload() {
+  let imgs;
+  try { imgs = (await api("/api/admin/images")).images || []; } catch (e) { return fail(e); }
+  if (!imgs.length) return toast("No uploads yet. Upload a picture or paste a link.", true);
+  const d = document.createElement("dialog");
+  d.style.cssText = "max-width:680px;width:92vw;border:0;border-radius:14px;padding:16px;background:#12151c;color:#fff";
+  d.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Recent uploads</b><button class="btn sm" id="scUpClose">Close</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-height:60vh;overflow:auto;padding:2px">
+    ${imgs.map(im => `<button type="button" class="sc-upi" data-u="${esc(im.url)}" style="border:0;padding:0;cursor:pointer;background:none"><img src="${esc(im.url)}" alt="" loading="lazy" style="width:100%;height:110px;object-fit:cover;border-radius:8px"></button>`).join("")}</div>`;
+  document.body.appendChild(d); d.showModal();
+  $("#scUpClose", d).onclick = () => { d.close(); d.remove(); };
+  d.addEventListener("close", () => d.remove());
+  $$(".sc-upi", d).forEach(b => b.onclick = () => { S.card.image = b.dataset.u; d.close(); drawCard(); });
+}
+
+async function downloadCard() {
+  const c = S.card;
+  if (!c.line.trim()) return toast("Write the breaking headline.", true);
+  if (!c.image) return toast("Add a picture for the card.", true);
+  const btn = $("#scDl"), label = btn.textContent; btn.disabled = true; btn.textContent = "Making the card…";
+  try {
+    const r = await fetch("/api/admin/social-card", { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ line: c.line, sub: c.sub, lang: c.lang, desk: c.desk, kind: c.kind, image: c.image }) });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || `The card could not be made (${r.status}).`); }
+    const blob = await r.blob(), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `rashtrix-breaking-${c.lang}.png`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("Card downloaded. Post it on social media.");
+  } catch (e) { fail(e); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+
+function drawCard() {
+  const c = S.card, el = $(".bd-card"); if (!el) return;
+  const langOpts = SC_LANGS.map(([v, n]) => `<option value="${v}" ${c.lang === v ? "selected" : ""}>${n}</option>`).join("");
+  const kindOpts = SC_KINDS.map(([v, n]) => `<option value="${v}" ${c.kind === v ? "selected" : ""}>${n}</option>`).join("");
+  const deskOpts = Object.keys(DESK).map(k => `<option value="${esc(k)}" ${c.desk === k ? "selected" : ""}>${esc(deskLabel(k, c.lang))} · ${esc(k)}</option>`).join("");
+  const breakingPic = S.media?.kind === "image" && S.media.url;
+  el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2>Breaking card for social <small class="muted">· 1080×1080 · download and post on Facebook, Instagram, YouTube</small></h2></div>
+    <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:300px;display:flex;flex-direction:column;gap:12px">
+        <div class="row" style="gap:14px;flex-wrap:wrap">
+          <label>Language <select id="scLang">${langOpts}</select></label>
+          <label>Flash <select id="scKind">${kindOpts}</select></label>
+          <label>Desk <select id="scDesk">${deskOpts}</select></label>
+        </div>
+        <label class="bd-line" style="display:block"><textarea id="scLine" rows="3" maxlength="200" data-no-tr placeholder="${scPlaceholder(c.lang)}">${esc(c.line)}</textarea></label>
+        <label class="bd-line" style="display:block"><textarea id="scSub" rows="2" maxlength="160" data-no-tr placeholder="${scSubPlaceholder(c.lang)}">${esc(c.sub)}</textarea></label>
+        <div class="bd-media"><b>Picture (required)</b>
+          ${c.image ? `<div class="bd-mprev"><img src="${esc(c.image)}" alt="" style="max-height:90px;border-radius:8px"><small data-no-tr>${esc(c.image)}</small><button class="btn sm red" type="button" id="scImgX">Remove</button></div>` : `<p class="muted" style="margin:0">A social breaking card carries a photo. Upload one, paste a link, or pick from recent uploads.</p>`}
+          <div class="row" style="flex-wrap:wrap">
+            <label class="btn sm">Upload picture<input type="file" id="scImg" accept="image/*" hidden></label>
+            <button class="btn sm" type="button" id="scPick">Recent uploads</button>
+            ${breakingPic ? `<button class="btn sm" type="button" id="scUseBreak">Use the breaking picture</button>` : ""}
+          </div>
+          <div class="row"><input id="scLink" placeholder="or paste a picture link (https://…)" style="flex:1" data-no-tr><button class="btn sm" type="button" id="scLinkAdd">Add link</button></div>
+          <div class="bd-prog" id="scProg" hidden><i></i></div>
+        </div>
+        <div class="row"><button class="btn red" id="scDl" ${c.line.trim() && c.image ? "" : "disabled"}>Download card (.png)</button></div>
+        <p class="muted" style="margin:0">The headline, the flash and the brand are drawn in the language chosen; the picture fills the card. Sources are never shown.</p>
+      </div>
+      <div style="flex:none"><div class="muted" style="margin-bottom:6px">Preview</div>
+        <div style="width:360px;height:360px;overflow:hidden;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);background:#0b0507">
+          <iframe id="scPrev" title="Card preview" sandbox="allow-same-origin" style="width:1080px;height:1080px;border:0;transform:scale(.3333);transform-origin:top left"></iframe>
+        </div>
+      </div>
+    </div>`;
+  $("#scLang").onchange = e => { S.card.lang = e.target.value; drawCard(); };
+  $("#scKind").onchange = e => { S.card.kind = e.target.value; updateCardPreview(); };
+  $("#scDesk").onchange = e => { S.card.desk = e.target.value; updateCardPreview(); };
+  $("#scLine").oninput = e => { S.card.line = e.target.value; updateCardPreview(); };
+  $("#scSub").oninput = e => { S.card.sub = e.target.value; updateCardPreview(); };
+  $("#scImgX")?.addEventListener("click", () => { S.card.image = ""; drawCard(); });
+  $("#scUseBreak")?.addEventListener("click", () => { S.card.image = S.media.url; drawCard(); });
+  $("#scLinkAdd").onclick = () => { const u = $("#scLink").value.trim(); if (!/^https:\/\//.test(u)) return toast("Paste a link that starts with https://", true); S.card.image = u; drawCard(); };
+  $("#scImg").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast("Uploading the picture…"); S.card.image = await uploadImage(f); drawCard(); } catch (err) { fail(err); } };
+  $("#scPick").onclick = pickUpload;
+  $("#scDl").onclick = downloadCard;
+  updateCardPreview();
+}
+
 // Program monitors: what each channel has on air now (muted).
 function monitors() {
   $(".bd-mons").innerHTML = Object.entries(CH).map(([ch, n]) => `<div class="bd-mon ${ch}"><small class="muted">${n} · on air</small><div class="bd-screen" id="mon-${ch}"></div></div>`).join("");
@@ -172,6 +275,7 @@ async function load() {
   if (!user) return;
   $("main").innerHTML = `<div class="bd-wrap"><div class="bd-col"><section class="panel bd-break"><p class="muted">Loading…</p></section></div>
     <div class="bd-col"><section class="panel bd-monp"><h2>On air</h2><div class="bd-mons"></div></section><section class="panel bd-big"></section>
-    <p class="muted" style="margin:0">Lives, the live split and its pointers are on the <a href="/livefeed.html">LiveFeed desk</a>.</p></div></div>`;
-  await load(); monitors(); setInterval(load, 20000);
+    <p class="muted" style="margin:0">Lives, the live split and its pointers are on the <a href="/livefeed.html">LiveFeed desk</a>.</p></div></div>
+    <section class="panel bd-card" style="margin-top:18px"><p class="muted">Loading…</p></section>`;
+  await load(); monitors(); drawCard(); setInterval(load, 20000);
 })();
