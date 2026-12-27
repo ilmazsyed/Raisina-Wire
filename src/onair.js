@@ -4,8 +4,9 @@
 import { shell, api, toast, fail, esc, $, $$, istDay, printDoc } from "./crshell.js";
 import { digits } from "./i18n.js";
 import { loadSourceData, buildSourceList, sourceTile, addSourceDialog, removeSource, clearSources, toggleMute, splitScene } from "./pcrsrc.js";
+import { mountSocialCard } from "./socialcarddesk.js";
 
-const TABS = { switcher: "Switcher", polls: "Polls", results: "Results", comments: "Comments", sponsors: "Sponsors", reports: "Reports" };
+const TABS = { switcher: "Switcher", polls: "Polls", results: "Results", comments: "Comments", sponsors: "Sponsors", card: "Social card", reports: "Reports" };
 let tab = new URLSearchParams(location.search).get("tab") || "switcher";
 const CH = { h: "Rashtrix TV", v: "Rashtrix Shorts" };
 const ctl = (ch, cmd, args) => api(`/api/ctl/${ch}/cmd`, { method: "POST", body: { cmd, args } });
@@ -20,6 +21,8 @@ async function draw() {
 }
 
 const VIEWS = {
+  // The breaking social card (1080×1080) to download and post on Facebook, Instagram or YouTube.
+  async card(el) { el.innerHTML = `<div class="panel"></div>`; mountSocialCard($(".panel", el)); },
   // The switcher: what is on air, the channel's source grid (the PCR's, src/pcrsrc.js) and quick
   // takes: a source full screen, or split with what is on air, with its sound or muted.
   async switcher(el) {

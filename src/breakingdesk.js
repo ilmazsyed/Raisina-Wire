@@ -10,6 +10,7 @@ import { shell, api, toast, fail, esc, $, $$, istClock } from "./crshell.js";
 import { mountTV } from "./engine.js";
 import { digits } from "./i18n.js";
 import { libraryPicker } from "./libpick.js";
+import { mountSocialCard } from "./socialcarddesk.js";
 
 const S = { d: null, mon: {}, lines: [""], media: null, bb: null, bbDirty: false };
 const CH = { h: "Rashtrix TV", v: "Rashtrix Shorts" };
@@ -172,6 +173,9 @@ async function load() {
   if (!user) return;
   $("main").innerHTML = `<div class="bd-wrap"><div class="bd-col"><section class="panel bd-break"><p class="muted">Loading…</p></section></div>
     <div class="bd-col"><section class="panel bd-monp"><h2>On air</h2><div class="bd-mons"></div></section><section class="panel bd-big"></section>
-    <p class="muted" style="margin:0">Lives, the live split and its pointers are on the <a href="/livefeed.html">LiveFeed desk</a>.</p></div></div>`;
-  await load(); monitors(); setInterval(load, 20000);
+    <p class="muted" style="margin:0">Lives, the live split and its pointers are on the <a href="/livefeed.html">LiveFeed desk</a>.</p></div></div>
+    <section class="panel bd-card" style="margin-top:18px"></section>`;
+  await load(); monitors();
+  mountSocialCard($(".bd-card"), { getDeskPicture: () => (S.media?.kind === "image" ? S.media.url : null) });
+  setInterval(load, 20000);
 })();
