@@ -1,0 +1,32 @@
+/* The Video Studio (vstudio.html). */
+.vs{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px;padding:14px 16px 80px;align-items:start}
+.vs h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+.vs h2 i{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font:800 13px/1 Manrope,sans-serif}
+.vs .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.vs .stack,.vs-main,.vs-side,.vs-work{display:grid;gap:10px;min-width:0;align-content:start}
+.vs input:not([type=checkbox]):not([type=range]),.vs select,.vs textarea{width:100%;font-family:"Hind Siliguri","Hind",Manrope,sans-serif;font-size:14px}
+.vs-item{display:grid;gap:4px;text-align:left;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--panel2)}
+.vs-item.on{border-color:var(--amber)}.vs-item small{color:var(--mute)}
+.vs-top{display:flex;gap:10px;align-items:end}.vs-top label{flex:1}.vs-saved{color:#7fe0aa;padding-bottom:7px;white-space:nowrap}.vs-saved.warn{color:#ffd166}
+.vs-cols{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+.vs-view{position:sticky;top:64px;display:grid;gap:8px}.vs-view canvas{width:100%;height:auto;max-height:72vh;object-fit:contain;border-radius:8px;background:#000;display:block}.vs-view input{width:100%}
+.vs-drop{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px dashed #3a465e;border-radius:8px}.vs-drop span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.vs-drop .btn,.vs-photo .btn{display:inline-block;color:var(--ink)}
+.vs-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.vs-photo{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;padding:10px;border-radius:8px;background:var(--panel2)}
+.vs-pic{position:relative;align-self:start}.vs-pic img{width:100%;border-radius:6px;display:block}.vs-pic b{position:absolute;left:4px;top:4px;min-width:20px;text-align:center;border-radius:5px;background:#000c;font-size:12px}.vs-pic u{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid #fff;background:var(--red)}
+.vs input.need{border-color:var(--amber)}
+.vs .chk{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--ink)}.vs .chk input{margin-top:2px;flex:none}
+.vs-sp{padding:10px;border-radius:8px;background:var(--panel2)}
+.vs-warn,.vs-ok{margin:0;padding:9px 11px;border-radius:8px;font-size:13px}.vs-warn{background:#3b2c0a;color:#ffd98a}.vs-ok{background:#0f2f22;color:#9be8c0}
+.vs summary{cursor:pointer;color:#9cc3ff}.vs-lines{display:grid;gap:6px;margin-top:10px;max-height:420px;overflow:auto}
+.vs-line{display:flex;gap:8px;align-items:flex-start}.vs-line>div{flex:1;min-width:0}.vs-line p{margin:0 0 4px;font:500 15px/1.45 "Hind Siliguri",sans-serif}.vs .vs-line select{width:130px}
+.vs-scene{border-radius:8px;background:var(--panel2);padding:10px;display:grid;gap:8px}.vs-scene header{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vs-scene header b{min-width:24px}.vs .vs-scene header select{width:auto;max-width:190px}.vs .vs-scene header .vs-ln{flex:1;min-width:140px;max-width:none}
+.vs-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.vs-f .wide{grid-column:1/-1}
+.vs-cut{position:relative;touch-action:none;cursor:crosshair;user-select:none;width:fit-content;margin:auto}.vs-cut img{display:block;max-width:100%;max-height:68vh}.vs-cut svg{position:absolute;inset:0;width:100%;height:100%}.vs-cut polygon{fill:#e1251b33;stroke:#fff;stroke-width:3;vector-effect:non-scaling-stroke}
+dialog .stack{display:grid;gap:10px}
+.vs-prog{position:relative;height:30px;border-radius:8px;background:var(--panel2);overflow:hidden}.vs-prog i{position:absolute;inset:0 auto 0 0;background:#157a55;transition:width .3s}.vs-prog span{position:relative;display:block;padding:6px 10px;font-size:13px;font-weight:600}
+.vs-done{width:min(270px,100%);border-radius:8px;background:#000;display:block}
+.vs-empty{padding:12vh 20px;text-align:center;color:var(--mute);max-width:560px;margin:auto}
+@media (max-width:1180px){.vs{grid-template-columns:1fr}.vs-cols{grid-template-columns:minmax(0,1fr) 280px}}
+@media (max-width:760px){.vs{padding:10px 10px 110px}.vs-cols{grid-template-columns:1fr}.vs-view{position:static;order:-1}.vs-view canvas{max-height:52vh}.vs-photos{grid-template-columns:1fr}.vs-top{flex-wrap:wrap}.vs-top label{flex-basis:100%}}
