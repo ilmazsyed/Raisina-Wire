@@ -8,6 +8,7 @@ import { bnLine } from "./bnline.js";
 import { adsOnAir } from "./ads.js";
 import { headsSettings, buildHeads, headVoices } from "./headlines.js";
 import { lrdForScreens } from "./liverundown.js";
+import { VIDEO_MAX_HOURS, freshVideo } from "./freshness.js";
 import { xplForScreens } from "./explainer.js";
 import { ownTicker } from "./headlines.js";
 import { topStories } from "./topband.js";
@@ -112,24 +113,18 @@ export async function shortsList(env, limit = 60) {
 // on the horizontal screen). With "other playlists" on in the control room
 // (or while its own playlists have nothing yet), the long videos (over three minutes) of the
 // vertical channel's sources join in. Either way the newest video plays first.
-// Freshness (a news channel): today's uploads (India time) play, newest first; when there are
-// fewer than ten, the most recent of the day before fill in up to ten. Nothing older than 30
-// hours goes on air, except videos the control room marks "keep running" (and, when nothing at
-// all is that new, the most recent ten).
-export const VIDEO_FRESH_HOURS = 30, DAILY_MIN = 10;
+// Freshness (a news channel, src/freshness.js): only videos uploaded in the last 24 hours play,
+// newest first. Nothing older goes on air, except videos the control room marks "keep running" or
+// "evergreen". With no video that new, the channel runs its news flashes, bulletins and AVO
+// stories without videos (it never falls back to older ones).
+export const VIDEO_FRESH_HOURS = VIDEO_MAX_HOURS;
 export const LIB_HOURS = 36;
 const libCutoff = () => new Date(Date.now() - LIB_HOURS * 3600e3).toISOString();
 export function freshOnly(list, now = Date.now()) {
   const t = v => Date.parse(v.publishedAt || "") || 0;
-  const ist = new Date(now + 5.5 * 3600e3), midnight = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 5.5 * 3600e3;
-  const recent = list.filter(v => !v.keep && t(v) >= now - VIDEO_FRESH_HOURS * 3600e3).sort((a, b) => t(b) - t(a));
-  const today = recent.filter(v => t(v) >= midnight), earlier = recent.filter(v => t(v) < midnight);
-  let pick = [...today, ...earlier.slice(0, Math.max(0, DAILY_MIN - today.length))];
-  // Nothing new in 30 hours: the most recent videos there are play (up to ten), so the channel
-  // never runs without pictures.
-  if (!pick.length) pick = list.filter(v => !v.keep).sort((a, b) => t(b) - t(a)).slice(0, DAILY_MIN);
+  const recent = list.filter(v => !v.keep && freshVideo(v.publishedAt, now));
   const kept = list.filter(v => v.keep);
-  return [...pick, ...kept].sort((a, b) => t(b) - t(a));
+  return [...recent, ...kept].sort((a, b) => t(b) - t(a));
 }
 async function playable(env, ch, s = {}) {
   // By shape, whichever channel's source brought the video in: portrait videos play only on the
@@ -161,7 +156,7 @@ async function evergreens(env, ch) {
 /* ---------- Scheduled cut-ins (control room > Scheduler) ---------- */
 // Each active cut-in's coming times (India time) as moments, from an hour ago to a day ahead,
 // with the videos to play; the screens put them on air (src/engine.js), after any bulletin,
-// weather and market update that is on at that moment. Scheduled videos ignore the 30-hour
+// weather and market update that is on at that moment. Scheduled videos ignore the 24-hour
 // freshness rule: scheduling them is the control room's choice.
 const IST = 5.5 * 3600e3;
 export function cutinTimes(row, now = Date.now()) {

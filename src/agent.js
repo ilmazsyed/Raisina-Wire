@@ -35,6 +35,7 @@
 // - The cost meter: Claude Haiku's spend this month against the owner's budget, alerts at 80% and
 //   100%; at 100% the agent steps down to Mistral until the next month.
 import { AGENT_KEY, SHEET_KEY, AGENT_DEFAULT, BLOCKED_CHANNELS, TONES, SHEET_DEFAULT, TIER_RULES, MODES, BRAINS, agentCfg, activeSheet, forgetAgentCfg, avoLacks, agentLive, agentSwitch } from "./agentgate.js";
+import { videoCutoffIso } from "./freshness.js";
 import { think, brainOrder, brainState, budgetAlerts } from "./agentai.js";
 import { getCharter, charterPrompt } from "./charter.js";
 import { avoScript, regionOf, screenStory } from "./avo.js";
@@ -738,7 +739,8 @@ export async function agentPhotos(env, b = null, by = "") {
 
 // In the second quarter of each half-hour, for the next half-hour of each channel: two of
 // Rashtrix's own YouTube videos at :05 and :20 (:35 and :50), the ones closest to the stories on
-// air, else the newest. A half-hour the desk has already planned something into is left alone.
+// air, else the newest; only videos uploaded in the last 24 hours (src/freshness.js). A half-hour
+// the desk has already planned something into is left alone.
 async function wheelStep(env, cfg, nowMs) {
   if (!agentLive(cfg) || !cfg.videos) return;
   const m = new Date(nowMs).getUTCMinutes() % 30;
@@ -754,7 +756,7 @@ async function wheelStep(env, cfg, nowMs) {
     const adds = Array.isArray(raw.adds) ? raw.adds : [];
     if (adds.some(a => !a.daily && a.at >= start && a.at < start + 1800e3)) { await put(env, done, start); continue; }
     const vids = (await env.DB.prepare(`SELECT yt_id, title, duration FROM tv_items WHERE channel=? AND playable=1 AND excluded=0 AND duration BETWEEN 30 AND 900 AND published_at>=? ORDER BY published_at DESC LIMIT 40`)
-      .bind(ch, new Date(nowMs - 7 * 864e5).toISOString()).all().catch(() => ({ results: [] }))).results.filter(v => !used.some(u => u.id === v.yt_id));
+      .bind(ch, videoCutoffIso(nowMs)).all().catch(() => ({ results: [] }))).results.filter(v => !used.some(u => u.id === v.yt_id));
     if (!vids.length) continue;
     // (the videos' meaning, kept with the stories' as "yt:<id>")
     const need = vids.map(v => `yt:${v.yt_id}`);

@@ -2,6 +2,7 @@
 // day, the midnight (India time) archive with its as-run log, and proof-of-play reports.
 // Rundowns are kept for ARCHIVE_DAYS (default 90) and then deleted.
 import { ITEM_TYPES, itemScene, itemDuration, timings } from "./scenes.js";
+import { videoCutoffIso } from "./freshness.js";
 import { screenStory } from "./avo.js";
 import { CLOCK_DEFAULT, SEG_NAMES } from "./segments.js";
 
@@ -175,7 +176,8 @@ export async function handleRundowns(request, env, url, user, { json, err, audit
     }
     if (id === "library" && method === "GET") {
     const ch = CH.includes(url.searchParams.get("channel")) ? url.searchParams.get("channel") : "h", since = new Date(Date.now() - 72 * 3600e3).toISOString();
-    const vids = (await env.DB.prepare("SELECT i.yt_id, i.title, i.duration, i.thumb, i.published_at FROM tv_items i WHERE i.channel=? AND i.excluded=0 AND i.playable=1 AND i.published_at>=? ORDER BY i.published_at DESC LIMIT 200").bind(ch, since).all().catch(() => ({ results: [] }))).results;
+    // (videos: only those uploaded in the last 24 hours, or kept, src/freshness.js)
+    const vids = (await env.DB.prepare("SELECT i.yt_id, i.title, i.duration, i.thumb, i.published_at FROM tv_items i WHERE i.channel=? AND i.excluded=0 AND i.playable=1 AND (i.published_at>=? OR i.keep=1 OR i.evergreen=1) ORDER BY i.published_at DESC LIMIT 200").bind(ch, videoCutoffIso()).all().catch(() => ({ results: [] }))).results;
     const avo = (await env.DB.prepare("SELECT * FROM avo_stories WHERE status='ready' AND published_at>=? ORDER BY published_at DESC LIMIT 200").bind(since).all().catch(() => ({ results: [] }))).results;
     return json({ videos: vids.map(v => ({ ytId: v.yt_id, title: v.title, dur: v.duration, thumb: v.thumb, at: v.published_at })), avo: avo.map(x => ({ ...screenStory(x), at: x.published_at })) }, 200, { "cache-control": "no-store" });
   }    const r = await env.DB.prepare("SELECT * FROM rundowns WHERE id=?").bind(id).first();
