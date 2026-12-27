@@ -4,12 +4,14 @@
 import { api, toast, esc, $, $$, fmt } from "./crshell.js";
 import { digits } from "./i18n.js";
 import { thumbImg, clipThumbs } from "./clipthumb.js";
+import { freshVideo } from "./freshness.js";
 
 let cache = null, cacheAt = 0;
+// (YouTube videos: only those uploaded in the last 24 hours, or kept, src/freshness.js)
 export async function libraryItems(force = false) {
   if (!force && cache && Date.now() - cacheAt < 30e3) return cache;
   const d = await api("/api/admin/library");
-  const videos = d.playlists.flatMap(p => p.videos.map(v => ({ ...v, playlist: p.title }))).filter(v => !v.deleted && v.playable)
+  const videos = d.playlists.flatMap(p => p.videos.map(v => ({ ...v, playlist: p.title }))).filter(v => !v.deleted && v.playable && (v.keep || v.evergreen || freshVideo(v.publishedAt)))
     .map(v => ({ type: "video", id: v.ytId, ch: v.ch, title: v.title, dur: v.dur || 0, thumb: v.thumb, url: `https://www.youtube.com/watch?v=${v.ytId}`, at: v.addedAt, keep: !!(v.keep || v.keepAll || v.evergreen), meta: v.playlist, aired: v.aired, vertical: v.vertical }));
   const avo = d.avo.filter(x => ["ready", "off"].includes(x.status)).map(x => ({ type: "avo", id: x.id, title: x.title, dur: Math.round(x.secs || 0), thumb: x.images?.[0]?.src || "", at: x.made, keep: x.keep, meta: `${x.desk || ""}`, kind: x.kind, aired: x.aired, story: x }));
   const clips = d.clips.map(c => ({ type: "clip", id: c.id, title: c.title, dur: c.dur || 0, url: c.url, at: c.at, keep: c.keep || c.ad, meta: c.audio ? "Audio" : "Video file", audio: c.audio, aired: c.aired, thumb: c.thumb || "" }));
