@@ -1,3 +1,4 @@
+import { fbStreamRoute, fbcdnRoute } from "./fbstream.js";
 import { itemScene } from "./scenes.js";
 import { cached, categorize, DESKS } from "./feeds.js";
 import { bulletinRank } from "./labels.js";
@@ -1397,6 +1398,9 @@ async function api(request, env, ctx) {
   { const m = url.pathname.match(/^\/api\/tv\/explainer\/([\w-]{8,64})$/); if (m && request.method === "GET") { const x = await explainerForScreens(env, m[1]); return x ? json({ explainer: x }, 200, { "cache-control": "public, max-age=30" }) : err("Not found.", 404); } }
   // The AVO engine (src/avo.js): a story's pictures, and each time a story goes out.
   { const m = url.pathname.match(/^\/api\/tv\/aimg\/([^/]+)\/(\d{1,2})$/); if (m && request.method === "GET") return avoImageRoute(env, decodeURIComponent(m[1]), m[2], request); }
+  // A Facebook live, relayed so the broadcast output plays it with its sound (src/fbstream.js).
+  if (url.pathname === "/api/tv/fb/stream" && request.method === "GET") return fbStreamRoute(request, url);
+  if (url.pathname.startsWith("/api/tv/fbcdn/") && request.method === "GET") return fbcdnRoute(request, url);
   // Video-start diagnostics: each screen reports how long a video took to start after its turn
   // (whether it was loaded in advance, the player's states with their timings, the kind of device).
   // No personal data; the last 60 are kept, to find what holds a video back on real phones.
