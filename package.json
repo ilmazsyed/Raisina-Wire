@@ -20,6 +20,7 @@
     "@cloudflare/puppeteer": "1.4.0",
     "hls.js": "^1.5.17",
     "mp4-muxer": "^5.2.2",
+    "shaka-player": "^5.4.0",
     "webm-muxer": "^5.1.4"
   }
 }

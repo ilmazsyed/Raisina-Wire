@@ -17,6 +17,7 @@ import "./tv.css";
 import { LAYOUTS } from "./scenes.js";
 import { LOOKS } from "./looks.js";
 import { fbVideo } from "./fbvideo.js";
+import { fbRelayVideo } from "./fbrelay.js";
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bnDigits = s => String(s).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
@@ -886,6 +887,8 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     }, 1000);
   }
   function makeSource(el, src, offset, isMain, solo) {
+    // (a Facebook link saved as another kind of feed, such as an HLS stream, is a Facebook live)
+    if (src.kind !== "fb" && /^https:\/\/(?:www\.|m\.|web\.)?(?:facebook\.com|fb\.watch)\//i.test(String(src.url || ""))) src = { ...src, kind: "fb" };
     const slot = { el, src, destroy() {}, setMuted() {}, stalled: () => false };
     const mute = () => st.muted || !isMain;
     if (src.kind === "yt" && src.id && mode === "app" && isMain && solo) return sharedYT(el, src, offset);
@@ -1007,8 +1010,13 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       el.innerHTML = `<div class="tvp-shield"></div>`;
       const tapHere = () => { if (!st.alive || !el.isConnected || !isMain || output) return; el.classList.add("tap-play"); el.querySelector(".tvs-hint")?.remove(); el.insertAdjacentHTML("beforeend", `<span class="tvs-hint">${mode === "app" ? "🔊 শব্দ শুনতে ভিডিওতে একবার ট্যাপ করুন" : "🔊 Tap the video once for its sound"}</span>`); };
       const tapped = () => { el.classList.remove("tap-play"); el.querySelector(".tvs-hint")?.remove(); };
-      const fb = fbVideo(el, src.url, { muted: mute(), onBlocked: tapHere, onTapped: tapped });
-      slot.setMuted = m => fb.setMuted(m || !isMain);
+      // The broadcast output, where no one can tap, plays the live's own stream in its own player,
+      // relayed by the Worker (src/fbrelay.js), so it goes on air with its sound; Facebook's player
+      // takes over if the stream cannot be had.
+      let wantMuted = mute(), fb;
+      const fbPlayer = () => fbVideo(el, src.url, { muted: wantMuted, onBlocked: tapHere, onTapped: tapped });
+      fb = output ? fbRelayVideo(el, src.url, { muted: wantMuted, onFail: () => { if (!st.alive || !el.isConnected) return; fb.destroy(); fb = fbPlayer(); } }) : fbPlayer();
+      slot.setMuted = m => { wantMuted = m || !isMain; fb.setMuted(wantMuted); };
       slot.play = () => fb.play();
       slot.destroy = () => fb.destroy();
     } else if (src.kind === "vdo" && src.url) {

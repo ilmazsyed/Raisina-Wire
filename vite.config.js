@@ -21,7 +21,7 @@ function precacheServiceWorker() {
         // artwork, the maps and the video player's stream library are fetched when first used
         // (and then kept), so installing the app does not download megabytes a reader never uses.
         .filter(f => !/^\/(sw\.js|_headers|og-image[\w-]*\.jpg|admin|tv\.html|producer|pcr|studio|prompter|guest|onair|adsdesk|avodesk|avorec|breaking|charter|explainer|headlines|library|livefeed|liverundown|newsprint|oapdesk|progdesk|agent|tv\/|icon-512|maskable)/.test(f)
-          && !/\/(admin|tv|producer|pcr|studio|prompter|guest|onair|studiodesk|rtc|crshell|control|uilang|adsdesk|avodesk|avofile|avorec|breaking|charter|crmobile|deskgroups|explainer|headlines|libpick|library|livefeed|liverundown|newsprint|oapdesk|progdesk|agentdesk|mp4-muxer|webm-muxer|hls)-/.test(f)
+          && !/\/(admin|tv|producer|pcr|studio|prompter|guest|onair|studiodesk|rtc|crshell|control|uilang|adsdesk|avodesk|avofile|avorec|breaking|charter|crmobile|deskgroups|explainer|headlines|libpick|library|livefeed|liverundown|newsprint|oapdesk|progdesk|agentdesk|mp4-muxer|webm-muxer|hls|shaka-player[.\w]*)-/.test(f)
           && !/^\/brand\/(epaper-crest|mh-)/.test(f))
         .map(f => (f === "/index.html" ? "/" : f))
         .sort();
