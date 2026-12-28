@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS vstudio (
   data TEXT NOT NULL DEFAULT '{}',              -- JSON: audio, script, photos, speakers, lines, scenes
   secs REAL NOT NULL DEFAULT 0,
   film TEXT NOT NULL DEFAULT '',                -- the finished film in the clip store, when it was saved there
+  film_wide TEXT NOT NULL DEFAULT '',            -- the same film in 16:9
   approved_by TEXT NOT NULL DEFAULT '',
   approved_at TEXT,
   created_by TEXT NOT NULL DEFAULT '',

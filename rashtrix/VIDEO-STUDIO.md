@@ -1,7 +1,7 @@
 # The Video Studio
 
 `/vstudio.html` in the control room. An editor uploads a voiceover, its script and photographs; the
-desk builds a 9:16 cut-paper film (explainer or interview) with captions, music and the full logo.
+desk builds a cut-paper film (explainer or interview), in 9:16, 16:9 or both, with captions, music and the full logo.
 Everything is made in the editor's browser, so there is no render server and no cost.
 
 ## How it works
@@ -10,7 +10,7 @@ Everything is made in the editor's browser, so there is no render server and no 
 | --- | --- |
 | `src/vsalign.js` | Matches each word of the script to the voice by pauses and syllables (no speech recognition). Says at which line a voiceover stops early |
 | `src/vsboard.js` | The storyboard: `autoBoard` by rule, `cleanBoard` makes any storyboard safe |
-| `src/vsfilm.js` | Draws the film; every frame depends only on the time. All scene kinds are in `SCENES` |
+| `src/vsfilm.js` | Draws the film; every frame depends only on the time. All scene kinds are in `SCENES`; `R` holds the 9:16 layouts, `RW` the 16:9 ones (a new kind needs both) |
 | `src/vssound.js` | Levels the voice, adds synthesised music (lowered under speech) and effects |
 | `src/vsfile.js` | Encodes the file in the browser: MP4 where H.264 and AAC exist, else WebM |
 | `src/vstudio.js` | `/api/admin/vstudio`: projects, the free model's storyboard and subtitles, approval |
@@ -33,4 +33,3 @@ passed in (`BRAND` in the desk). They can be copied unchanged to Raisina Wire an
 2. Raisina Wire: the same files, its own `BRAND`, the migration under its own number.
 3. Calibrex OnAir: brand from `src/site/`, a `videoStudio` switch in `site.features`, interface text in
    `bn.js` and `hi.js`.
-4. A 16:9 version (the engine is 9:16 only).

@@ -1,5 +1,5 @@
 // The Video Studio (vstudio.html): a voiceover, its script and photographs go in; a cut-paper film
-// comes out, 9:16, with captions, music and the channel's own logo.
+// comes out, 9:16 or 16:9 (or both), with captions, music and the channel's own logo.
 //   1. Material: the voiceover, the script (or a first draft heard from the voice), the photographs,
 //      each with its credit; for an interview, the two speakers.
 //   2. Timing: every word of the script is matched to the voice (src/vsalign.js). If the voiceover
@@ -9,7 +9,7 @@
 //      made in this browser (src/vsfile.js), downloaded, or saved to the Content Library.
 import { shell, api, toast, fail, esc, $, $$, fmt } from "./crshell.js";
 import { parseScript, alignScript, speech, loudness } from "./vsalign.js";
-import { SCENES, PROPS, film, loadFilm, W, H } from "./vsfilm.js";
+import { SCENES, PROPS, SHAPES, film, loadFilm } from "./vsfilm.js";
 import { autoBoard, cleanBoard } from "./vsboard.js";
 import { decodeAudio, envelope, mixSound } from "./vssound.js";
 import { fileSupport, makeFilm } from "./vsfile.js";
@@ -17,7 +17,7 @@ import "./vstudiodesk.css";
 
 // The channel, for the film's logo and closing card. The engine itself knows no brand.
 const BRAND = { name: "Rashtrix 24×7 News", logo: "/brand/logo.webp", map: "/brand/worldmap-dots.webp", line: "rashtrix.live" };
-const ST = { list: [], cfg: {}, p: null, dirty: false, voice: null, voiceUrl: "", F: null, key: "", mix: null, mixKey: "", play: null, at: 0, stop: false, busy: false };
+const ST = { list: [], cfg: {}, p: null, dirty: false, voice: null, voiceUrl: "", F: null, key: "", mix: null, mixKey: "", play: null, at: 0, stop: false, busy: false, shape: "tall" };
 const D = () => ST.p.data, blank = () => ({ audio: null, script: "", photos: [], speakers: [], lines: [], scenes: [] });
 const lines = v => String(v || "").split("\n").map(s => s.trim()).filter(Boolean), cols = v => lines(v).map(l => l.split("|").map(s => s.trim()));
 const mark = () => { ST.dirty = true; ST.rev = (ST.rev || 0) + 1; ST.key = ""; const n = $(".vs-saved"); if (n) { n.textContent = "Not saved"; n.className = "vs-saved warn"; } if (ST.p.status !== "draft") { ST.p.status = "draft"; const a = $("#vsMake"); if (a) drawMake(); } later(); };
@@ -68,11 +68,12 @@ function draw() {
   $(".vs-main").innerHTML = `<section class="panel vs-top"><label>Headline<input id="vT" value="${esc(p.title)}" data-no-tr></label><span class="vs-saved ${ST.dirty ? "warn" : ""}">${ST.dirty ? "Not saved" : "Saved"}</span><button class="btn green" id="vSave" type="button">Save</button><button class="btn" id="vDel" type="button">Delete</button></section>
     <div class="vs-cols"><div class="vs-work">
       <section class="panel" id="vsMat"></section><section class="panel" id="vsTime"></section><section class="panel" id="vsBoard"></section><section class="panel" id="vsMake"></section></div>
-      <aside class="panel vs-view"><canvas width="${W}" height="${H}"></canvas><input type="range" min="0" max="1000" value="0" id="vSeek" aria-label="Position in the film"><div class="row"><button class="btn sm green" id="vPlay" type="button">Play</button><button class="btn sm" id="vHalt" type="button">Stop</button><span class="muted" id="vClock">0:00</span></div></aside></div>`;
+      <aside class="panel vs-view"><div class="vs-shape" role="group" aria-label="Shape of the preview">${Object.entries(SHAPES).map(([k, q]) => `<button class="btn sm${ST.shape === k ? " on" : ""}" data-shape="${k}" aria-pressed="${ST.shape === k}" type="button">${q[2]}</button>`).join("")}</div><canvas width="${SHAPES[ST.shape][0]}" height="${SHAPES[ST.shape][1]}"></canvas><input type="range" min="0" max="1000" value="0" id="vSeek" aria-label="Position in the film"><div class="row"><button class="btn sm green" id="vPlay" type="button">Play</button><button class="btn sm" id="vHalt" type="button">Stop</button><span class="muted" id="vClock">0:00</span></div></aside></div>`;
   $("#vT").oninput = e => { p.title = e.target.value; mark(); };
   $("#vSave").onclick = act($("#vSave"), "Saving…", () => save());
   $("#vDel").onclick = async () => { if (!confirm("Delete this video for good?")) return; try { await api(`/api/admin/vstudio/${p.id}`, { method: "DELETE" }); ST.p = null; ST.dirty = false; history.replaceState(null, "", location.pathname); draw(); load(); } catch (e) { fail(e); } };
   $("#vPlay").onclick = act($("#vPlay"), "Preparing…", () => play(ST.at)); $("#vHalt").onclick = halt;
+  $$("[data-shape]").forEach(b => b.onclick = () => { if (ST.busy || b.dataset.shape === ST.shape) return; halt(); ST.shape = b.dataset.shape; $$("[data-shape]").forEach(q => { const on = q === b; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); const cv = $(".vs-view canvas"); [cv.width, cv.height] = SHAPES[ST.shape]; still(ST.at); });
   $("#vSeek").oninput = async e => { halt(); if (await ready()) { ST.at = ST.F.total * e.target.value / 1000; still(ST.at); } };
   drawMaterial(); drawTiming(); drawBoard(); drawMake(); still(d.scenes.length ? ST.at : 0);
 }
@@ -158,29 +159,37 @@ function drawBoard() {
 /* ---------- approve and make ---------- */
 function drawMake() {
   const p = ST.p, d = D(), ok = p.status !== "draft" && !ST.dirty, bare = d.photos.filter(q => !q.credit.trim()).length;
-  $("#vsMake").innerHTML = `<h2><i>4</i> Approve and make</h2><div class="stack">${ok ? `<p class="vs-ok">Approved by <span data-no-tr>${esc(p.approvedBy)}</span>. Any change takes the approval back.</p><div class="row"><button class="btn red" id="kGo" type="button">Make the film</button>${p.film ? `<a class="btn" href="${esc(p.film)}" download>Download the saved film</a>` : ""}</div><div class="vs-prog" hidden><i></i><span></span></div><div id="kOut"></div>`
-    : `<label class="chk"><input type="checkbox" id="kF"> I have played the film through and checked every fact, name and number against our reporting</label><label class="chk"><input type="checkbox" id="kR"> We may use every photograph, and none of them suggests something that did not happen</label>${bare ? `<p class="vs-warn">${bare} ${bare === 1 ? "photograph has" : "photographs have"} no credit yet.</p>` : ""}<div class="row"><button class="btn green" id="kA" type="button"${d.scenes.length ? "" : " disabled"}>Approve</button></div>`}</div>`;
+  $("#vsMake").innerHTML = `<h2><i>4</i> Approve and make</h2><div class="stack">${ok ? `<p class="vs-ok">Approved by <span data-no-tr>${esc(p.approvedBy)}</span>. Any change takes the approval back.</p><div class="row"><button class="btn red" data-make="tall" type="button">Make 9:16</button><button class="btn red" data-make="wide" type="button">Make 16:9</button><button class="btn" data-make="tall wide" type="button">Make both</button><button class="btn" id="kStop" type="button" hidden>Stop</button></div><p class="muted">9:16 is for Reels, Shorts and Stories; 16:9 is for YouTube, TV and the website.</p>${p.film || p.filmWide ? `<div class="row">${p.film ? `<a class="btn sm" href="${esc(p.film)}" download>Saved film, 9:16</a>` : ""}${p.filmWide ? `<a class="btn sm" href="${esc(p.filmWide)}" download>Saved film, 16:9</a>` : ""}</div>` : ""}<div class="vs-prog" hidden><i></i><span></span></div><div id="kOut"></div>`
+    : `<label class="chk"><input type="checkbox" id="kF"> I have played the film through, in each shape we will use, and checked every fact, name and number against our reporting</label><label class="chk"><input type="checkbox" id="kR"> We may use every photograph, and none of them suggests something that did not happen</label>${bare ? `<p class="vs-warn">${bare} ${bare === 1 ? "photograph has" : "photographs have"} no credit yet.</p>` : ""}<div class="row"><button class="btn green" id="kA" type="button"${d.scenes.length ? "" : " disabled"}>Approve</button></div>`}</div>`;
   $("#kA")?.addEventListener("click", act($("#kA"), "Approving…", async () => { const facts = $("#kF").checked, rights = $("#kR").checked; if (!facts || !rights) throw new Error("Tick both first."); if (ST.dirty) await save(true); const r = await api(`/api/admin/vstudio/${p.id}/approve`, { method: "POST", body: { facts, rights } }); ST.p = { ...r.project, data: { ...blank(), ...r.project.data } }; draw(); load(); }));
-  $("#kGo")?.addEventListener("click", make);
+  $$("[data-make]").forEach(b => b.onclick = () => make(b.dataset.make.split(" "))); if ($("#kStop")) $("#kStop").onclick = () => { ST.stop = true; };
 }
-async function make() {
-  if (ST.busy) return; halt(); const bar = $(".vs-prog"), b = $("#kGo"), say = (k, t) => { bar.hidden = false; $("i", bar).style.width = `${Math.round(k * 100)}%`; $("span", bar).textContent = t; }; ST.busy = true; ST.stop = false; b.textContent = "Stop"; b.onclick = () => { ST.stop = true; };
+async function make(shapes) {
+  if (ST.busy) return; halt(); const bar = $(".vs-prog"), stop = $("#kStop"), btns = $$("[data-make]"), say = (k, t) => { bar.hidden = false; $("i", bar).style.width = `${Math.round(k * 100)}%`; $("span", bar).textContent = t; }; ST.busy = true; ST.stop = false; btns.forEach(b => { b.disabled = true; }); stop.hidden = false; $("#kOut").innerHTML = "";
   try {
-    if (!await fileSupport()) throw new Error("This browser cannot make video files. Use Chrome or Edge on a computer."); say(0, "Mixing the sound"); if (!await ready()) throw new Error("The film is not ready."); const x = project(), snd = await sound();
-    const out = await makeFilm(ST.F, snd, { cancelled: () => ST.stop, onProgress: (k, left) => say(k, `Making the film: ${Math.round(k * 100)}%${left > 5 ? ` · about ${left > 90 ? `${Math.round(left / 60)} min` : `${Math.round(left / 5) * 5} s`} left` : ""}. Keep this tab open.`) });
-    const name = `${(x.title || "film").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60)}.${out.ext}`, url = URL.createObjectURL(out.blob); say(1, `Done · ${(out.blob.size / 1048576).toFixed(0)} MB`);
-    $("#kOut").innerHTML = `<video controls playsinline src="${url}" class="vs-done"></video><div class="row"><a class="btn red" href="${url}" download="${esc(name)}">Download</a><button class="btn" id="kLib" type="button">Save to the Content Library</button></div>${out.ext === "webm" ? `<p class="vs-warn">This browser made a WebM file, which Instagram and Facebook may refuse. Chrome or Edge on Windows or a Mac makes an MP4.</p>` : ""}`;
-    $("#kLib").onclick = act($("#kLib"), "Saving…", async () => { const u = await uploadFile(new File([out.blob], name, { type: out.blob.type }), x.title, ST.F.total, k => say(k, `Saving: ${Math.round(k * 100)}%`)); await api(`/api/admin/vstudio/${ST.p.id}/film`, { method: "POST", body: { url: u, secs: ST.F.total } }); ST.p.film = u; ST.p.status = "made"; toast("Saved. The TV desks can use it now."); load(); });
-  } catch (e) { fail(e); bar.hidden = true; } finally { ST.busy = false; if (b.isConnected) { b.textContent = "Make the film"; b.onclick = make; } }
+    say(0, "Mixing the sound"); if (!await ready()) throw new Error("The film is not ready."); const x = project(), snd = await sound();
+    for (const [n, shape] of shapes.entries()) {
+      const [w, h, label] = SHAPES[shape]; if (!await fileSupport(w, h)) throw new Error("This browser cannot make video files. Use Chrome or Edge on a computer.");
+      const F = shape === ST.shape ? ST.F : film({ ...x, shape }, ST.A, BRAND), of = shapes.length > 1 ? ` (${n + 1} of ${shapes.length})` : "";
+      const out = await makeFilm(F, snd, { cancelled: () => ST.stop, onProgress: (k, left) => say(k, `Making ${label}${of}: ${Math.round(k * 100)}%${left > 5 ? ` · about ${left > 90 ? `${Math.round(left / 60)} min` : `${Math.round(left / 5) * 5} s`} left` : ""}. Keep this tab open.`) });
+      say(1, `${label} is ready · ${(out.blob.size / 1048576).toFixed(0)} MB`); offer(x, shape, label, out, F.total, say);
+    }
+  } catch (e) { fail(e); bar.hidden = true; } finally { ST.busy = false; btns.forEach(b => { b.disabled = false; }); stop.hidden = true; }
+}
+// A finished film: to watch, download, or save to the Content Library.
+function offer(x, shape, label, out, total, say) {
+  const name = `${(x.title || "film").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60)}-${label.replace(":", "x")}.${out.ext}`, url = URL.createObjectURL(out.blob), d = document.createElement("div"); d.className = "stack vs-out"; d.dataset.out = shape;
+  d.innerHTML = `<b>${label}</b><video controls playsinline src="${url}" class="vs-done ${shape}"></video><div class="row"><a class="btn red" href="${url}" download="${esc(name)}">Download ${label}</a><button class="btn" type="button">Save to the Content Library</button></div>${out.ext === "webm" ? `<p class="vs-warn">This browser made a WebM file, which Instagram and Facebook may refuse. Chrome or Edge on Windows or a Mac makes an MP4.</p>` : ""}`; $("#kOut").append(d);
+  const b = $("button", d), id = ST.p.id; b.onclick = act(b, "Saving…", async () => { const u = await uploadFile(new File([out.blob], name, { type: out.blob.type }), `${x.title.slice(0, 140)} ${label}`, total, k => say(k, `Saving ${label}: ${Math.round(k * 100)}%`)); await api(`/api/admin/vstudio/${id}/film`, { method: "POST", body: { url: u, secs: total, shape } }); if (ST.p?.id === id) { ST.p[shape === "wide" ? "filmWide" : "film"] = u; ST.p.status = "made"; } toast("Saved. The TV desks can use it now."); load(); });
 }
 /* ---------- the preview: the film itself ---------- */
-const project = () => ({ ...D(), title: ST.p.title, template: ST.p.template, lang: ST.p.lang, env: ST.env || [] });
+const project = () => ({ ...D(), title: ST.p.title, template: ST.p.template, lang: ST.p.lang, shape: ST.shape, env: ST.env || [] });
 async function ready() {
-  const d = D(); if (!d.lines.length) return false; const key = JSON.stringify([ST.p.title, d.lines, d.scenes, d.photos, d.speakers]);
-  if (!ST.F || ST.key !== key) { const pics = JSON.stringify(d.photos.map(p => p.url)); if (ST.pics !== pics || !ST.A) { ST.A = await loadFilm(project(), BRAND); ST.pics = pics; } if (ST.p.template === "interview" && ST.envUrl !== d.audio?.url) { const v = await voice(); ST.env = envelope(v.mono, v.rate); ST.envUrl = d.audio.url; } d.scenes = cleanBoard(d.scenes, project()); ST.F = film(project(), ST.A, BRAND); ST.key = key; }
+  const d = D(); if (!d.lines.length) return false; const words = JSON.stringify([ST.p.title, d.lines, d.scenes, d.photos, d.speakers]), key = ST.shape + words;
+  if (!ST.F || ST.key !== key) { const pics = JSON.stringify(d.photos.map(p => p.url)); if (ST.pics !== pics || !ST.A) { ST.A = await loadFilm(project(), BRAND); ST.pics = pics; } if (ST.p.template === "interview" && ST.envUrl !== d.audio?.url) { const v = await voice(); ST.env = envelope(v.mono, v.rate); ST.envUrl = d.audio.url; } d.scenes = cleanBoard(d.scenes, project()); ST.F = film(project(), ST.A, BRAND); ST.key = key; ST.words = words; }
   return true;
 }
-async function sound() { const k = ST.key; if (ST.mixKey !== k || !ST.mix) { ST.mix = await mixSound(await voice(), ST.F, D().lines); ST.mixKey = k; } return ST.mix; }
+async function sound() { const k = ST.words; if (ST.mixKey !== k || !ST.mix) { ST.mix = await mixSound(await voice(), ST.F, D().lines); ST.mixKey = k; } return ST.mix; }
 const clock = () => { const c = $("#vClock"), s = $("#vSeek"); if (c && ST.F) { c.textContent = `${fmt(ST.at)} / ${fmt(ST.F.total)}`; s.value = Math.round(ST.at / ST.F.total * 1000); } };
 async function still(t) { const cv = $(".vs-view canvas"); if (!cv || ST.play) return; try { if (!await ready()) return; ST.at = Math.min(t, ST.F.total - .05); ST.F.draw(cv.getContext("2d"), ST.at || 1.6); clock(); } catch (e) { console.warn(e); } }
 function halt() { const p = ST.play; ST.play = null; if (!p) return; cancelAnimationFrame(p.raf); try { p.src.stop(); } catch { /* ended */ } p.ctx.close(); }

@@ -1,17 +1,17 @@
 // The Video Studio's film made into a file, in the editor's own browser: MP4 (H.264 and AAC) where the
 // browser can, otherwise WebM. No server draws or stores anything while it is made, so it costs nothing
 // and works the same for every app that carries the studio.
-import { W, H, FPS } from "./vsfilm.js";
+import { FPS } from "./vsfilm.js";
 
 // What this browser can encode at the film's size: { kind, video, audio }, or null.
-export async function fileSupport() {
+export async function fileSupport(W = 1080, H = 1920) {
   if (!window.VideoEncoder || !window.AudioEncoder) return null;
   const ok = async (E, c) => { try { return (await E.isConfigSupported(c)).supported; } catch { return false; } }, a = { sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 };
   for (const [kind, vc, ac] of [["mp4", "avc1.640028", "mp4a.40.2"], ["mp4", "avc1.4d0028", "mp4a.40.2"], ["webm", "vp09.00.40.08", "opus"], ["webm", "vp8", "opus"]]) { const v = { codec: vc, width: W, height: H, bitrate: 7e6, framerate: FPS }; if (await ok(VideoEncoder, v) && await ok(AudioEncoder, { ...a, codec: ac })) return { kind, video: v, audio: { ...a, codec: ac } }; }
   return null;
 }
 export async function makeFilm(F, sound, { onProgress = () => {}, cancelled = () => false } = {}) {
-  const sup = await fileSupport(); if (!sup) throw new Error("This browser cannot make video files. Use Chrome or Edge on a computer.");
+  const { W, H } = F, sup = await fileSupport(W, H); if (!sup) throw new Error("This browser cannot make video files. Use Chrome or Edge on a computer.");
   const mp4 = sup.kind === "mp4", { Muxer, ArrayBufferTarget } = mp4 ? await import("mp4-muxer") : await import("webm-muxer"), target = new ArrayBufferTarget(), SR = 48000;
   const muxer = new Muxer({ target, ...(mp4 ? { fastStart: "in-memory" } : {}), video: { codec: mp4 ? "avc" : sup.video.codec.startsWith("vp09") ? "V_VP9" : "V_VP8", width: W, height: H, frameRate: FPS }, audio: { codec: mp4 ? "aac" : "A_OPUS", numberOfChannels: 2, sampleRate: SR } });
   let failed = null; const bad = e => { failed = e; };

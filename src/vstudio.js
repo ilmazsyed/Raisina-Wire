@@ -8,7 +8,7 @@
 //   POST   /api/admin/vstudio/<id>/subs        {to}: subtitles in a second language, one for each line
 //   POST   /api/admin/vstudio/<id>/listen      a piece of the voiceover (WAV): its words, as a first draft of a script
 //   POST   /api/admin/vstudio/<id>/approve     {facts, rights}: an editor has checked both; only then is the film made
-//   POST   /api/admin/vstudio/<id>/film        {url, secs}: the finished film, saved in the clip store
+//   POST   /api/admin/vstudio/<id>/film        {url, secs, shape}: a finished film (tall is 9:16, wide 16:9), saved in the clip store
 // The film itself is made in the editor's browser (src/vsfile.js): nothing is rendered here.
 import { geminiJSON, wireReady } from "./wiredesk.js";
 import { cleanBoard } from "./vsboard.js";
@@ -32,7 +32,7 @@ export function cleanProject(d, template) {
   o.scenes = cleanBoard(d.scenes, { lines: o.lines, photos: o.photos, title: d.title });
   return o;
 }
-const row = (r, full = true) => ({ id: r.id, title: r.title, template: r.template, lang: r.lang, status: r.status, secs: r.secs, film: r.film, approvedBy: r.approved_by, approvedAt: r.approved_at, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at, ...(full ? { data: j(r.data, {}) } : {}) });
+const row = (r, full = true) => ({ id: r.id, title: r.title, template: r.template, lang: r.lang, status: r.status, secs: r.secs, film: r.film, filmWide: r.film_wide, approvedBy: r.approved_by, approvedAt: r.approved_at, createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at, ...(full ? { data: j(r.data, {}) } : {}) });
 // What the film says and shows: changed, the approval no longer holds.
 const content = (title, d) => JSON.stringify([title, d.audio?.url, d.lines, d.scenes, d.speakers, (d.photos || []).map(p => ({ ...p, credit: "" }))]);
 
@@ -42,7 +42,7 @@ const side = { type: "OBJECT", properties: { label: S, photo: I } };
 const SCHEMA = { type: "OBJECT", required: ["scenes"], properties: { scenes: { type: "ARRAY", items: { type: "OBJECT", required: ["t", "line"], properties: {
   t: { type: "STRING", enum: Object.keys(SCENES) }, line: I, head: S, sub: S, kicker: S, who: S, role: S, stamp: S, photo: I, photos: { type: "ARRAY", items: I }, value: N, prefix: S, suffix: S, year: B, a: side, b: side, prop: { type: "STRING", enum: Object.keys(PROPS) },
   items: { type: "ARRAY", items: { type: "OBJECT", properties: { text: S, ok: B, when: S, what: S } } }, options: { type: "ARRAY", items: S }, places: { type: "ARRAY", items: { type: "OBJECT", properties: { name: S, lat: N, lon: N } } } } } } } };
-const SYSTEM = lang => `You are the graphics director of a news channel. You are given the narration of a short vertical video, line by line, with the time each line is spoken. Choose what is on screen: a list of scenes in a cut-paper, Vox-like style.
+const SYSTEM = lang => `You are the graphics director of a news channel. You are given the narration of a short video, line by line, with the time each line is spoken. Choose what is on screen: a list of scenes in a cut-paper, Vox-like style.
 Rules, in order:
 1. Facts only from the narration. Never add a name, number, date, place, quote or claim it does not contain. Numbers exactly as spoken. If you are not certain of a place's latitude and longitude, do not use a map.
 2. All on-screen words are in ${lang}, very short: "head" at most 6 words, "sub" at most 5, labels at most 3. Use the words the narrator says, so each label appears as it is spoken.
@@ -65,7 +65,7 @@ export async function handleVideoStudio(request, env, url, user, { json, err, au
   const [, , , , id, sub] = url.pathname.split("/").map(decodeURIComponent), m = request.method, ok = x => json({ ok: true, ...x }, 200, { "cache-control": "no-store" });
   const body = () => request.json().catch(() => ({})), me = user.display_name || user.email || "";
   try {
-    if (!id && m === "GET") { const { results } = await env.DB.prepare("SELECT id,title,template,lang,status,secs,film,approved_by,approved_at,created_by,created_at,updated_at FROM vstudio ORDER BY updated_at DESC LIMIT 200").all(); return ok({ projects: results.map(r => row(r, false)), writer: wireReady(env), listener: !!env.AI }); }
+    if (!id && m === "GET") { const { results } = await env.DB.prepare("SELECT id,title,template,lang,status,secs,film,film_wide,approved_by,approved_at,created_by,created_at,updated_at FROM vstudio ORDER BY updated_at DESC LIMIT 200").all(); return ok({ projects: results.map(r => row(r, false)), writer: wireReady(env), listener: !!env.AI }); }
     if (!id && m === "POST") { const b = await body(), n = crypto.randomUUID(); await env.DB.prepare("INSERT INTO vstudio (id,title,template,lang,created_by) VALUES (?,?,?,?,?)").bind(n, clean(b.title, 160) || "Untitled", TEMPLATES.includes(b.template) ? b.template : "explainer", LANGS[b.lang] ? b.lang : "bn", me).run(); await audit(env, user, "vstudio.new", "vstudio", n, {}); return ok({ id: n }); }
     const r = await env.DB.prepare("SELECT * FROM vstudio WHERE id=?").bind(id || "").first(); if (!r) return err("Not found.", 404);
     if (!sub && m === "GET") return ok({ project: row(r) });
@@ -95,7 +95,7 @@ export async function handleVideoStudio(request, env, url, user, { json, err, au
       const bare = (d.photos || []).findIndex(p => !p.credit); if (bare >= 0) return err(`Say whose photograph number ${bare + 1} is. Every photograph needs its credit.`);
       await env.DB.prepare("UPDATE vstudio SET status='approved', approved_by=?, approved_at=?, updated_at=? WHERE id=?").bind(me, now(), now(), id).run(); await audit(env, user, "vstudio.approve", "vstudio", id, { title: r.title }); return ok({ project: row(await env.DB.prepare("SELECT * FROM vstudio WHERE id=?").bind(id).first()) });
     }
-    if (sub === "film" && m === "POST") { const b = await body(), u = fileUrl(b.url); if (!u) return err("The film is not in the clip store."); if (r.status === "draft") return err("Approve the film first."); await env.DB.prepare("UPDATE vstudio SET status='made', film=?, secs=?, updated_at=? WHERE id=?").bind(u, sec(b.secs), now(), id).run(); await audit(env, user, "vstudio.film", "vstudio", id, { title: r.title }); return ok({}); }
+    if (sub === "film" && m === "POST") { const b = await body(), u = fileUrl(b.url); if (!u) return err("The film is not in the clip store."); if (r.status === "draft") return err("Approve the film first."); await env.DB.prepare(`UPDATE vstudio SET status='made', ${b.shape === "wide" ? "film_wide" : "film"}=?, secs=?, updated_at=? WHERE id=?`).bind(u, sec(b.secs), now(), id).run(); await audit(env, user, "vstudio.film", "vstudio", id, { title: r.title }); return ok({}); }
     return err("Not found.", 404);
   } catch (e) { return err(e.message || String(e)); }
 }
