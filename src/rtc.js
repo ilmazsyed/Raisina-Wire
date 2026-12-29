@@ -15,7 +15,7 @@ export async function iceServers(auth) {
 // Publish a camera/microphone stream. Returns { pc, sessionId, tracks: { video, audio } }.
 export async function publish(stream, auth, name = "guest") {
   const pc = new RTCPeerConnection({ iceServers: await iceServers(auth), bundlePolicy: "max-bundle" });
-  const tx = stream.getTracks().map(track => ({ track, t: pc.addTransceiver(track, { direction: "sendonly", ...(track.kind === "video" ? { sendEncodings: [{ maxBitrate: 1_500_000 }] } : {}) }) }));
+  const tx = stream.getTracks().map(track => ({ track, t: pc.addTransceiver(track, { direction: "sendonly", ...(track.kind === "video" ? { sendEncodings: [{ maxBitrate: 2_500_000 }] } : {}) }) }));
   const { sessionId } = await call("session", auth);
   const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
   const tracks = tx.map(({ track, t }) => ({ location: "local", mid: t.mid, trackName: `${name}-${track.kind}-${Math.random().toString(36).slice(2, 7)}` }));
