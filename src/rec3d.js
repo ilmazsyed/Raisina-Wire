@@ -9,7 +9,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { RED, RED2, GOLD, INK, OFF, MUTED, GFX, ease, inOut, fit, lines, txt, rr, ready } from "./recgfx.js";
+import { RED, RED2, GOLD, INK, OFF, MUTED, GFX, ease, inOut, fit, lines, txt, rr, ready, drawSuper } from "./recgfx.js";
 
 const clamp = x => Math.max(0, Math.min(1, x));
 const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
@@ -70,10 +70,7 @@ export function create() {
     // (a mask with rounded corners, for panels)
     const round = ar => tex(512, Math.round(512 / ar), (x, w, h) => { x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.fillStyle = "#fff"; rr(x, 0, 0, w, h, w * 0.025); x.fill(); });
     // (a name super, as on the studio's frames)
-    const superTex = (name, title) => tex(1024, 200, (x, w) => {
-      const n = fit(x, name || "", w - 80, 64, 800); x.fillStyle = "#fff"; x.fillRect(0, 0, n.w + 70, 104); x.fillStyle = RED; x.fillRect(0, 0, 12, 104); txt(x, n.s, 38, 52, n.size, INK, 800);
-      if (title) { const t = fit(x, title, w - 60, 40, 600); x.fillStyle = "rgba(10,14,23,.95)"; x.fillRect(0, 104, t.w + 60, 70); x.fillStyle = GOLD; x.fillRect(0, 104, t.w + 60, 4); txt(x, t.s, 30, 140, t.size, OFF, 600); }
-    });
+    const superTex = (name, title) => tex(1024, 200, (x, w) => drawSuper(x, 6, 6, w - 30, name, title, 104, 0.9));
     const lights = (s, key = 1.6) => { s.add(new THREE.AmbientLight(0xffffff, 0.35)); const d = new THREE.DirectionalLight(0xffffff, key); d.position.set(3, 5, 8); s.add(d); return d; };
     return { own, tex, basic, plane, gold, red, scene, backdrop, logo, dust, picture, round, superTex, lights, dispose: () => bin.forEach(x => x.dispose?.()) };
   }

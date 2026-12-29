@@ -221,11 +221,16 @@ export function mountRecStudio(el) {
       }
       const mw = Math.round(w * 0.7); return { media: { x: X, y: Y, w: mw, h }, people: grid(n, X + mw + g, Y, w - mw - g, h, g, n > 3 ? 2 : 1) };
     }
-    if (n <= 1) return { people: n ? [{ x: X, y: Y, w, h }] : [] };
+    // (one person, or the first in picture in picture, fills the frame edge to edge as a camera on
+    //  the air does; the super sits above the straps)
+    const whole = () => ({ x: 0, y: 0, w: W(), h: H(), full: true, sx: X, sy: Math.round(strapTop(W(), H())) - ((v ? 30 : 26) + (R.gfx?.kind === "breaking" ? 50 : 0)) * S() });
+    if (n <= 1) return { people: n ? [whole()] : [] };
     if (lay === "pip") {
-      // (the first person full, the others in small windows along the bottom right)
-      const sw = Math.round(w * (v ? 0.4 : 0.2)), sh = Math.round(sw / 1.33), out = [{ x: X, y: Y, w, h }];
-      for (let i = 1; i < n; i++) { const c = (i - 1) % (v ? 2 : 4), r = Math.floor((i - 1) / (v ? 2 : 4)); out.push({ x: X + w - 24 - (c + 1) * sw - c * 14, y: Y + h - 24 - (r + 1) * sh - r * 14, w: sw, h: sh }); }
+      // (the others in framed windows down the right, under the logo)
+      const m = n - 1, cols = v ? 2 : m > 2 ? 2 : 1, rows = Math.ceil(m / cols), top = v ? Y : 176 * S(), room = Math.round(strapTop(W(), H())) - top - (v ? 380 : 300) * S();
+      const g2 = 18 * S(), sw0 = Math.round((v ? w : w * (cols > 1 ? 0.36 : 0.24)) / cols - (cols - 1) * g2 / cols), sh0 = Math.min(Math.round(sw0 / 1.4), Math.round((room - (rows - 1) * g2) / rows)), sw = Math.round(sh0 * 1.4), sh = sh0;
+      const out = [whole()];
+      for (let i = 0; i < m; i++) { const c = i % cols, r = Math.floor(i / cols); out.push({ x: X + w - (cols - c) * sw - (cols - 1 - c) * g2, y: top + r * (sh + g2), w: sw, h: sh }); }
       return { people: out };
     }
     if (lay === "top" && !v) {
@@ -268,7 +273,7 @@ export function mountRecStudio(el) {
     drawBackground(ctx, w, h, set ? (set === "light" ? "light" : set === "red" ? "red" : "news") : R.theme, t, map);
   }
   const S = () => (R.shape === "v" ? W() : H()) / 1080;
-  function person(g, b, lit) { const p = R.people[g.id]; drawPerson(ctx, b, { video: R.vids[g.id], name: g.name, title: g.title, mute: p?.mute, lit }, S()); }
+  function person(g, b, lit) { const p = R.people[g.id]; drawPerson(ctx, b, { video: R.vids[g.id], name: R.gfx?.kind === "intro" && R.gfx.data.a === g.id ? "" : g.name, title: g.title, mute: p?.mute, lit: lit && !b.full, sec: performance.now() / 1000 }, S()); }
   const dims = m => [m.videoWidth || m.naturalWidth || 0, m.videoHeight || m.naturalHeight || 0];
   const ready = m => m && (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState >= 2 && m.videoWidth);
   function mediaBox(b) { drawMedia(ctx, b, R.vis?.item.el, S()); }
