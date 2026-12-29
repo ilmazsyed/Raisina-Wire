@@ -460,7 +460,8 @@ export function create() {
     // A studio set behind the people: `kind` is world, red, city or light; `live` moves it (drawn at
     // half size, which also softens it).
     set(ctx, w, h, kind, t, live) {
-      if (!live) { const pic = stillSet(kind, w, h); if (!pic) return false; setPic = pic; ctx.drawImage(pic, 0, 0, w, h); return true; }
+      // (the still set, with a slow drift as if a robotic camera were easing across the studio)
+      if (!live) { const pic = stillSet(kind, w, h); if (!pic) return false; setPic = pic; const q = t / 1000, z = 1.045 + 0.012 * Math.sin(q * 0.07), dx = (Math.sin(q * 0.05) * 0.5 + 0.5) * (z - 1) * w, dy = (Math.cos(q * 0.043) * 0.5 + 0.5) * (z - 1) * h * 0.6; ctx.drawImage(pic, -dx, -dy, w * z, h * z); return true; }
       const bw = Math.round(w / 2), bh = Math.round(h / 2);
       if (!bgR) { try { bgR = make(bw, bh); } catch { return false; } }
       if (!bg || bg.key !== `${kind}:${bw}x${bh}`) { if (!ready(mapImg)) return false; bg?.dispose(); bg = buildSet(kind, bw, bh, bgR); bg.key = `${kind}:${bw}x${bh}`; }

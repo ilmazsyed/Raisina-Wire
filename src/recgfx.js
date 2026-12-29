@@ -88,6 +88,29 @@ export function drawBackground(ctx, w, h, theme, t, map) {
   ctx.save(); ctx.globalCompositeOperation = light ? "source-over" : "lighter"; ctx.drawImage(f, 0, 0, w, h); ctx.restore();
 }
 
+// The life over a studio set: the lighting rig's beams swinging slowly, a scan of light running down
+// the LED wall, and dust floating in the beams. Drawn at a quarter of the size, which softens it
+// and keeps it cheap, and added on as light.
+const DUST = Array.from({ length: 60 }, (_, i) => ({ x: (i * 0.618034) % 1, y: (i * 0.414214 + 0.2) % 1, z: 0.3 + ((i * 0.754878) % 1) * 0.7, s: (i * 0.569840) % 1 }));
+const setFx = { c: null };
+export function drawSetFx(ctx, w, h, kind, t) {
+  const c = setFx.c ||= document.createElement("canvas"), fw = Math.round(w / 4), fh = Math.round(h / 4); if (c.width !== fw || c.height !== fh) { c.width = fw; c.height = fh; }
+  const x = c.getContext("2d"), q = t / 1000, light = kind === "light", col = kind === "red" ? "255,90,70" : kind === "city" ? "255,190,120" : light ? "255,255,255" : "120,170,255";
+  x.clearRect(0, 0, fw, fh); x.globalCompositeOperation = "lighter";
+  // (beams from the rig, swinging)
+  for (let i = 0; i < 4; i++) {
+    const ox = fw * (0.14 + i * 0.24), a = Math.sin(q * (0.21 + i * 0.05) + i * 1.7) * 0.32, len = fh * 1.15, wd = fw * 0.09;
+    x.save(); x.translate(ox, -fh * 0.05); x.rotate(a); const g = x.createLinearGradient(0, 0, 0, len); g.addColorStop(0, `rgba(${col},${light ? 0.07 : 0.16})`); g.addColorStop(1, `rgba(${col},0)`);
+    x.fillStyle = g; x.beginPath(); x.moveTo(-wd * 0.12, 0); x.lineTo(wd * 0.12, 0); x.lineTo(wd, len); x.lineTo(-wd, len); x.fill(); x.restore();
+  }
+  // (the scan down the LED wall)
+  const sy = ((q % 7) / 7) * fh * 0.75, sg = x.createLinearGradient(0, sy - fh * 0.05, 0, sy + fh * 0.05); sg.addColorStop(0, `rgba(${col},0)`); sg.addColorStop(0.5, `rgba(${col},${light ? 0.04 : 0.09})`); sg.addColorStop(1, `rgba(${col},0)`); x.fillStyle = sg; x.fillRect(0, sy - fh * 0.05, fw, fh * 0.1);
+  // (dust in the light)
+  for (const d of DUST) { const px = ((d.x + q * 0.006 * d.z + Math.sin(q * 0.3 + d.s * 9) * 0.01) % 1) * fw, py = ((d.y - q * 0.004 * d.z) % 1 + 1) % 1 * fh, r = 0.5 + d.z; x.fillStyle = `rgba(255,255,255,${(light ? 0.12 : 0.28) * d.z * (0.6 + 0.4 * Math.sin(q * 1.3 + d.s * 20))})`; x.fillRect(px, py, r, r); }
+  x.globalCompositeOperation = "source-over";
+  ctx.save(); ctx.globalCompositeOperation = light ? "screen" : "lighter"; ctx.drawImage(c, 0, 0, w, h); ctx.restore();
+}
+
 /* ---------- the slab: what every on-screen element is made of ---------- */
 // A plate with thickness, lit from above: the face, its lower edge seen as a bevel, a gloss on its
 // upper half, a fine highlight along the top and a soft cast shadow. Options: `flip` (0..1) turns it
@@ -105,6 +128,8 @@ function softShadow(ctx, x, y, w, h, r, S, k = 1) {
   ctx.save(); for (let i = 1; i <= 4; i++) { const g = i * r * 0.25; ctx.fillStyle = `rgba(0,0,0,${0.14 * k})`; ctx.fillRect(x - g * 0.5, y + g * 0.6, w + g, h + g * 0.5); } ctx.restore();
 }
 export function slab(ctx, x, y, w, h, st, S, o = {}) {
+  if (o.pop != null) { const k = o.pop; if (k <= 0.001) return; const cx = x + w / 2, cy = y + h / 2; ctx.save(); ctx.translate(cx, cy); ctx.scale(k, k); ctx.translate(-cx, -cy); slab(ctx, x, y, w, h, st, S, { ...o, pop: null }); ctx.restore(); return; }
+  if (o.grow != null && o.grow < 1) { const k = o.grow; if (k <= 0.002) return; const fw = w; w = Math.max(2, w * k); if (o.draw) { const d0 = o.draw; o = { ...o, draw: () => { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); d0(fw); } }; } }
   const f = o.flip ?? 1; if (f <= 0.001 || w <= 1 || h <= 1) return;
   const d = Math.max(3 * S, (o.depth ?? 0.13) * h), by = y + h + d;
   ctx.save();
@@ -130,6 +155,10 @@ export function slab(ctx, x, y, w, h, st, S, o = {}) {
 export const glint = (sec, every, dur = 0.9, off = 0) => { const p = ((sec + off) % every) / dur; return p < 1 ? p : null; };
 // (a flip up for an element that came on at `e` seconds, after `delay`)
 const flipIn = (e, delay = 0, dur = 0.55) => ease((e - delay) / dur);
+// (a spring past the mark and back, for blocks popping on)
+export const back = x => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+// (the stage of a build at `e` seconds: 0 before `at`, 1 after `at + dur`; and its undoing as `out` goes 0 to 1)
+const stage = (e, at, dur, out = 0, oat = 0, odur = 0.35) => Math.max(0, Math.min(ease((e - at) / dur), 1 - smooth((out - oat) / odur)));
 // The frame of a picture: a thin bevelled metal edge, light at the top, dark at the bottom.
 function frameBox(ctx, b, S, lit) {
   const r = 6 * S;
@@ -159,11 +188,13 @@ function picture(ctx, m, x, y, w, h) {
 // under it. `size` is the name slab's height. Returns its height. Used by the 3D graphics too.
 export function drawSuper(ctx, x, y, maxW, name, title, size, S, o = {}) {
   name = (name || "").trim(); title = (title || "").trim(); if (!name) return 0;
-  const e = o.e ?? 9, sec = o.sec ?? 0, cube = size * 0.36, n = fit(ctx, name, maxW - cube - size * 0.9, size * 0.6, 800), nw = Math.min(maxW, n.w + cube + size * 0.9);
+  const e = o.e ?? 9, out = o.out ?? 0, sec = o.sec ?? 0, cube = size * 0.36, n = fit(ctx, name, maxW - cube - size * 0.9, size * 0.6, 800), nw = Math.min(maxW, n.w + cube + size * 0.9);
   const th = size * 0.66, t = title ? fit(ctx, title, maxW - size * 0.6, th * 0.62, 600) : null, tw = t ? Math.min(maxW, t.w + size * 0.6) : 0;
-  slab(ctx, x, y, nw, size, SLAB.white, S, { flip: flipIn(e, 0), glint: o.glint ?? glint(sec, 9, 0.9, x / 900), depth: 0.1, draw: () => txt(ctx, n.s, x + cube + size * 0.42, y + size * 0.53, n.size, INK, 800) });
-  slab(ctx, x, y, cube, size, SLAB.red, S, { flip: flipIn(e, 0), shadow: false, depth: 0.1 });
-  if (t) slab(ctx, x, y + size * 1.12, tw, th, SLAB.ink, S, { flip: flipIn(e, 0.12), depth: 0.12, draw: () => txt(ctx, t.s, x + size * 0.3, y + size * 1.12 + th * 0.52, t.size, OFF, 600) });
+  const kc = Math.min(back(e / 0.34), 1 - smooth((out - 0.55) / 0.3)), kn = stage(e, 0.14, 0.5, out, 0.2), kt = stage(e, 0.42, 0.45, out, 0), ktx = ease((e - 0.26) / 0.55);
+  const gl = e > 0.85 && e < 1.85 ? (e - 0.85) : (o.glint ?? glint(sec, 9, 0.9, x / 900));
+  if (t) slab(ctx, x, y + size * 1.12, tw, th, SLAB.ink, S, { grow: kt, flip: Math.max(0.001, kt), depth: 0.12, draw: () => txt(ctx, t.s, x + size * 0.3 - (1 - ease((e - 0.5) / 0.5)) * 30 * S, y + size * 1.12 + th * 0.52, t.size, OFF, 600) });
+  slab(ctx, x, y, nw, size, SLAB.white, S, { grow: kn, glint: kn >= 1 ? gl : null, depth: 0.1, draw: () => { ctx.globalAlpha *= ktx; txt(ctx, n.s, x + cube + size * 0.42 - (1 - ktx) * 60 * S, y + size * 0.53, n.size, INK, 800); } });
+  slab(ctx, x, y, cube, size, SLAB.red, S, { pop: Math.max(0, kc), shadow: kn < 0.3, depth: 0.1 });
   return size * 1.12 + (t ? th * 1.12 : 0);
 }
 // p: { video, name, title, mute, lit, sec }. A box with `full` fills the frame edge to edge, as one
@@ -184,12 +215,12 @@ export function drawPerson(ctx, b, p, S) {
   // (the name: a full super for a big picture, a single slab for a small window)
   if (name && small) {
     const sz = Math.max(30 * S, Math.min(44 * S, b.h * 0.16)), f = fit(ctx, name, b.w - 30 * S, sz * 0.56, 800), cube = sz * 0.3, w2 = Math.min(b.w - 16 * S, f.w + cube + sz * 0.7);
-    slab(ctx, b.x + 8 * S, b.y + b.h - sz - 12 * S, w2, sz, SLAB.white, S, { depth: 0.1, blur: 12, draw: () => txt(ctx, f.s, b.x + 8 * S + cube + sz * 0.34, b.y + b.h - sz / 2 - 11 * S, f.size, INK, 800) });
-    slab(ctx, b.x + 8 * S, b.y + b.h - sz - 12 * S, cube, sz, SLAB.red, S, { depth: 0.1, shadow: false });
+    const kk = stage(p.e ?? 9, 0.1, 0.45); slab(ctx, b.x + 8 * S, b.y + b.h - sz - 12 * S, w2, sz, SLAB.white, S, { grow: kk, depth: 0.1, blur: 12, draw: () => txt(ctx, f.s, b.x + 8 * S + cube + sz * 0.34, b.y + b.h - sz / 2 - 11 * S, f.size, INK, 800) });
+    slab(ctx, b.x + 8 * S, b.y + b.h - sz - 12 * S, cube, sz, SLAB.red, S, { pop: back((p.e ?? 9) / 0.3), depth: 0.1, shadow: false });
   } else if (name) {
     const size = b.full ? 86 * S : Math.max(46 * S, Math.min(76 * S, b.h * 0.12)), maxW = b.full ? Math.min(b.w * 0.6, 1100 * S) : b.w - 36 * S;
     const hh = size * 1.12 + (title ? size * 0.74 : 0), x = b.full ? b.sx : b.x + 18 * S, y = b.full ? b.sy - hh : b.y + b.h - hh - 20 * S;
-    drawSuper(ctx, x, y, maxW, name, title, size, S, { sec: p.sec || 0 });
+    drawSuper(ctx, x, y, maxW, name, title, size, S, { sec: p.sec || 0, e: p.e ?? 9 });
   }
   if (p.mute) {
     const m = 44 * S, mx = b.x + b.w - m - (b.full ? 80 : 14) * S, my = b.y + (b.full ? 170 : 14) * S;
@@ -227,6 +258,15 @@ export function drawPointers(ctx, b, P, t) {
 }
 
 /* ---------- the straps ---------- */
+// (words on a bar that turns like a prism: the old face rolls up and away as the new one rolls up
+//  into place, each squashed and shaded by its angle)
+function prism(ctx, x, y, w, h, old, now, k, pad, size, color, shade, S) {
+  const face = (s2, top, fh, dark) => { if (fh < 1 || !s2) return; const f = fit(ctx, s2, w - pad - 60 * S, size, 800); ctx.save(); ctx.beginPath(); ctx.rect(x, top, w, fh); ctx.clip(); ctx.translate(0, top); ctx.scale(1, fh / h); txt(ctx, f.s, x + pad, h * 0.52, f.size, color, 800); ctx.restore(); if (dark > 0.01) { ctx.fillStyle = `rgba(0,0,0,${dark})`; ctx.fillRect(x, top, w, fh); } };
+  if (!old || k >= 1) return face(now, y, h, 0);
+  const a = Math.sin(k * Math.PI / 2), hNew = h * a, hOld = h - hNew;
+  face(old, y, hOld, 0.45 * a); face(now, y + hOld, hNew, 0.45 * (1 - a));
+  ctx.fillStyle = shade === "#fff" ? "rgba(255,255,255,.6)" : "rgba(0,0,0,.25)"; ctx.fillRect(x, y + hOld - S, w, 2 * S);
+}
 // Where the straps start, so the studio can keep the people clear of them.
 export const strapTop = (w, h) => h > w ? h - 520 * (w / 1080) : h - 272 * (h / 1080);
 let head = { s: "", at: 0, prev: "", on: 0 };
@@ -256,7 +296,7 @@ export function drawStraps(ctx, w, h, s, t) {
     slab(ctx, X, my, full, mh, SLAB.red, S, { flip: flipIn(fe, 0, 0.5), depth: 0.12, glint: glint(sec, 3.4, 1.1), glintA: 0.35, draw: () => {
       ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 10 * S; const off = (sec * 60 * S) % (34 * S);
       for (let x = X - mh + off; x < X + full; x += 34 * S) { ctx.beginPath(); ctx.moveTo(x, my + mh); ctx.lineTo(x + mh, my); ctx.stroke(); }
-      const f = fit(ctx, head.s, full - 90 * S, (v ? 58 : 60) * S, 800); ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 10 * S; ctx.shadowOffsetY = 3 * S; txt(ctx, f.s, X + 44 * S, my + mh * 0.52, f.size, "#fff", 800); ctx.shadowColor = "transparent";
+      prism(ctx, X, my, full, mh, head.prev && t - head.at < 700 && (t - brk.at) / 1000 > 2.6 ? head.prev : "", head.s, smooth((t - head.at) / 700), 44 * S, (v ? 58 : 60) * S, "#fff", "#5a0003", S);
     } });
     slab(ctx, X, ty, w1, th, SLAB.white, S, { flip: flipIn(fe, 0.18, 0.45), depth: 0.12, draw: () => {
       const on = Math.floor(sec * 2.4) % 2 === 0; ctx.fillStyle = on ? RED2 : "#5a0003"; ctx.beginPath(); ctx.arc(X + 34 * S, ty + th / 2, 11 * S, 0, 7); ctx.fill();
@@ -265,13 +305,10 @@ export function drawStraps(ctx, w, h, s, t) {
     } });
     slab(ctx, X + w1, ty, w2, th, SLAB.ink, S, { flip: flipIn(fe, 0.3, 0.45), depth: 0.12, draw: () => txt(ctx, f2.s, X + w1 + 26 * S, ty + th * 0.53, f2.size, "#fff", 800) });
   } else if (!brk && (s.label || text)) {
-    const cube = 22 * S;
-    slab(ctx, X, my, full, mh, SLAB.white, S, { flip: flipIn(se, 0.1, 0.55), depth: 0.12, glint: glint(sec, 11, 1.1), draw: () => {
-      const k = ease((t - head.at) / 550), f = fit(ctx, head.s, full - 90 * S, 48 * S, 800); txt(ctx, f.s, X + cube + 34 * S, my + mh * 0.52 + (1 - k) * mh, f.size, INK, 800);
-      if (head.prev && k < 1) { const p = fit(ctx, head.prev, full - 90 * S, 48 * S, 800); txt(ctx, p.s, X + cube + 34 * S, my + mh * 0.52 - k * mh, p.size, INK, 800); }
-    } });
-    slab(ctx, X, my, cube, mh, SLAB.red, S, { flip: flipIn(se, 0.1, 0.55), depth: 0.12, shadow: false });
-    if (s.label) { const f = fit(ctx, s.label, full * 0.5, (v ? 32 : 30) * S, 800), tw = f.w + 50 * S; slab(ctx, X, ty, tw, th, SLAB.red, S, { flip: flipIn(se, 0, 0.5), depth: 0.12, glint: glint(sec, 11, 0.8, 10.6), draw: () => txt(ctx, f.s, X + 25 * S, ty + th * 0.54, f.size, "#fff", 800) }); }
+    const cube = 22 * S, kb = stage(se, 0.2, 0.6), kr = smooth((t - head.at) / 700), lab = s.label ? fit(ctx, s.label, full * 0.5, (v ? 32 : 30) * S, 800) : null;
+    slab(ctx, X, my, full, mh, SLAB.white, S, { grow: kb, depth: 0.12, glint: kb >= 1 && kr >= 1 ? glint(sec, 11, 1.1) : null, draw: () => prism(ctx, X, my, full, mh, head.prev && kr < 1 ? head.prev : "", head.s, kr, cube + 34 * S, 48 * S, INK, "#fff", S) });
+    slab(ctx, X, my, cube, mh, SLAB.red, S, { pop: back(se / 0.35), depth: 0.12, shadow: false });
+    if (lab) { const tw = lab.w + 50 * S; slab(ctx, X, ty, tw, th, SLAB.red, S, { grow: stage(se, 0.55, 0.45), depth: 0.12, glint: glint(sec, 11, 0.8, 10.6), draw: () => txt(ctx, lab.s, X + 25 * S, ty + th * 0.54, lab.size, "#fff", 800) }); }
   }
   if (s.tickerOn && s.ticker.length) {
     const lb = 136 * S, ts = (v ? 32 : 29) * S;
@@ -293,22 +330,19 @@ export function drawGfx(ctx, w, h, g, e, d) {
   const A = d.person(g.data?.a), B = d.person(g.data?.b), out = len ? smooth((len - e) / 0.45) : 1;
   ctx.save();
   if (g.kind === "intro" && A) {
-    // (the guest's super, big: a red tab, the name, the title, each flipping up in turn)
-    const nh = (v ? 112 : 104) * S, y = strapTop(w, h) - (v ? 290 : 260) * S, full = Math.min(w - 2 * X, (v ? 1000 : 1150) * S);
-    ctx.globalAlpha = out;
-    const tf = fit(ctx, "অতিথি", 400 * S, 30 * S, 800), tagW = tf.w + 48 * S, tagH = 50 * S;
-    slab(ctx, X, y - tagH - 8 * S, tagW, tagH, SLAB.red, S, { flip: flipIn(e, 0, 0.45), depth: 0.12, draw: () => txt(ctx, tf.s, X + 24 * S, y - 8 * S - tagH * 0.46, tf.size, "#fff", 800) });
-    const n = fit(ctx, A.name || "", full - 110 * S, (v ? 72 : 66) * S, 800), cube = 34 * S, nw = Math.max(n.w + cube + 90 * S, full * 0.5);
-    slab(ctx, X, y, nw, nh, SLAB.white, S, { flip: flipIn(e, 0.12, 0.55), depth: 0.1, glint: e > 0.8 && e < 1.9 ? (e - 0.8) / 1.1 : null, draw: () => txt(ctx, n.s, X + cube + 40 * S, y + nh * 0.53, n.size, INK, 800) });
-    slab(ctx, X, y, cube, nh, SLAB.red, S, { flip: flipIn(e, 0.12, 0.55), depth: 0.1, shadow: false });
-    if (A.title) { const tt = fit(ctx, A.title, full - 80 * S, (v ? 40 : 38) * S, 600), tw2 = tt.w + 76 * S, th2 = nh * 0.64; slab(ctx, X, y + nh + 14 * S, tw2, th2, SLAB.ink, S, { flip: flipIn(e, 0.3, 0.5), depth: 0.12, draw: () => { ctx.fillStyle = GOLD; ctx.fillRect(X, y + nh + 14 * S, tw2, 3 * S); txt(ctx, tt.s, X + 38 * S, y + nh + 14 * S + th2 * 0.53, tt.size, OFF, 600); } }); }
+    // (the guest's super, big: the tag pops, then the name and the title build; it folds away at the end)
+    const nh = (v ? 112 : 104) * S, y = strapTop(w, h) - (v ? 300 : 270) * S, full = Math.min(w - 2 * X, (v ? 1000 : 1150) * S), o2 = len ? clamp((e - (len - 0.8)) / 0.8) : 0;
+    const tf = fit(ctx, "অতিথি", 400 * S, 30 * S, 800), tagW = tf.w + 48 * S, tagH = 50 * S, kt = stage(e, 0.5, 0.4, o2, 0.4, 0.3);
+    slab(ctx, X, y - tagH - 10 * S, tagW, tagH, SLAB.red, S, { grow: kt, depth: 0.12, draw: () => txt(ctx, tf.s, X + 24 * S, y - 10 * S - tagH * 0.46, tf.size, "#fff", 800) });
+    drawSuper(ctx, X, y, full, A.name, A.title, nh, S, { e, out: o2, sec });
   } else if (g.kind === "topic") {
     // (what comes next: a dark slab with a red header slab, the words lighting up line by line)
     const msg = g.data?.text || d.topic || "", pw = Math.min(w - 2 * X, (v ? 1000 : 1260) * S);
     setFont(ctx, (v ? 58 : 58) * S, 800); const ls = lines(ctx, msg, pw - 100 * S).slice(0, 3), lh2 = (v ? 74 : 72) * S, ph = ls.length * lh2 + 150 * S, y = strapTop(w, h) - ph - 30 * S;
-    ctx.fillStyle = `rgba(0,0,0,${0.4 * ease(e / 0.5) * out})`; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = out;
-    slab(ctx, X, y, pw, ph, SLAB.ink, S, { flip: flipIn(e, 0, 0.6), depth: 0.03, draw: () => ls.forEach((l, i) => { const a = ease((e - 0.45 - i * 0.12) / 0.6); ctx.globalAlpha = a * out; txt(ctx, l, X + 48 * S + (1 - a) * 40 * S, y + 112 * S + lh2 / 2 + i * lh2, (v ? 58 : 58) * S, "#fff", 800); ctx.globalAlpha = out; }) });
-    const f = fit(ctx, "এবার আলোচনা", pw, 32 * S, 800); slab(ctx, X - 14 * S, y - 26 * S, f.w + 64 * S, 64 * S, SLAB.red, S, { flip: flipIn(e, 0.2, 0.5), depth: 0.12, glint: e > 0.7 && e < 1.6 ? (e - 0.7) / 0.9 : null, draw: () => txt(ctx, f.s, X + 18 * S, y + 7 * S, f.size, "#fff", 800) });
+    const o2 = len ? clamp((e - (len - 0.7)) / 0.7) : 0, kp = stage(e, 0.15, 0.6, o2, 0.25);
+    ctx.fillStyle = `rgba(0,0,0,${0.4 * ease(e / 0.5) * out})`; ctx.fillRect(0, 0, w, h);
+    slab(ctx, X, y, pw, ph, SLAB.ink, S, { grow: kp, depth: 0.03, draw: () => ls.forEach((l, i) => { const a = ease((e - 0.45 - i * 0.12) / 0.6); ctx.globalAlpha = a * out; txt(ctx, l, X + 48 * S + (1 - a) * 40 * S, y + 112 * S + lh2 / 2 + i * lh2, (v ? 58 : 58) * S, "#fff", 800); ctx.globalAlpha = out; }) });
+    const f = fit(ctx, "এবার আলোচনা", pw, 32 * S, 800); slab(ctx, X - 14 * S, y - 26 * S, f.w + 64 * S, 64 * S, SLAB.red, S, { pop: Math.min(back(e / 0.35), 1 - smooth((o2 - 0.6) / 0.3)), depth: 0.12, glint: e > 0.7 && e < 1.6 ? (e - 0.7) / 0.9 : null, draw: () => txt(ctx, f.s, X + 18 * S, y + 7 * S, f.size, "#fff", 800) });
   } else if (g.kind === "quote") {
     // (the speaker's picture in a frame on the left, the words on the right, on a deep backdrop)
     const k = ease(e / 0.6); ctx.globalAlpha = k;

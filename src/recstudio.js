@@ -14,7 +14,7 @@ import { api, toast, fail, esc, $, $$ } from "./crshell.js";
 import { pull } from "./rtc.js";
 import { mountSfx, BED_NAMES } from "./recsfx.js";
 import { digits } from "./i18n.js";
-import { GFX, THEMES, SET3D, drawHead, drawGfx, drawPointers, drawBackground, drawPerson, drawMedia, drawStraps, strapTop } from "./recgfx.js";
+import { GFX, THEMES, SET3D, drawSetFx, drawHead, drawGfx, drawPointers, drawBackground, drawPerson, drawMedia, drawStraps, strapTop } from "./recgfx.js";
 
 const MAX = 5;   // the anchor and four guests
 const SHOWS = { debate: "বিতর্ক", interview: "সাক্ষাৎকার", discussion: "আলোচনা", special: "বিশেষ সাক্ষাৎকার" };
@@ -234,13 +234,13 @@ export function mountRecStudio(el) {
       return { people: out };
     }
     if (lay === "top" && !v) {
-      const ah = Math.round(h * 0.6), aw = Math.min(w, Math.round(ah * 16 / 9));
+      const ah = Math.round(h * 0.55), aw = Math.min(w, Math.round(ah * 16 / 9));
       return { people: [{ x: X + (w - aw) / 2, y: Y, w: aw, h: ah }, ...grid(n - 1, X, Y + ah + g, w, h - ah - g, g, n - 1)] };
     }
     if (lay === "grid" && !v) return { people: grid(n, X, Y, w, h, g, n) };
-    if (lay === "anchor" || lay === "top" || (lay === "auto" && n === 5)) {
+    if (lay === "anchor" || lay === "top" || (lay === "auto" && (n === 5 || n === 3))) {
       if (v) { const ah = Math.round(h * (lay === "auto" ? 0.4 : 0.5)); return { people: [{ x: X, y: Y, w, h: ah }, ...grid(n - 1, X, Y + ah + g, w, h - ah - g, g, 2)] }; }
-      const aw = Math.round(w * (lay === "anchor" ? 0.55 : 0.4)); return { people: [{ x: X, y: Y, w: aw, h }, ...grid(n - 1, X + aw + g, Y, w - aw - g, h, g, n - 1 > 2 ? 2 : 1)] };
+      const aw = Math.round(w * (lay === "anchor" ? 0.55 : n === 3 ? 0.56 : 0.4)); return { people: [{ x: X, y: Y, w: aw, h }, ...grid(n - 1, X + aw + g, Y, w - aw - g, h, g, n - 1 > 2 ? 2 : 1)] };
     }
     if (v) return { people: grid(n, X, Y, w, h, g, n >= 4 ? 2 : 1) };
     return { people: grid(n, X, Y, w, h, g, n === 4 ? 2 : n === 5 ? 3 : n) };
@@ -267,13 +267,27 @@ export function mountRecStudio(el) {
     if (R.theme === "pic" && R.bg) { cover(R.bg, R.bg.naturalWidth, R.bg.naturalHeight, 0, 0, w, h); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(0, 0, w, h); return; }
     const set = SET3D[R.theme];
     if (set && !no3d) {
-      if (G3?.set(ctx, w, h, set, t, R.theme === "live")) { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(0,0,0,.12)"); g.addColorStop(0.7, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.35)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); return; }
+      if (G3?.set(ctx, w, h, set, t, R.theme === "live")) { if (R.theme !== "live") drawSetFx(ctx, w, h, set, t); const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(0,0,0,.12)"); g.addColorStop(0.7, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.35)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); return; }
       load3d();
     }
     drawBackground(ctx, w, h, set ? (set === "light" ? "light" : set === "red" ? "red" : "news") : R.theme, t, map);
   }
   const S = () => (R.shape === "v" ? W() : H()) / 1080;
-  function person(g, b, lit) { const p = R.people[g.id]; drawPerson(ctx, b, { video: R.vids[g.id], name: R.gfx?.kind === "intro" && R.gfx.data.a === g.id ? "" : g.name, title: g.title, mute: p?.mute, lit: lit && !b.full, sec: performance.now() / 1000 }, S()); }
+  // (boxes glide to their new places when the layout changes or someone comes or goes; a new box
+  //  grows in from a little smaller. A box's name super builds in again once it has settled.)
+  const TW = {};
+  function glide(id, b, t) {
+    let c = TW[id];
+    if (!c) c = TW[id] = { x: b.x + b.w * 0.04, y: b.y + b.h * 0.04, w: b.w * 0.92, h: b.h * 0.92, a: 0, at: t, last: t, moved: t, key: "" };
+    const dt = Math.min(0.1, (t - c.last) / 1000), k = 1 - Math.exp(-dt / 0.085), key = `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.w)},${Math.round(b.h)}`;
+    if (key !== c.key) { if (c.key && Math.abs(b.w - c.w) + Math.abs(b.x - c.x) > 40) c.moved = t; c.key = key; }
+    for (const f of ["x", "y", "w", "h"]) c[f] += (b[f] - c[f]) * k;
+    c.a += (1 - c.a) * k; c.last = t; c.seen = t;
+    const near = Math.abs(b.x - c.x) + Math.abs(b.y - c.y) + Math.abs(b.w - c.w) + Math.abs(b.h - c.h) < 6;
+    if (near) Object.assign(c, { x: b.x, y: b.y, w: b.w, h: b.h });
+    return { ...b, x: c.x, y: c.y, w: c.w, h: c.h, full: b.full && near, alpha: c.a, e: (t - c.moved) / 1000 - 0.35 };
+  }
+  function person(g, b, lit) { const p = R.people[g.id]; ctx.save(); ctx.globalAlpha = b.alpha ?? 1; drawPerson(ctx, b, { video: R.vids[g.id], name: R.gfx?.kind === "intro" ? "" : g.name, title: g.title, mute: p?.mute, lit: lit && !b.full, sec: performance.now() / 1000, e: b.e }, S()); ctx.restore(); }
   const dims = m => [m.videoWidth || m.naturalWidth || 0, m.videoHeight || m.naturalHeight || 0];
   const ready = m => m && (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState >= 2 && m.videoWidth);
   function mediaBox(b) { drawMedia(ctx, b, R.vis?.item.el, S()); }
@@ -304,9 +318,10 @@ export function mountRecStudio(el) {
     if (R.vis?.mode === "full") fullVisual();
     else {
       const win = winOn(), lay = boxes(list.length, win || R.vis?.mode === "box", R.pts.on && R.pts.list.length);
-      if (lay.media) { if (win) drawWin(lay.media, t); else mediaBox(lay.media); }
+      if (lay.media) { const mb = glide("media", lay.media, t); if (win) drawWin(mb, t); else mediaBox(mb); }
       if (!win && G3w) { G3w.dispose(); G3w = null; }
-      list.forEach((g, i) => person(g, lay.people[i], list.length > 1 && g.id === R.speaker));
+      list.forEach((g, i) => person(g, glide(g.id, lay.people[i], t), list.length > 1 && g.id === R.speaker));
+      for (const id of Object.keys(TW)) if (TW[id].seen !== t) delete TW[id];
       if (lay.panel) drawPointers(ctx, lay.panel, R.pts, t);
       if (!list.length && !lay.media) { ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.font = `600 ${R.shape === "v" ? 44 : 40}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("অতিথিদের অপেক্ষায়", (lay.panel && R.shape !== "v" ? lay.panel.x - 20 : w) / 2, h * 0.42); ctx.textAlign = "left"; }
     }
