@@ -14,11 +14,20 @@ import { api, toast, fail, esc, $, $$ } from "./crshell.js";
 import { pull } from "./rtc.js";
 import { mountSfx, BED_NAMES } from "./recsfx.js";
 import { digits } from "./i18n.js";
-import { GFX, THEMES, SET3D, drawGfx, drawPointers, drawBackground, drawPerson, drawMedia, drawStraps, strapTop } from "./recgfx.js";
+import { GFX, THEMES, SET3D, drawHead, drawGfx, drawPointers, drawBackground, drawPerson, drawMedia, drawStraps, strapTop } from "./recgfx.js";
 
 const MAX = 5;   // the anchor and four guests
 const SHOWS = { debate: "বিতর্ক", interview: "সাক্ষাৎকার", discussion: "আলোচনা", special: "বিশেষ সাক্ষাৎকার" };
-const LAYOUTS = { auto: "Auto", grid: "Grid", anchor: "Anchor big", solo: "One person" };
+const LAYOUTS = { auto: "Auto", grid: "Side by side", anchor: "Anchor + guests", top: "Anchor on top", pip: "Picture in picture", solo: "One person",
+  vis: "Guests + visual", vismid: "Visual in the middle", gfx: "Guests + graphic", gfxmid: "Graphic in the middle" };
+// (what can play in the graphics window of the "+ graphic" layouts)
+const WINS = { globe: "World globe", chart: "Bar chart", bumper: "Logo", head: "Headline card" };
+// (a small drawing of each layout for its button: boxes as [x, y, w, h] out of 48 by 27; "m" is the visual, "g" the graphic)
+const ICONS = { auto: [[3, 4, 20, 14], [25, 4, 20, 14]], grid: [[2, 8, 10.5, 9], [13.5, 8, 10.5, 9], [25, 8, 10.5, 9], [36, 8, 10.5, 9]], anchor: [[2, 3, 24, 17], [28, 3, 8, 8], [38, 3, 8, 8], [28, 12, 8, 8], [38, 12, 8, 8]],
+  top: [[8, 2, 32, 12], [3, 15.5, 9.5, 6], [14, 15.5, 9.5, 6], [25, 15.5, 9.5, 6], [36, 15.5, 9.5, 6]], pip: [[2, 2, 44, 19], [36, 13, 8.5, 6.5], [26.5, 13, 8.5, 6.5]], solo: [[7, 2, 34, 19]],
+  vis: [["m", 2, 3, 31, 18], [35, 3, 11, 8.5], [35, 12.5, 11, 8.5]], vismid: [[2, 4, 10, 7], [2, 12.5, 10, 7], ["m", 13.5, 3, 21, 17], [36, 4, 10, 7], [36, 12.5, 10, 7]],
+  gfx: [["g", 2, 3, 31, 18], [35, 3, 11, 8.5], [35, 12.5, 11, 8.5]], gfxmid: [[2, 4, 10, 7], [2, 12.5, 10, 7], ["g", 13.5, 3, 21, 17], [36, 4, 10, 7], [36, 12.5, 10, 7]] };
+const icon = k => `<svg viewBox="0 0 48 27" width="48" height="27" aria-hidden="true"><rect width="48" height="27" rx="2" fill="#0a0e17"/>${ICONS[k].map(b => { const m = typeof b[0] === "string" ? b[0] : "", r = m ? b.slice(1) : b; return `<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="1" fill="${m === "m" ? "#e7b43a" : m === "g" ? "#d3121a" : "#7b8aa6"}"/>`; }).join("")}<rect x="0" y="22.5" width="48" height="4.5" fill="#aa0404"/></svg>`;
 const PANES = { vis: "Visuals", gfx: "Graphics", pts: "Pointers", snd: "Sound", text: "Straps and text", look: "Look" };
 const FONT = '"Hind Siliguri", sans-serif';
 const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d002a,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
@@ -32,10 +41,10 @@ export function mountRecStudio(el) {
     shape: "h", layout: "auto", solo: "", theme: "world", bg: null, overlay: null, media: null, listen: false,
     show: "debate", showLabel: "", prog: "", topic: "", ticker: "", tickerOn: true, banners: [], banner: -1, bannerAt: 0,
     speaker: "", speakerAt: 0, rec: null, cd: 0, logo: null,
-    items: [], vis: null, gfx: null, pts: { title: "", list: [], on: false, shown: 0, at: 0 }, pane: "vis", lib: null, chart: "", snd: { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense" }, gfxBed: false,
+    items: [], vis: null, gfx: null, pts: { title: "", list: [], on: false, shown: 0, at: 0 }, pane: "vis", lib: null, chart: "", win: "globe", winAt: 0, snd: { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense" }, gfxBed: false,
   };
   // (the producer's words for each room are kept on this computer)
-  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, snd: R.snd }); };
+  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, win: R.win, snd: R.snd }); };
   const restore = () => {
     let o = {}; try { o = JSON.parse(localStorage[`recSet:${R.roomId}`] || "{}"); } catch { /* none */ }
     const { ptsTitle = "", ptsList = [], ...rest } = o; Object.assign(R, rest); if (R.layout === "media") R.layout = "auto"; R.theme = { maroon: "red3", navy: "world", d3: "live" }[R.theme] || R.theme; if (!THEMES[R.theme] && R.theme !== "pic") R.theme = "world";
@@ -47,9 +56,10 @@ export function mountRecStudio(el) {
   el.innerHTML = `<div class="rs">
     <div class="stack rs-left"><div class="panel rs-main">
       <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">Recording studio</h2>
-        <div class="row"><span id="rsTime" class="tag" data-no-tr>00:00</span><button class="btn red" id="rsRec" type="button">● Record</button><button class="btn" id="rsPause" type="button" hidden>Pause</button><button class="btn" id="rsStop" type="button" hidden>■ Stop and save</button></div></div>
+        <div class="row"><span id="rsTime" class="tag" data-no-tr>00:00</span><button class="btn" type="button" data-gfx="open" title="The show opener">▶ Opener</button><button class="btn" type="button" data-gfx="wipe" title="The programme wipe">⇄ Wipe</button><button class="btn red" id="rsRec" type="button">● Record</button><button class="btn" id="rsPause" type="button" hidden>Pause</button><button class="btn" id="rsStop" type="button" hidden>■ Stop and save</button></div></div>
       <div class="rs-stage ${R.shape}"><canvas id="rsCv" width="1920" height="1080"></canvas></div>
-      <div class="row" style="flex-wrap:wrap;margin-top:8px"><span class="muted">Layout:</span>${Object.entries(LAYOUTS).map(([k, n]) => `<button class="btn sm" data-lay="${k}" type="button">${n}</button>`).join("")}
+      <div class="row" style="flex-wrap:wrap;margin-top:8px"><span class="muted">Layout:</span>${Object.entries(LAYOUTS).map(([k, n]) => `<button class="btn sm rs-lay" data-lay="${k}" type="button" title="${n}">${icon(k)}<span>${n}</span></button>`).join("")}
+        <label id="rsWinBox" hidden style="font-size:13px">In the window <select id="rsWin">${Object.entries(WINS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
         <span style="flex:1"></span><label class="chk inl"><input type="checkbox" id="rsListen"> Listen to the mix</label></div>
       <p class="muted" id="rsNote" style="font-size:12px;margin:6px 0 0"></p>
     </div>
@@ -200,19 +210,52 @@ export function mountRecStudio(el) {
     return { ...arrange(n, media, X, Y, w, h, g, v), panel: pb };
   }
   function arrange(n, media, X, Y, w, h, g, v) {
-    const lay = R.layout;
+    const lay = R.layout, mid = lay === "vismid" || lay === "gfxmid";
     if (media) {
       if (!n) return { media: { x: X, y: Y, w, h }, people: [] };
       if (v) { const mh = Math.round(h * 0.5); return { media: { x: X, y: Y, w, h: mh }, people: grid(n, X, Y + mh + g, w, h - mh - g, g, n > 2 ? 2 : n) }; }
+      if (mid && n > 1) {
+        // (the visual in the middle, the people on both sides of it)
+        const sw = Math.round(w * 0.215), mw = w - 2 * sw - 2 * g, l = Math.ceil(n / 2);
+        return { media: { x: X + sw + g, y: Y, w: mw, h }, people: [...col(l, X, Y, sw, h, g), ...col(n - l, X + sw + g + mw + g, Y, sw, h, g)] };
+      }
       const mw = Math.round(w * 0.7); return { media: { x: X, y: Y, w: mw, h }, people: grid(n, X + mw + g, Y, w - mw - g, h, g, n > 3 ? 2 : 1) };
     }
     if (n <= 1) return { people: n ? [{ x: X, y: Y, w, h }] : [] };
-    if (lay === "anchor" || (lay === "auto" && n === 5)) {
-      if (v) { const ah = Math.round(h * (lay === "anchor" ? 0.5 : 0.4)); return { people: [{ x: X, y: Y, w, h: ah }, ...grid(n - 1, X, Y + ah + g, w, h - ah - g, g, 2)] }; }
-      const aw = Math.round(w * (lay === "anchor" ? 0.6 : 0.4)); return { people: [{ x: X, y: Y, w: aw, h }, ...grid(n - 1, X + aw + g, Y, w - aw - g, h, g, n - 1 > 2 ? 2 : 1)] };
+    if (lay === "pip") {
+      // (the first person full, the others in small windows along the bottom right)
+      const sw = Math.round(w * (v ? 0.4 : 0.2)), sh = Math.round(sw / 1.33), out = [{ x: X, y: Y, w, h }];
+      for (let i = 1; i < n; i++) { const c = (i - 1) % (v ? 2 : 4), r = Math.floor((i - 1) / (v ? 2 : 4)); out.push({ x: X + w - 24 - (c + 1) * sw - c * 14, y: Y + h - 24 - (r + 1) * sh - r * 14, w: sw, h: sh }); }
+      return { people: out };
+    }
+    if (lay === "top" && !v) {
+      const ah = Math.round(h * 0.6), aw = Math.min(w, Math.round(ah * 16 / 9));
+      return { people: [{ x: X + (w - aw) / 2, y: Y, w: aw, h: ah }, ...grid(n - 1, X, Y + ah + g, w, h - ah - g, g, n - 1)] };
+    }
+    if (lay === "grid" && !v) return { people: grid(n, X, Y, w, h, g, n) };
+    if (lay === "anchor" || lay === "top" || (lay === "auto" && n === 5)) {
+      if (v) { const ah = Math.round(h * (lay === "auto" ? 0.4 : 0.5)); return { people: [{ x: X, y: Y, w, h: ah }, ...grid(n - 1, X, Y + ah + g, w, h - ah - g, g, 2)] }; }
+      const aw = Math.round(w * (lay === "anchor" ? 0.55 : 0.4)); return { people: [{ x: X, y: Y, w: aw, h }, ...grid(n - 1, X + aw + g, Y, w - aw - g, h, g, n - 1 > 2 ? 2 : 1)] };
     }
     if (v) return { people: grid(n, X, Y, w, h, g, n >= 4 ? 2 : 1) };
     return { people: grid(n, X, Y, w, h, g, n === 4 ? 2 : n === 5 ? 3 : n) };
+  }
+  // (boxes one above another, centred in the column)
+  function col(n, x, y, w, h, g) {
+    if (!n) return []; const bh = Math.min((h - g * (n - 1)) / n, w / 1.15), top = y + (h - (bh * n + g * (n - 1))) * 0.42;
+    return Array.from({ length: n }, (_, i) => ({ x, y: top + i * (bh + g), w, h: bh }));
+  }
+  // (the graphics window of the "+ graphic" layouts, drawn by a 3D engine of its own)
+  const winOn = () => R.layout === "gfx" || R.layout === "gfxmid";
+  let G3w = null;
+  function drawWin(b, t) {
+    const k = R.win, d = { ...gfxData(), text: R.topic.trim() || R.banners[0] || "" };
+    if (k !== "head" && !no3d && !(k === "chart" && !d.chart.rows.length)) {
+      if (!G3w && G3) G3w = G3.another();
+      if (G3w?.draw(ctx, W(), H(), { kind: k, at: R.winAt, data: { text: d.text } }, (t - R.winAt) / 1000, d, b, 0)) return;
+      load3d();
+    }
+    drawHead(ctx, b, d.text || d.prog || "", d.label || "", S());
   }
   function background(t) {
     const w = W(), h = H();
@@ -255,8 +298,9 @@ export function mountRecStudio(el) {
     if (!best && t - R.speakerAt > 1500) R.speaker = "";
     if (R.vis?.mode === "full") fullVisual();
     else {
-      const lay = boxes(list.length, R.vis?.mode === "box", R.pts.on && R.pts.list.length);
-      if (lay.media) mediaBox(lay.media);
+      const win = winOn(), lay = boxes(list.length, win || R.vis?.mode === "box", R.pts.on && R.pts.list.length);
+      if (lay.media) { if (win) drawWin(lay.media, t); else mediaBox(lay.media); }
+      if (!win && G3w) { G3w.dispose(); G3w = null; }
       list.forEach((g, i) => person(g, lay.people[i], list.length > 1 && g.id === R.speaker));
       if (lay.panel) drawPointers(ctx, lay.panel, R.pts, t);
       if (!list.length && !lay.media) { ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.font = `600 ${R.shape === "v" ? 44 : 40}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("অতিথিদের অপেক্ষায়", (lay.panel && R.shape !== "v" ? lay.panel.x - 20 : w) / 2, h * 0.42); ctx.textAlign = "left"; }
@@ -406,6 +450,7 @@ export function mountRecStudio(el) {
   /* ---------- the producer's words and the look ---------- */
   const marks = () => {
     $$("[data-lay]", el).forEach(b => b.classList.toggle("on", b.dataset.lay === R.layout));
+    $("#rsWinBox", el).hidden = !winOn(); $("#rsWin", el).value = R.win;
     $("#rsBanList", el).innerHTML = R.banners.map((b, i) => `<button class="btn sm ${i === R.banner ? "red" : ""}" type="button" data-ban="${i}" data-no-tr>${esc(b.length > 34 ? `${b.slice(0, 33)}…` : b)}</button>`).join("") + (R.banners.length ? `<button class="btn sm" type="button" data-ban="-1">Hide the banner</button>` : "");
     $$("[data-ban]", el).forEach(b => b.onclick = () => { const i = +b.dataset.ban; R.banner = R.banner === i ? -1 : i; R.bannerAt = performance.now(); marks(); liveLine(); });
   };
@@ -416,8 +461,12 @@ export function mountRecStudio(el) {
   $$("[data-lay]", el).forEach(b => b.onclick = () => {
     const k = b.dataset.lay;
     if (k === "solo") { const first = cast().find(g => R.people[g.id]?.on !== false); if (!first) return toast("No one is on screen yet."); R.solo = R.solo && cast().some(g => g.id === R.solo) ? R.solo : first.id; toast("Press “Alone” on a person to choose who."); }
+    if ((k === "vis" || k === "vismid") && R.vis?.mode !== "box") { const it = R.vis?.item || R.items[0]; if (!it) toast("Add a picture or video in Visuals first; it goes into the big window."); else takeVis(it, "box"); }
+    if (k === "gfx" || k === "gfxmid") { R.winAt = performance.now(); if (R.vis?.mode === "box") visOff(); load3d(); }
+    if (k !== "vis" && k !== "vismid" && R.vis?.mode === "box" && (R.layout === "vis" || R.layout === "vismid")) visOff();
     R.layout = k; keep(); marks();
   });
+  $("#rsWin", el).onchange = e => { R.win = e.target.value; R.winAt = performance.now(); if (R.win === "chart" && !chartData().rows.length) toast("Write the bars in Graphics, Bar chart, as label: value."); keep(); };
   $("#rsShow", el).onchange = e => { R.show = e.target.value; $("#rsShowLabel", el).hidden = R.show !== "custom"; keep(); };
   $("#rsShowLabel", el).oninput = e => { R.showLabel = e.target.value; keep(); };
   $("#rsProg", el).oninput = e => { R.prog = e.target.value; keep(); };
@@ -504,7 +553,7 @@ export function mountRecStudio(el) {
   return {
     destroy() {
       if (R.rec) { try { R.rec.mr.stop(); } catch { /* none */ } }
-      R.alive = false; sfx.destroy(); G3?.dispose(); clearInterval(poll); tick.terminate(); R.ws?.close(); [...R.items].forEach(dropItem);
+      R.alive = false; sfx.destroy(); G3?.dispose(); G3w?.dispose(); clearInterval(poll); tick.terminate(); R.ws?.close(); [...R.items].forEach(dropItem);
       Object.values(R.pulls).forEach(p => { try { p.pc?.close(); } catch { /* none */ } });
       window.removeEventListener("beforeunload", R.unload); ac.close().catch(() => {});
     },

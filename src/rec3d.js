@@ -41,8 +41,8 @@ export function create() {
     const red = () => own(new THREE.MeshPhysicalMaterial({ color: 0xaa0404, metalness: 0.25, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 }));
     const scene = () => { const s = new THREE.Scene(); s.environment = env; return s; };
     // (a studio-dark backdrop: a radial gradient)
-    const backdrop = (top = "#16233f", bot = "#04060b") => tex(960, 540, (x, w, h) => {
-      if (setPic) { x.filter = "blur(6px) brightness(.5)"; x.drawImage(setPic, -20, -20, w + 40, h + 40); x.filter = "none"; const g = x.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, w * 0.7); g.addColorStop(0, "rgba(0,0,0,.1)"); g.addColorStop(1, "rgba(0,0,0,.6)"); x.fillStyle = g; x.fillRect(0, 0, w, h); return; }
+    const backdrop = (top = "#16233f", bot = "#04060b", plain = false) => tex(960, 540, (x, w, h) => {
+      if (setPic && !plain) { x.filter = "blur(6px) brightness(.5)"; x.drawImage(setPic, -20, -20, w + 40, h + 40); x.filter = "none"; const g = x.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, w * 0.7); g.addColorStop(0, "rgba(0,0,0,.1)"); g.addColorStop(1, "rgba(0,0,0,.6)"); x.fillStyle = g; x.fillRect(0, 0, w, h); return; }
       const g = x.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.45, w * 0.75); g.addColorStop(0, top); g.addColorStop(1, bot); x.fillStyle = g; x.fillRect(0, 0, w, h); });
     // (the full logo on a plate with a gold edge)
     const logo = h => {
@@ -81,31 +81,100 @@ export function create() {
 
   /* ---------- the graphics ---------- */
   const BUILD = {
-    // A logo reveal: rings and gold dust, the logo flying in, the programme's name beneath.
+    // The show opener, in four shots: a flight through rings of light; the people of the programme
+    // turning in on cards; the programme's name slamming in; the logo's reveal and the lock-up.
     open(k, d, w, h) {
-      const v = h > w, s = k.scene(), c = cam(w, h, 14); s.background = k.backdrop(); s.fog = new THREE.FogExp2(0x05070d, 0.035); k.lights(s);
-      const sweep = new THREE.PointLight(0xff3030, 60, 18); s.add(sweep);
-      const rings = [1.9, 2.15, 2.4].map((r, i) => { const m = new THREE.Mesh(k.own(new THREE.TorusGeometry(r, 0.025 + i * 0.012, 16, 200)), k.gold()); s.add(m); return m; });
-      const logo = k.logo(v ? 2.5 : 2.2); s.add(logo);
-      const dust = k.dust(900, 30, 18, 30); s.add(dust);
-      const streak = k.plane(16, 0.5, k.basic(k.tex(512, 32, (x, W, H) => { const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, "rgba(255,80,60,0)"); g.addColorStop(0.5, "rgba(255,220,200,.9)"); g.addColorStop(1, "rgba(255,80,60,0)"); x.fillStyle = g; x.fillRect(0, H * 0.35, W, H * 0.3); }), { blending: THREE.AdditiveBlending, depthWrite: false })); streak.position.z = 0.6; s.add(streak);
-      const title = k.plane(v ? 6 : 9, (v ? 6 : 9) / 4, k.basic(k.tex(2048, 512, (x, W) => {
-        if (d.prog) { const f = fit(x, d.prog, W - 100, 190, 800); txt(x, f.s, W / 2, 140, f.size, "#fff", 800, "center"); }
-        if (d.label) { const f = fit(x, d.label, 900, 64, 800); x.fillStyle = RED2; x.fillRect(W / 2 - f.w / 2 - 40, 270, f.w + 80, 92); txt(x, f.s, W / 2, 316, f.size, "#fff", 800, "center"); }
-        if (d.topic) { const f = fit(x, d.topic, W - 120, 70, 600); txt(x, f.s, W / 2, 440, f.size, OFF, 600, "center"); }
+      const v = h > w, s = k.scene(), c = cam(w, h, 12); s.background = k.backdrop("#0c1733", "#020308", true); s.fog = new THREE.FogExp2(0x020308, 0.02); k.lights(s, 1.6);
+      const key = new THREE.PointLight(0xff3030, 0, 30); key.position.set(0, 1, 6); s.add(key);
+      const flash = k.plane(80, 50, k.own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, depthTest: false }))); flash.position.z = 8; flash.renderOrder = 9; s.add(flash);
+      const streakT = k.tex(16, 256, (x, W, H) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,240,220,1)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H); });
+      // (shot 1: the tunnel)
+      const A = new THREE.Group(); s.add(A);
+      const streaks = Array.from({ length: 120 }, (_, i) => { const m = k.plane(0.03, 5, k.basic(streakT, { blending: THREE.AdditiveBlending, color: [0xff4030, 0xffd36a, 0xffffff][i % 3], opacity: 0.85 })); m.rotation.x = Math.PI / 2; const a = Math.random() * Math.PI * 2, r = 1.8 + Math.random() * 7; m.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.75, -60 + Math.random() * 60); m.userData.sp = 40 + Math.random() * 40; A.add(m); return m; });
+      const rings = Array.from({ length: 6 }, (_, i) => { const m = new THREE.Mesh(k.own(new THREE.TorusGeometry(2.6 + (i % 2) * 0.4, 0.045, 12, 160)), i % 2 ? k.red() : k.gold()); A.add(m); return m; });
+      const wire = new THREE.Mesh(k.own(new THREE.IcosahedronGeometry(2.2, 2)), k.own(new THREE.MeshBasicMaterial({ color: 0xffd36a, wireframe: true, transparent: true, opacity: 0.35, toneMapped: false }))); A.add(wire);
+      // (shot 2: the people on cards, or the topic when there is no one yet)
+      const B = new THREE.Group(); s.add(B);
+      const ppl = (d.people || []).slice(0, 5), cw = v ? 2.6 : Math.min(2.7, 10.2 / Math.max(1, ppl.length) - 0.25), ch = cw / 1.3;
+      const cards = ppl.map((p, i) => { const g = new THREE.Group(); g.add(k.plane(cw, ch, k.own(new THREE.MeshBasicMaterial({ map: k.picture(p.video, p.name, cw / ch), alphaMap: k.round(cw / ch), transparent: true, toneMapped: false }))));
+        const back = new THREE.Mesh(k.own(new THREE.BoxGeometry(cw + 0.06, ch + 0.06, 0.06)), k.gold()); back.position.z = -0.05; g.add(back);
+        const sup = k.plane(cw, cw * 200 / 1024, k.basic(k.superTex(p.name, p.title))); sup.position.set(0, -ch / 2 - 0.02, 0.04); sup.renderOrder = 2; g.add(sup); B.add(g); return g; });
+      const topicCard = !ppl.length && d.topic ? k.plane(v ? 5.6 : 9, (v ? 5.6 : 9) / 6, k.basic(k.tex(2048, 340, (x, W, H) => { x.fillStyle = "rgba(10,14,23,.9)"; x.fillRect(0, 0, W, H); x.fillStyle = RED2; x.fillRect(0, 0, 16, H); const f = fit(x, d.topic, W - 120, 120, 800); txt(x, f.s, 70, H / 2, f.size, "#fff", 800); }))) : null; if (topicCard) B.add(topicCard);
+      // (shot 3: the programme's name)
+      const C = new THREE.Group(); s.add(C);
+      const nameT = k.tex(2048, 400, (x, W, H) => { const f = fit(x, d.prog || d.label || "", W - 80, 260, 800); txt(x, f.s, W / 2, H / 2, f.size, "#fff", 800, "center"); });
+      const NW = v ? 6 : 10, bar = k.plane(NW * 1.08, NW * 0.2, k.own(new THREE.MeshBasicMaterial({ color: 0xaa0404, toneMapped: false }))); bar.position.z = -0.1; C.add(bar);
+      const goldLine = k.plane(NW * 1.08, 0.05, k.own(new THREE.MeshBasicMaterial({ color: 0xffd36a, toneMapped: false }))); goldLine.position.set(0, -NW * 0.1 - 0.06, -0.05); C.add(goldLine);
+      const names = [1, 0.45, 0.2].map(o => { const m = k.plane(NW, NW * 400 / 2048, k.basic(nameT, { opacity: o })); C.add(m); return m; });
+      const tab = d.label ? k.plane(NW * 0.36, NW * 0.36 * 0.22, k.basic(k.tex(1024, 225, (x, W, H) => { const f = fit(x, d.label, W - 60, 120, 800); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); txt(x, f.s, W / 2, H / 2, f.size, RED, 800, "center"); }))) : null; if (tab) { tab.position.set(0, -NW * 0.17, 0); C.add(tab); }
+      const sweepT = k.tex(256, 32, (x, W, H) => { const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.9)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H); });
+      const sweep = k.plane(2.2, NW * 0.22, k.basic(sweepT, { blending: THREE.AdditiveBlending })); sweep.position.z = 0.05; sweep.rotation.z = -0.25; C.add(sweep);
+      // (shot 4: the logo and the lock-up)
+      const D = new THREE.Group(); s.add(D);
+      const logo = k.logo(v ? 2.4 : 2.1); D.add(logo);
+      const halo = [1.8, 2.1, 2.4].map((r, i) => { const m = new THREE.Mesh(k.own(new THREE.TorusGeometry(r, 0.03, 12, 180)), k.gold()); D.add(m); return m; });
+      const burst = k.dust(700, 1, 1, 1, 0xffd36a, 0.07, 0.9); D.add(burst); const bp = burst.geometry.attributes.position, dirs = Array.from({ length: bp.count }, () => new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(2 + Math.random() * 7));
+      const lock = k.plane(v ? 6 : 9, (v ? 6 : 9) / 4, k.basic(k.tex(2048, 512, (x, W) => {
+        if (d.prog) { const f = fit(x, d.prog, W - 100, 180, 800); txt(x, f.s, W / 2, 130, f.size, "#fff", 800, "center"); }
+        if (d.label) { const f = fit(x, d.label, 900, 62, 800); x.fillStyle = RED2; x.fillRect(W / 2 - f.w / 2 - 40, 262, f.w + 80, 92); txt(x, f.s, W / 2, 308, f.size, "#fff", 800, "center"); }
+        if (d.topic) { const f = fit(x, d.topic, W - 120, 66, 600); txt(x, f.s, W / 2, 440, f.size, OFF, 600, "center"); }
       })));
-      s.add(title);
-      const ly = v ? 2.1 : 1.15, ty = v ? -1.9 : -2.05;
+      D.add(lock);
+      const fl = (e, at) => (e >= at && e < at + 0.18 ? 0.85 * (1 - (e - at) / 0.18) : 0);
       return { s, c, step(e, len) {
-        const p = ease((e - 0.2) / 1.7), end = smooth((e - (len - 0.9)) / 0.9);
-        c.position.set(Math.sin(e * 0.4) * 0.6, 0.2, lerp(v ? 24 : 15, v ? 15 : 9.5, ease(e / 2.4)) - end * 5); c.lookAt(0, 0.1, 0);
-        logo.position.set(0, ly, lerp(-20, 0, p)); logo.rotation.y = (1 - p) * Math.PI * 3 + Math.sin(e * 0.9) * 0.08 * p;
-        rings.forEach((r, i) => { const q = ease((e - 0.1 - i * 0.12) / 1.3); r.scale.setScalar(Math.max(0.001, q)); r.position.set(0, ly, -1.2); r.rotation.set(0.25 * Math.sin(e * (0.4 + i * 0.15)), 0.35 * Math.cos(e * (0.3 + i * 0.1)), e * (0.3 - i * 0.2)); });
-        sweep.position.set(lerp(-9, 9, smooth((e - 0.9) / 1.6)), ly + 1, 3);
-        streak.position.set(lerp(-14, 14, smooth((e - 1.1) / 1.2)), ly, 0.6);
-        const q = ease((e - 1.7) / 0.8); title.scale.set(1, Math.max(0.001, q), 1); title.material.opacity = q; title.position.set(0, ty, 0);
-        dust.rotation.y = e * 0.03; dust.position.z = e * 0.6;
-        return inOut(e, 0, 0.3, len, 0.45);
+        const t1 = e < 2.5, t2 = e >= 2.2 && e < 4.9, t3 = e >= 4.55 && e < 6.95, t4 = e >= 6.6;
+        A.visible = t1; B.visible = t2; C.visible = t3; D.visible = t4;
+        flash.material.opacity = Math.max(fl(e, 2.3), fl(e, 4.62), fl(e, 6.7));
+        if (t1) {
+          streaks.forEach(m => { m.position.z += m.userData.sp * 0.033; if (m.position.z > 12) m.position.z -= 72; });
+          rings.forEach((r, i) => { r.position.z = -40 + (e - i * 0.3) * 26; r.rotation.z = e * (i % 2 ? 0.6 : -0.6); r.visible = r.position.z < 12.5; });
+          wire.position.z = lerp(-30, 14, smooth(e / 2.4)); wire.rotation.set(e * 0.5, e * 0.8, 0);
+          c.position.set(Math.sin(e * 1.3) * 0.2, Math.cos(e) * 0.15, 12); c.rotation.set(0, 0, Math.sin(e * 0.8) * 0.06);
+        }
+        if (t2) {
+          const q = e - 2.2, n = Math.max(1, cards.length), sp = v ? 0 : cw * 1.12, sy = v ? ch * 1.25 : 0;
+          cards.forEach((g, i) => { const p = ease((q - 0.1 - i * 0.18) / 0.7), off = ease((q - 2.3) / 0.35); g.position.set((i - (n - 1) / 2) * sp - off * 22, ((n - 1) / 2 - i) * sy * 0.62 + (v ? 0 : Math.sin(i * 1.7) * 0.25), -Math.abs(i - (n - 1) / 2) * 0.5); g.rotation.set(0, (1 - p) * Math.PI, 0); g.scale.setScalar(Math.max(0.001, p) * (v ? 0.9 : 1)); });
+          if (topicCard) { const p = ease((q - 0.1) / 0.6); topicCard.position.set(lerp(12, 0, p) - ease((q - 2.3) / 0.35) * 22, 0, 0); }
+          c.rotation.set(0, 0, 0); c.position.set(lerp(-1.4, 1.4, smooth(q / 2.6)), 0.3, v ? 14 : 11); c.lookAt(lerp(-0.6, 0.6, smooth(q / 2.6)), 0, 0);
+        }
+        if (t3) {
+          const q = e - 4.6, p = ease(q / 0.32), out = smooth((q - 2.05) / 0.3);
+          names.forEach((m, i) => { const z = lerp(9 - i * 2, i * -0.02, p); m.position.set(0, NW * 0.02, z); m.material.opacity = (i ? 0.4 / i : 1) * (i ? 1 - p : 1); });
+          bar.scale.x = Math.max(0.001, ease((q - 0.15) / 0.45)); goldLine.scale.x = Math.max(0.001, ease((q - 0.3) / 0.5));
+          if (tab) tab.scale.y = Math.max(0.001, ease((q - 0.45) / 0.35));
+          sweep.position.x = lerp(-NW * 0.7, NW * 0.7, smooth((q - 0.55) / 0.9));
+          C.scale.setScalar(1 + out * 2.5); C.position.z = out * 4;
+          key.intensity = 80 * Math.max(0, 1 - q / 0.5);
+          const sh = q > 0.28 && q < 0.5 ? Math.sin(q * 120) * 0.06 * (0.5 - q) * 4.5 : 0; c.position.set(sh, sh * 0.6, v ? 14 : 10); c.lookAt(0, 0, 0);
+        }
+        if (t4) {
+          const q = e - 6.6, p = ease(q / 1.1), end = smooth((e - (len - 0.6)) / 0.6), ly = v ? 1.9 : 1.1;
+          logo.position.set(0, ly, lerp(-25, 0, p)); logo.rotation.y = (1 - p) * Math.PI * 4 + Math.sin(q * 1.2) * 0.06 * p;
+          halo.forEach((r, i) => { const a = ease((q - 0.25 - i * 0.08) / 0.9); r.position.set(0, ly, -0.6); r.scale.setScalar(Math.max(0.001, lerp(4, 1, a))); r.rotation.set(Math.sin(q * 0.7 + i) * 0.35, Math.cos(q * 0.5 + i) * 0.35, q * (0.4 - i * 0.25)); r.material.opacity = a; });
+          const b = ease((q - 0.1) / 1.6); dirs.forEach((dv, i) => bp.setXYZ(i, dv.x * b, ly + dv.y * b, dv.z * b)); bp.needsUpdate = true; burst.material.opacity = 0.9 * (1 - smooth((q - 1) / 1.8));
+          const lq = ease((q - 0.9) / 0.7); lock.material.opacity = lq; lock.position.set(0, v ? -1.7 : -1.95, lerp(-1, 0, lq));
+          c.rotation.set(0, 0, 0); c.position.set(Math.sin(q * 0.4) * 0.4, 0.15, lerp(v ? 19 : 14, v ? 15 : 10, ease(q / 1.6)) - end * 4); c.lookAt(0, 0.1, 0);
+        }
+        return inOut(e, 0, 0.25, len, 0.45);
+      } };
+    },
+    // The programme wipe: red, white and gold bands sweep across with the programme's name on them
+    // and the logo turning at the centre. The picture is hidden between about 0.6 and 0.9 seconds.
+    wipe(k, d, w, h) {
+      const v = h > w, s = k.scene(), c = cam(w, h, 10); k.lights(s, 2.2);
+      const G = new THREE.Group(); G.rotation.z = v ? -0.55 : -0.3; s.add(G);
+      const word = k.tex(2048, 256, (x, W, H) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, RED2); g.addColorStop(1, RED); x.fillStyle = g; x.fillRect(0, 0, W, H); const p = d.prog || d.label || ""; if (p) { x.font = `800 150px "Hind Siliguri", sans-serif`; const tw = x.measureText(p).width + 160; x.fillStyle = "rgba(255,255,255,.18)"; for (let i = -1; i * tw < W; i++) txt(x, p, i * tw + 40, H / 2, 150, "rgba(255,255,255,.2)", 800); } });
+      word.wrapS = THREE.RepeatWrapping; word.repeat.set(3, 1);
+      const H0 = v ? 13 : 7.4, bands = [
+        [H0, k.basic(word, { transparent: false, depthWrite: true }), 0], [0.55, k.own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })), H0 / 2 + 0.3], [0.4, k.gold(), -H0 / 2 - 0.25],
+        [0.18, k.own(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })), H0 / 2 + 0.85], [0.18, k.own(new THREE.MeshBasicMaterial({ color: 0xd3121a, toneMapped: false })), -H0 / 2 - 0.75],
+      ].map(([bh, mat, y], i) => { const m = k.plane(34, bh, mat); m.position.set(0, y, i * 0.01); G.add(m); return m; });
+      const logo = k.logo(v ? 2.4 : 2.6); logo.position.z = 1.5; s.add(logo);
+      return { s, c, step(e) {
+        bands.forEach((m, i) => { const lag = [0, 0.04, 0.06, 0.1, 0.12][i]; m.position.x = lerp(36, -36, smooth((e - lag) / 1.5)); });
+        word.offset.x = e * 0.4;
+        const q = clamp((e - 0.42) / 0.65), sc = Math.sin(Math.PI * q); logo.visible = q > 0 && q < 1; logo.scale.setScalar(Math.max(0.001, sc)); logo.rotation.y = (q - 0.5) * Math.PI * 0.9;
+        return e > 1.62 ? 0 : 1;
       } };
     },
     // A wipe between parts of the programme: slabs turning like blinds, the logo at the middle.
@@ -161,7 +230,7 @@ export function create() {
         const fr = new THREE.Mesh(k.own(new THREE.BoxGeometry(pw + 0.1, ph + 0.1, 0.08)), k.gold()); fr.position.z = -0.06; g.add(fr);
         const sup = k.plane(pw, pw * 200 / 1024, k.basic(k.superTex(p?.name, p?.title))); sup.position.set(0, -ph / 2 - 0.1, 0.05); sup.renderOrder = 2; g.add(sup); s.add(g); return g; };
       const a = panel(A), b = panel(B);
-      const coinFace = k.basic(k.tex(512, 512, (x, W) => { x.fillStyle = RED2; x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.fill(); x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = 14; x.beginPath(); x.arc(W / 2, W / 2, W / 2 - 30, 0, 7); x.stroke(); txt(x, "বনাম", W / 2, W / 2, 150, "#fff", 800, "center"); }), { transparent: false, depthWrite: true }); coinFace.map.center.set(0.5, 0.5); coinFace.map.rotation = Math.PI / 2;
+      const coinFace = k.basic(k.tex(512, 512, (x, W) => { x.fillStyle = RED2; x.beginPath(); x.arc(W / 2, W / 2, W / 2, 0, 7); x.fill(); x.strokeStyle = "rgba(255,255,255,.85)"; x.lineWidth = 14; x.beginPath(); x.arc(W / 2, W / 2, W / 2 - 30, 0, 7); x.stroke(); x.save(); x.translate(W / 2, W / 2); x.transform(1, 0, -0.18, 1, 0, 0); txt(x, "VS", 0, 0, 230, "#fff", 800, "center"); x.restore(); }), { transparent: false, depthWrite: true }); coinFace.map.center.set(0.5, 0.5); coinFace.map.rotation = Math.PI / 2;
       const coin = new THREE.Group(), disc = new THREE.Mesh(k.own(new THREE.CylinderGeometry(0.95, 0.95, 0.22, 72)), [k.gold(), coinFace, coinFace]); disc.rotation.x = Math.PI / 2; coin.add(disc); s.add(coin);
       const topic = d.topic ? k.plane(v ? 5.5 : 9, (v ? 5.5 : 9) / 12, k.basic(k.tex(2048, 170, (x, W, H) => { const f = fit(x, d.topic, W - 80, 92, 700); txt(x, f.s, W / 2, H / 2, f.size, "#fff", 700, "center"); }))) : null; if (topic) s.add(topic);
       const dust = k.dust(400, 26, 14, 10, 0xffffff, 0.05, 0.35); s.add(dust);
@@ -375,15 +444,22 @@ export function create() {
 
   return {
     // Draws graphic `g` at `e` seconds over `ctx`; false when it has nothing to draw.
-    draw(ctx, w, h, g, e, d) {
+    // With `box`, it is drawn into that window instead of over the whole frame; `len` 0 holds it.
+    draw(ctx, w, h, g, e, d, box, len = GFX[g.kind]?.secs || 0) {
+      if (box) { w = Math.round(box.w); h = Math.round(box.h); }
       const key = `${g.kind}:${g.at}:${w}x${h}`;
       if (!cur || cur.key !== key) { cur?.k.dispose(); cur = null; const k = kit(); const b = BUILD[g.kind]?.(k, { ...d, ...g.data }, w, h); if (!b) { k.dispose(); return false; } cur = { ...b, k, key }; }
-      const a = cur.step(e, GFX[g.kind]?.secs || 0); if (a <= 0) return true;
+      const a = cur.step(e, len); if (a <= 0) return true;
       if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
       cur.c.aspect = w / h; cur.c.updateProjectionMatrix(); R.render(cur.s, cur.c);
-      ctx.save(); ctx.globalAlpha = a; ctx.drawImage(R.domElement, 0, 0, w, h); ctx.restore(); return true;
+      ctx.save(); ctx.globalAlpha = a;
+      if (box) { ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 10); ctx.clip(); ctx.drawImage(R.domElement, box.x, box.y, box.w, box.h); ctx.restore(); ctx.save(); ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 10); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.stroke(); }
+      else ctx.drawImage(R.domElement, 0, 0, w, h);
+      ctx.restore(); return true;
     },
     end() { if (cur) { cur.k.dispose(); cur = null; } },
+    // (a second engine, for the graphics window while a full-screen graphic plays)
+    another: () => create(),
     // A studio set behind the people: `kind` is world, red, city or light; `live` moves it (drawn at
     // half size, which also softens it).
     set(ctx, w, h, kind, t, live) {

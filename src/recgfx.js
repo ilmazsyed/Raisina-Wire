@@ -16,12 +16,13 @@ export const inOut = (e, from, a, len, b = 0.45) => Math.min(ease((e - from) / a
 // The graphics the console offers: their names on the desk, how long they stay (0: until taken off),
 // what each needs, and whether it is drawn in 3D.
 export const GFX = {
-  open: { name: "Programme opening", secs: 7, needs: [], d3: true },
-  stinger: { name: "Transition", secs: 1.7, needs: [], d3: true },
+  open: { name: "Show opener", secs: 10, needs: [], d3: true },
+  wipe: { name: "Programme wipe", secs: 1.65, needs: [], d3: true },
+  stinger: { name: "Transition (blinds)", secs: 1.7, needs: [], d3: true },
   breaking: { name: "Breaking news", secs: 0, needs: ["text"], d3: true },
   intro: { name: "Guest name super", secs: 8, needs: ["a"] },
   topic: { name: "Next topic", secs: 7, needs: ["text"] },
-  vs: { name: "Face-off (বনাম)", secs: 7, needs: ["a", "b"], d3: true },
+  vs: { name: "Face-off (VS)", secs: 7, needs: ["a", "b"], d3: true },
   wall: { name: "The panel", secs: 8, needs: [], d3: true },
   globe: { name: "World news globe", secs: 9, needs: [], d3: true },
   chart: { name: "Bar chart", secs: 11, needs: ["chart"], d3: true },
@@ -266,14 +267,14 @@ export function drawGfx(ctx, w, h, g, e, d) {
     ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 10 * S; ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, 7); ctx.stroke();
     ctx.strokeStyle = RED2; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(w / 2, h / 2, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - f)); ctx.stroke(); ctx.lineCap = "butt";
     ctx.globalAlpha = 1 - smooth((f - 0.75) / 0.25) * 0.6; txt(ctx, digits(String(n)), w / 2, h / 2, 260 * S * (1 + 0.1 * (1 - ease(f / 0.25))), "#fff", 800, "center");
-  } else if (g.kind !== "breaking" && g.kind !== "stinger") {
+  } else if (g.kind !== "breaking" && g.kind !== "stinger" && g.kind !== "wipe") {
     // (plain stand-ins for the 3D graphics)
     const k = inOut(e, 0, 0.6, len, 0.5); ctx.globalAlpha = k;
     drawBackground(ctx, w, h, "news", e * 1000, null);
     if (g.kind === "vs" && A && B) {
       const pw = v ? w - 2 * X : (w - 3 * X) / 2, ph = v ? h * 0.33 : h * 0.62, y = h * 0.12;
       [[A, X, y], [B, v ? X : X * 2 + pw, v ? y + ph + 120 * S : y]].forEach(([p, x, yy], i) => { const a = ease((e - i * 0.15) / 0.7); drawPerson(ctx, { x: x + (1 - a) * (i ? 1 : -1) * w * 0.3, y: yy, w: pw, h: ph }, p, S); });
-      const cx = w / 2, cy = v ? y + ph + 60 * S : y + ph / 2, c = ease((e - 0.6) / 0.5); ctx.fillStyle = "#fff"; rr(ctx, cx - 110 * S * c, cy - 50 * S, 220 * S * c, 100 * S, 50 * S); ctx.fill(); if (c > 0.5) txt(ctx, "বনাম", cx, cy, 50 * S, RED, 800, "center");
+      const cx = w / 2, cy = v ? y + ph + 60 * S : y + ph / 2, c = ease((e - 0.6) / 0.5); ctx.fillStyle = "#fff"; rr(ctx, cx - 110 * S * c, cy - 50 * S, 220 * S * c, 100 * S, 50 * S); ctx.fill(); if (c > 0.5) txt(ctx, "VS", cx, cy, 56 * S, RED, 800, "center");
     } else {
       logoPlate(ctx, d.logo, w / 2 - 120 * S, h * 0.24, 330 * S);
       const big = g.kind === "end" ? "দেখার জন্য ধন্যবাদ" : g.kind === "bumper" ? "বিরতির পর ফিরছি" : d.prog || "";
@@ -283,4 +284,18 @@ export function drawGfx(ctx, w, h, g, e, d) {
     }
   }
   ctx.restore();
+}
+
+// The headline card of the graphics window: a dark glass panel, the red tab, the words.
+export function drawHead(ctx, b, text, label, S) {
+  ctx.save(); ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 10 * S); ctx.clip();
+  const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h); g.addColorStop(0, "#111a2e"); g.addColorStop(1, "#05070c"); ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
+  ctx.globalAlpha = 0.07; ctx.fillStyle = "#fff"; for (let x = b.x - b.h; x < b.x + b.w; x += 28 * S) { ctx.beginPath(); ctx.moveTo(x, b.y + b.h); ctx.lineTo(x + b.h, b.y); ctx.lineTo(x + b.h + 10 * S, b.y); ctx.lineTo(x + 10 * S, b.y + b.h); ctx.fill(); } ctx.globalAlpha = 1;
+  ctx.fillStyle = RED; ctx.fillRect(b.x, b.y, 10 * S, b.h);
+  const pad = 46 * S, tab = label || "এই মুহূর্তে"; ctx.font = `800 ${30 * S}px ${FONT}`; const tw = ctx.measureText(tab).width + 36 * S;
+  ctx.fillStyle = RED2; ctx.fillRect(b.x + pad, b.y + pad, tw, 52 * S); txt(ctx, tab, b.x + pad + 18 * S, b.y + pad + 26 * S, 30 * S, "#fff", 800);
+  ctx.fillStyle = GOLD; ctx.fillRect(b.x + pad, b.y + pad + 66 * S, Math.min(b.w - 2 * pad, 220 * S), 4 * S);
+  const size = Math.max(30 * S, Math.min(64 * S, b.w / 14)), ls = (ctx.font = `800 ${size}px ${FONT}`, lines(ctx, text, b.w - 2 * pad)).slice(0, Math.max(1, Math.floor((b.h - pad * 2 - 100 * S) / (size * 1.3))));
+  ls.forEach((l, i) => txt(ctx, l, b.x + pad, b.y + pad + 120 * S + size * 0.6 + i * size * 1.3, size, "#fff", 800));
+  ctx.restore(); ctx.save(); ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 10 * S); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.stroke(); ctx.restore();
 }

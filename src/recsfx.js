@@ -81,8 +81,16 @@ export function mountSfx(ac, out) {
 
   // What each graphic sounds like, timed to its animation (seconds from when it comes up).
   const SCORE = {
-    open(t) { FX.riser(t, 1.25, 0.22); FX.whoosh(t + 0.15, 1.1, 0.55, 0, 0, true); FX.impact(t + 1.3, 1); FX.stab(t + 1.3, [57, 64, 69, 72]); FX.whoosh(t + 1.6, 0.6, 0.35, -0.6, 0.6); FX.stab(t + 1.75, [53, 60, 65, 69], 0.16); FX.shimmer(t + 1.8);
-      [0, 1, 2, 3].forEach(b => FX.stab(t + 2.6 + b * 0.97, [[57, 64, 69], [53, 60, 65], [55, 62, 67], [52, 59, 64]][b], 0.1, 0.9)); FX.pad(t + 2.4, [45, 52, 57], 4.2, 0.07); FX.impact(t + 6.25, 0.7); FX.whoosh(t + 6.2, 0.7, 0.45, 0.6, -0.6, false); },
+    open(t, d) {
+      FX.riser(t, 2.25, 0.2); for (let i = 0; i < 6; i++) FX.whoosh(t + 0.3 + i * 0.3, 0.45, 0.32, i % 2 ? 0.7 : -0.7, i % 2 ? -0.7 : 0.7);
+      FX.impact(t + 2.3, 0.9); FX.stab(t + 2.3, [57, 64, 69, 72], 0.18);
+      const n = Math.max(1, Math.min(5, d?.people?.length || 1)); for (let i = 0; i < n; i++) { FX.whoosh(t + 2.35 + i * 0.18, 0.4, 0.3, -0.6 + i * 0.3, 0.6 - i * 0.3); FX.blip(t + 2.7 + i * 0.18, 700 + i * 140, 0.08); }
+      FX.pad(t + 2.3, [45, 52, 57], 2.4, 0.06); FX.whoosh(t + 4.3, 0.35, 0.5, 0, 0, true);
+      FX.impact(t + 4.62, 1.1, 90); FX.clash(t + 4.62, 0.2); FX.stab(t + 4.62, [53, 60, 65, 69], 0.24, 1.4); FX.shimmer(t + 5.2, 0.07);
+      FX.riser(t + 5.6, 1.05, 0.22); FX.whoosh(t + 6.3, 0.4, 0.5);
+      FX.impact(t + 6.7, 1.2, 100); FX.stab(t + 6.7, [45, 52, 57, 60, 64], 0.26, 1.8); FX.shimmer(t + 7.0, 0.1);
+      [0, 1].forEach(b => FX.stab(t + 7.9 + b * 0.62, [[57, 64, 69], [55, 62, 67]][b], 0.1, 0.6)); FX.pad(t + 7.4, [45, 52, 57, 64], 2.6, 0.07); FX.impact(t + 9.15, 0.8); FX.stab(t + 9.15, [57, 64, 69, 76], 0.16, 1.2); },
+    wipe(t) { FX.whoosh(t, 0.7, 0.75, 1, -0.2, true); FX.impact(t + 0.68, 0.9); FX.stab(t + 0.68, [57, 64, 69, 72], 0.17, 0.7); FX.shimmer(t + 0.7, 0.05); FX.whoosh(t + 0.8, 0.75, 0.55, -0.2, -1, false); },
     stinger(t) { FX.whoosh(t, 0.75, 0.7, -1, 0.2); FX.impact(t + 0.72, 0.9); FX.stab(t + 0.72, [55, 62, 67, 71], 0.18, 0.8); FX.whoosh(t + 0.8, 0.8, 0.5, 0.2, 1, false); },
     breaking(t) { FX.impact(t, 0.8, 140); FX.whoosh(t, 0.4, 0.4); FX.riser(t + 0.1, 0.62, 0.25); FX.impact(t + 0.72, 1.1, 90); FX.clash(t + 0.72, 0.25); FX.stab(t + 0.72, [50, 57, 62, 65], 0.24, 1.2);
       [1.05, 1.35, 1.65].forEach((d, i) => { FX.stab(t + d, [38 + (i === 2 ? 1 : 0), 50 + (i === 2 ? 1 : 0)], 0.3, 0.32); FX.impact(t + d, 0.45, 70); }); FX.whoosh(t + 1.95, 0.6, 0.55, 0, 0, false); FX.impact(t + 2.45, 0.6); FX.blip(t + 2.5, 1600); },
