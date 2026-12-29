@@ -12,15 +12,15 @@
 // producer chooses (Chrome or Edge on a computer), so a long recording does not fill the memory.
 import { api, toast, fail, esc, $, $$ } from "./crshell.js";
 import { pull } from "./rtc.js";
+import { mountSfx, BED_NAMES } from "./recsfx.js";
 import { digits } from "./i18n.js";
-import { GFX, drawGfx, drawPointers } from "./recgfx.js";
+import { GFX, THEMES, SET3D, drawGfx, drawPointers, drawBackground, drawPerson, drawMedia, drawStraps, strapTop } from "./recgfx.js";
 
 const MAX = 5;   // the anchor and four guests
 const SHOWS = { debate: "বিতর্ক", interview: "সাক্ষাৎকার", discussion: "আলোচনা", special: "বিশেষ সাক্ষাৎকার" };
 const LAYOUTS = { auto: "Auto", grid: "Grid", anchor: "Anchor big", solo: "One person" };
-const PANES = { vis: "Visuals", gfx: "Graphics", pts: "Pointers", text: "Straps and text", look: "Look" };
-const THEMES = { maroon: "Maroon and gold", navy: "Night blue", light: "Light marble" };
-const RED = "#AA0404", GOLD = "#D4A017", FONT = '"Hind Siliguri", sans-serif';
+const PANES = { vis: "Visuals", gfx: "Graphics", pts: "Pointers", snd: "Sound", text: "Straps and text", look: "Look" };
+const FONT = '"Hind Siliguri", sans-serif';
 const TYPES = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d002a,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
 const pickType = () => TYPES.find(t => window.MediaRecorder?.isTypeSupported?.(t)) || "";
 const clock = s => digits(`${Math.floor(s / 3600) ? `${Math.floor(s / 3600)}:` : ""}${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
@@ -29,16 +29,16 @@ const roomPath = id => `/api/admin/studio/rooms/${id}`;
 export function mountRecStudio(el) {
   const R = {
     alive: true, rooms: [], roomId: localStorage.recRoom || "", ws: null, live: {}, pulls: {}, vids: {}, people: {},
-    shape: "h", layout: "auto", solo: "", theme: "maroon", bg: null, overlay: null, media: null, listen: false,
+    shape: "h", layout: "auto", solo: "", theme: "world", bg: null, overlay: null, media: null, listen: false,
     show: "debate", showLabel: "", prog: "", topic: "", ticker: "", tickerOn: true, banners: [], banner: -1, bannerAt: 0,
     speaker: "", speakerAt: 0, rec: null, cd: 0, logo: null,
-    items: [], vis: null, gfx: null, pts: { title: "", list: [], on: false, shown: 0, at: 0 }, pane: "vis", lib: null,
+    items: [], vis: null, gfx: null, pts: { title: "", list: [], on: false, shown: 0, at: 0 }, pane: "vis", lib: null, chart: "", snd: { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense" }, gfxBed: false,
   };
   // (the producer's words for each room are kept on this computer)
-  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list }); };
+  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, snd: R.snd }); };
   const restore = () => {
     let o = {}; try { o = JSON.parse(localStorage[`recSet:${R.roomId}`] || "{}"); } catch { /* none */ }
-    const { ptsTitle = "", ptsList = [], ...rest } = o; Object.assign(R, rest); if (R.layout === "media") R.layout = "auto";
+    const { ptsTitle = "", ptsList = [], ...rest } = o; Object.assign(R, rest); if (R.layout === "media") R.layout = "auto"; R.theme = { maroon: "red3", navy: "world", d3: "live" }[R.theme] || R.theme; if (!THEMES[R.theme] && R.theme !== "pic") R.theme = "world";
     R.pts = { title: ptsTitle, list: ptsList, on: false, shown: 0, at: 0 }; R.banner = -1;
   };
   const room = () => R.rooms.find(r => r.id === R.roomId);
@@ -63,8 +63,10 @@ export function mountRecStudio(el) {
         <p class="muted" style="font-size:12px;margin:0">Full screen fills the frame (the topic strap stays). Beside the people puts it in the big box with the people next to it. A video's sound goes into the recording.</p></section>
       <section data-p="gfx" class="stack" hidden>
         <div class="row" style="flex-wrap:wrap"><label style="flex:1;min-width:150px">Person<select id="gA"></select></label><label style="flex:1;min-width:150px">Second person (face-off)<select id="gB"></select></label></div>
-        <label>Words (breaking news, next topic, quote)<input id="gText" placeholder="e.g. বাজেটে কৃষিতে বরাদ্দ বাড়ল" data-no-tr></label>
-        <div class="rs-gfx">${Object.entries(GFX).map(([k, g]) => `<button class="btn" type="button" data-gfx="${k}">${g.name}<small class="muted">${g.secs ? `${g.secs} seconds` : "until taken off"}</small></button>`).join("")}</div></section>
+        <label>Words (breaking news, next topic, quote, world news)<input id="gText" placeholder="e.g. বাজেটে কৃষিতে বরাদ্দ বাড়ল" data-no-tr></label>
+        <label>Bar chart (the title on the first line, then one bar on each line, as label: value)<textarea id="gChart" rows="4" placeholder="বাজেটে বরাদ্দ (কোটি টাকা)\nকৃষি: ২০\nস্বাস্থ্য: ১৫\nশিক্ষা: ১২" data-no-tr></textarea></label>
+        <div class="rs-gfx">${Object.entries(GFX).map(([k, g]) => `<button class="btn" type="button" data-gfx="${k}">${g.d3 ? `<span class="tag red" style="align-self:flex-start">3D</span>` : ""}${g.name}<small class="muted">${g.secs ? `${digits(String(g.secs))} seconds` : k === "breaking" ? "stays on the strap until taken off" : "until taken off"}</small></button>`).join("")}</div>
+        <p class="muted" style="font-size:12px;margin:0">3D graphics are drawn by this computer's graphics card. Breaking news turns the headline strap red until you take it off.</p></section>
       <section data-p="pts" class="stack" hidden>
         <label>Title<input id="pTitle" placeholder="e.g. মূল কথা" data-no-tr></label>
         <label>Pointers<textarea id="pList" rows="5" placeholder="One pointer on each line" data-no-tr></textarea></label>
@@ -79,6 +81,13 @@ export function mountRecStudio(el) {
         <div id="rsBanList" class="row" style="flex-wrap:wrap"></div>
         <label>Ticker<textarea id="rsTicker" rows="2" placeholder="Lines for the ticker, one on each line" data-no-tr></textarea></label>
         <label class="chk inl"><input type="checkbox" id="rsTickOn"> Show the ticker</label></section>
+      <section data-p="snd" class="stack" hidden>
+        <label class="chk inl"><input type="checkbox" id="sGfx"> Graphics play their sound (whooshes, hits, stings)</label>
+        <label>Graphics sound <input type="range" id="sFx" min="0" max="100"></label>
+        <div class="row" style="flex-wrap:wrap;align-items:flex-end"><label style="flex:1;min-width:180px">Music bed<select id="sKind">${Object.entries(BED_NAMES).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label><button class="btn sm green" type="button" id="sPlay">▶ Play the music</button></div>
+        <label>Music volume <input type="range" id="sBed" min="0" max="100"></label>
+        <label class="chk inl"><input type="checkbox" id="sDuck"> Lower the music while people speak</label>
+        <p class="muted" style="font-size:12px;margin:0">The sound is made on this computer and goes into the recording. The break and end cards bring in the calm music by themselves while they are up.</p></section>
       <section data-p="look" class="stack" hidden>
         <div class="row"><label style="flex:1">Shape<select id="rsShape"><option value="h">Horizontal 16:9 · 1920×1080</option><option value="v">Vertical 9:16 · 1080×1920</option></select></label>
           <label style="flex:1">Background<select id="rsTheme">${Object.entries(THEMES).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}<option value="pic">Your picture</option></select></label></div>
@@ -93,12 +102,17 @@ export function mountRecStudio(el) {
     </div></div>`;
 
   const cv = $("#rsCv", el), ctx = cv.getContext("2d");
-  const logo = new Image(); logo.src = "/brand/logo-sm.webp"; logo.onload = () => { R.logo = logo; };
+  const logo = new Image(); logo.src = "/brand/logo.webp"; logo.onload = () => { R.logo = logo; };
+  const map = new Image(); map.src = "/brand/worldmap-dots.webp";
+  // (the 3D graphics: loaded the first time one is used)
+  let G3 = null, G3p = null, no3d = false;
+  const load3d = () => G3p ||= import("./rec3d.js").then(m => { G3 = m.create(); if (!G3) { no3d = true; toast("This browser cannot draw 3D here (graphics acceleration is off), so plain versions are used.", true); } }).catch(x => { no3d = true; fail(x); });
 
   /* ---------- sound: everyone's microphone mixed into one track ---------- */
   const ac = new (window.AudioContext || window.webkitAudioContext)();
   const mix = ac.createMediaStreamDestination(), monitor = ac.createGain(); monitor.gain.value = 0;
   const bus = ac.createGain(); bus.connect(mix); bus.connect(monitor); monitor.connect(ac.destination);
+  const sfx = mountSfx(ac, bus);
   // (Chrome keeps a remote stream's sound silent to Web Audio unless it also plays in an element)
   const feed = (key, stream) => {
     const p = R.people[key] ||= { mute: false, on: true };
@@ -169,23 +183,19 @@ export function mountRecStudio(el) {
   }
 
   /* ---------- the frame ---------- */
-  const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
   const cover = (src, sw, sh, x, y, w, h) => { const s = Math.max(w / sw, h / sh), dw = sw * s, dh = sh * s; ctx.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); };
-  const fit = (text, maxW, size, weight = 700, min = 0.62) => {
-    let s = size; ctx.font = `${weight} ${s}px ${FONT}`;
-    while (s > size * min && ctx.measureText(text).width > maxW) { s -= 1; ctx.font = `${weight} ${s}px ${FONT}`; }
-    if (ctx.measureText(text).width <= maxW) return text;
-    let t = text; while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1); return `${t}…`;
-  };
   // Boxes for n people (and the screen or clip), inside the area left by the straps.
   function grid(n, x, y, w, h, gap, cols) {
-    const rows = Math.ceil(n / cols), bw = (w - gap * (cols - 1)) / cols, bh = (h - gap * (rows - 1)) / rows, out = [];
-    for (let i = 0; i < n; i++) { const row = Math.floor(i / cols), inRow = row === rows - 1 ? n - row * cols : cols, off = (cols - inRow) * (bw + gap) / 2; out.push({ x: x + off + (i % cols) * (bw + gap), y: y + row * (bh + gap), w: bw, h: bh }); }
+    const rows = Math.ceil(n / cols), bw = (w - gap * (cols - 1)) / cols, out = [];
+    // (on a wide frame no box is taller than it is wide, so the studio set shows around the people)
+    let bh = (h - gap * (rows - 1)) / rows; if (R.shape !== "v" && n > 1 && bw / bh < 1.25) bh = bw / 1.25;
+    const top = y + (h - (bh * rows + gap * (rows - 1))) * 0.42;
+    for (let i = 0; i < n; i++) { const row = Math.floor(i / cols), inRow = row === rows - 1 ? n - row * cols : cols, off = (cols - inRow) * (bw + gap) / 2; out.push({ x: x + off + (i % cols) * (bw + gap), y: top + row * (bh + gap), w: bw, h: bh }); }
     return out;
   }
   function boxes(n, media, panel) {
-    const v = R.shape === "v", g = 20, X = v ? 36 : 48, Y = v ? 190 : 100;
-    let w = W() - 2 * X, h = H() - Y - (v ? 330 : 200), pb = null;
+    const v = R.shape === "v", g = v ? 20 : 28, X = v ? 40 : 72, Y = v ? 170 : 124;
+    let w = W() - 2 * X, h = Math.round(strapTop(W(), H())) - Y - (v ? 24 : 18), pb = null;
     if (panel) { if (v) { const ph = Math.round(h * 0.42); pb = { x: X, y: Y + h - ph, w, h: ph }; h -= ph + g; } else { const pw = Math.round(w * 0.36); pb = { x: X + w - pw, y: Y, w: pw, h }; w -= pw + g; } }
     return { ...arrange(n, media, X, Y, w, h, g, v), panel: pb };
   }
@@ -204,44 +214,21 @@ export function mountRecStudio(el) {
     if (v) return { people: grid(n, X, Y, w, h, g, n >= 4 ? 2 : 1) };
     return { people: grid(n, X, Y, w, h, g, n === 4 ? 2 : n === 5 ? 3 : n) };
   }
-  function background() {
+  function background(t) {
     const w = W(), h = H();
     if (R.theme === "pic" && R.bg) { cover(R.bg, R.bg.naturalWidth, R.bg.naturalHeight, 0, 0, w, h); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(0, 0, w, h); return; }
-    const c = { maroon: ["#5b0a0e", "#170204", "rgba(212,160,23,.07)"], navy: ["#14204a", "#050816", "rgba(170,4,4,.09)"], light: ["#f4efe6", "#d6cab6", "rgba(212,160,23,.16)"] }[R.theme] || ["#5b0a0e", "#170204", "rgba(212,160,23,.07)"];
-    const gr = ctx.createLinearGradient(0, 0, w * 0.3, h); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
-    ctx.save(); ctx.strokeStyle = c[2]; ctx.lineWidth = 46;
-    for (let i = -2; i < 9; i++) { ctx.beginPath(); ctx.moveTo(i * w / 6, 0); ctx.lineTo(i * w / 6 + h * 0.55, h); ctx.stroke(); }
-    ctx.restore();
-    const vg = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.45)"); ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
-  }
-  function person(g, b, lit) {
-    const v = R.vids[g.id], r = 18, p = R.people[g.id];
-    ctx.save(); rr(b.x, b.y, b.w, b.h, r); ctx.clip(); ctx.fillStyle = "#1b0a0c"; ctx.fillRect(b.x, b.y, b.w, b.h);
-    if (v && v.readyState >= 2 && v.videoWidth) cover(v, v.videoWidth, v.videoHeight, b.x, b.y, b.w, b.h);
-    else {
-      const d = Math.min(b.w, b.h) * 0.34; ctx.fillStyle = "#3b1216"; ctx.beginPath(); ctx.arc(b.x + b.w / 2, b.y + b.h / 2 - d * 0.15, d / 2, 0, 7); ctx.fill();
-      ctx.fillStyle = GOLD; ctx.font = `700 ${Math.round(d * 0.42)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText((g.name || "?").trim().slice(0, 1), b.x + b.w / 2, b.y + b.h / 2 - d * 0.15); ctx.textAlign = "left";
+    const set = SET3D[R.theme];
+    if (set && !no3d) {
+      if (G3?.set(ctx, w, h, set, t, R.theme === "live")) { const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(0,0,0,.12)"); g.addColorStop(0.7, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.35)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); return; }
+      load3d();
     }
-    // (the name strap: the name on red, the title under it)
-    const s = Math.max(40, Math.min(66, b.h * 0.12)), name = (g.name || "").trim(), title = (g.title || "").trim();
-    if (name) {
-      const maxW = b.w - 36, nm = fit(name, maxW - 40, Math.round(s * 0.56)), nw = ctx.measureText(nm).width + 40;
-      const ty = b.y + b.h - (title ? s * 1.72 : s) - 14;
-      ctx.fillStyle = RED; ctx.fillRect(b.x + 14, ty, nw, s); ctx.fillStyle = GOLD; ctx.fillRect(b.x + 14, ty, 7, s);
-      ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.fillText(nm, b.x + 34, ty + s / 2 + 2);
-      if (title) { const tt = fit(title, maxW - 30, Math.round(s * 0.4), 600); const tw = ctx.measureText(tt).width + 30; ctx.fillStyle = "rgba(10,6,6,.86)"; ctx.fillRect(b.x + 14, ty + s, tw, s * 0.72); ctx.fillStyle = "#f6d77a"; ctx.fillText(tt, b.x + 29, ty + s + s * 0.36 + 1); }
-    }
-    if (p?.mute) { ctx.fillStyle = "rgba(0,0,0,.6)"; rr(b.x + b.w - 66, b.y + 14, 52, 40, 8); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = `700 22px ${FONT}`; ctx.textBaseline = "middle"; ctx.fillText("🔇", b.x + b.w - 54, b.y + 35); }
-    ctx.restore();
-    ctx.save(); rr(b.x, b.y, b.w, b.h, r); ctx.lineWidth = lit ? 7 : 3; ctx.strokeStyle = lit ? "#FFD24A" : GOLD; if (lit) { ctx.shadowColor = "rgba(255,210,74,.7)"; ctx.shadowBlur = 24; } ctx.stroke(); ctx.restore();
+    drawBackground(ctx, w, h, set ? (set === "light" ? "light" : set === "red" ? "red" : "news") : R.theme, t, map);
   }
+  const S = () => (R.shape === "v" ? W() : H()) / 1080;
+  function person(g, b, lit) { const p = R.people[g.id]; drawPerson(ctx, b, { video: R.vids[g.id], name: g.name, title: g.title, mute: p?.mute, lit }, S()); }
   const dims = m => [m.videoWidth || m.naturalWidth || 0, m.videoHeight || m.naturalHeight || 0];
   const ready = m => m && (m.tagName === "IMG" ? m.complete && m.naturalWidth : m.readyState >= 2 && m.videoWidth);
-  function mediaBox(b) {
-    const m = R.vis?.item.el; ctx.save(); rr(b.x, b.y, b.w, b.h, 14); ctx.clip(); ctx.fillStyle = "#000"; ctx.fillRect(b.x, b.y, b.w, b.h);
-    if (ready(m)) { const [mw, mh] = dims(m), s = Math.min(b.w / mw, b.h / mh), dw = mw * s, dh = mh * s; ctx.drawImage(m, b.x + (b.w - dw) / 2, b.y + (b.h - dh) / 2, dw, dh); }
-    ctx.restore(); ctx.save(); rr(b.x, b.y, b.w, b.h, 14); ctx.lineWidth = 3; ctx.strokeStyle = GOLD; ctx.stroke(); ctx.restore();
-  }
+  function mediaBox(b) { drawMedia(ctx, b, R.vis?.item.el, S()); }
   // (full screen: the whole picture, on a blurred, darkened copy of itself)
   function fullVisual() {
     const m = R.vis.item.el, w = W(), h = H(); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
@@ -251,46 +238,19 @@ export function mountRecStudio(el) {
   }
   const showLabel = () => R.show === "custom" ? (R.showLabel || "").trim() : SHOWS[R.show];
   function straps(t) {
-    const v = R.shape === "v", w = W(), h = H(), X = v ? 36 : 48;
-    // (the programme's name, top left)
-    if (R.prog.trim()) { ctx.font = `700 ${v ? 44 : 38}px ${FONT}`; const pn = fit(R.prog.trim(), w - 2 * X - 60, v ? 44 : 38), pw = ctx.measureText(pn).width + 56, py = v ? 70 : 28, ph = v ? 76 : 56;
-      ctx.fillStyle = "rgba(0,0,0,.45)"; rr(X, py, pw, ph, ph / 2); ctx.fill(); ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.fillText(pn, X + 28, py + ph / 2 + 2); }
-    // (the topic strap: the programme's label on red, the topic (or a banner), the full logo)
-    const sh = v ? 132 : 108, sy = h - (v ? 300 : 182), lw = Math.round((sh - 10) * (R.logo ? R.logo.naturalWidth / R.logo.naturalHeight : 0.7)) + 16;
-    const label = showLabel() || "", banner = R.banner >= 0 ? R.banners[R.banner] : "";
-    ctx.font = `700 ${v ? 46 : 40}px ${FONT}`; const lab = label ? fit(label, 360, v ? 46 : 40) : "", labW = lab ? ctx.measureText(lab).width + 48 : 0;
-    ctx.fillStyle = "#fff"; ctx.fillRect(X, sy, w - 2 * X, sh);
-    if (labW) { ctx.fillStyle = RED; ctx.fillRect(X, sy, labW, sh); ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.fillText(lab, X + 24, sy + sh / 2 + 2); }
-    ctx.fillStyle = GOLD; ctx.fillRect(X, sy + sh - 6, w - 2 * X, 6);
-    const tx = X + labW + 26, tw = w - 2 * X - labW - lw - 46;
-    if (banner) {
-      const k = Math.min(1, (t - R.bannerAt) / 350);
-      ctx.save(); ctx.beginPath(); ctx.rect(X + labW, sy, w - 2 * X - labW - lw, sh - 6); ctx.clip();
-      ctx.fillStyle = "#FFD24A"; ctx.fillRect(X + labW - (1 - k) * (w - 2 * X), sy, w - 2 * X - labW - lw, sh - 6);
-      ctx.fillStyle = "#3a0003"; const bt = fit(banner, tw, v ? 46 : 44); ctx.textBaseline = "middle"; ctx.fillText(bt, tx - (1 - k) * (w - 2 * X), sy + (sh - 6) / 2 + 2); ctx.restore();
-    } else if (R.topic.trim()) { ctx.fillStyle = "#4a0003"; const tt = fit(R.topic.trim(), tw, v ? 46 : 44); ctx.textBaseline = "middle"; ctx.fillText(tt, tx, sy + (sh - 6) / 2 + 2); }
-    if (R.logo) { const lx = w - X - lw; ctx.fillStyle = "#fff"; ctx.fillRect(lx, sy, lw, sh - 6); ctx.fillStyle = GOLD; ctx.fillRect(lx, sy, 4, sh - 6); ctx.drawImage(R.logo, lx + 10, sy + 4, lw - 16, sh - 14); }
-    // (the ticker)
-    const lines = R.ticker.split("\n").map(x => x.trim()).filter(Boolean);
-    if (R.tickerOn && lines.length) {
-      const ky = sy + sh + 10, kh = v ? 64 : 54, text = lines.join("   ◆   ") + "   ◆   ";
-      ctx.fillStyle = "#2a0204"; ctx.fillRect(X, ky, w - 2 * X, kh);
-      ctx.save(); ctx.beginPath(); ctx.rect(X + 150, ky, w - 2 * X - 150, kh); ctx.clip();
-      ctx.font = `600 ${v ? 36 : 32}px ${FONT}`; ctx.fillStyle = "#fff"; ctx.textBaseline = "middle";
-      const tl = ctx.measureText(text).width, off = (t / 1000 * 130) % tl;
-      for (let x = X + 160 - off; x < w; x += tl) ctx.fillText(text, x, ky + kh / 2 + 2);
-      ctx.restore(); ctx.fillStyle = GOLD; ctx.fillRect(X, ky, 150, kh); ctx.fillStyle = "#3a0003"; ctx.font = `700 ${v ? 34 : 30}px ${FONT}`; ctx.fillText("খবর", X + 40, ky + kh / 2 + 2);
-    }
+    drawStraps(ctx, W(), H(), { prog: R.prog.trim(), label: showLabel() || "", topic: R.topic.trim(), banner: R.banner >= 0 ? R.banners[R.banner] : "", ticker: R.ticker.split("\n").map(x => x.trim()).filter(Boolean), tickerOn: R.tickerOn, logo: R.logo,
+      breaking: R.gfx?.kind === "breaking" ? { text: R.gfx.data.text, at: R.gfx.at } : null }, t);
   }
   function frame() {
     if (!R.alive) return;
     const t = performance.now(), w = W(), h = H();
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    background();
+    background(t);
     let list = cast().filter(g => R.people[g.id]?.on !== false);
     if (R.layout === "solo") list = list.filter(g => g.id === R.solo).slice(0, 1);
     // (the speaker: the loudest, held for a moment so the light does not flicker)
     let best = "", top = 0.035; for (const g of list) { const l = R.people[g.id]?.mute ? 0 : level(R.people[g.id]); if (l > top) { top = l; best = g.id; } }
+    sfx.talk(!!best);
     if (best && (best === R.speaker || t - R.speakerAt > 700)) { if (best !== R.speaker) R.speakerAt = t; R.speaker = best; }
     if (!best && t - R.speakerAt > 1500) R.speaker = "";
     if (R.vis?.mode === "full") fullVisual();
@@ -302,7 +262,12 @@ export function mountRecStudio(el) {
       if (!list.length && !lay.media) { ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.font = `600 ${R.shape === "v" ? 44 : 40}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("অতিথিদের অপেক্ষায়", (lay.panel && R.shape !== "v" ? lay.panel.x - 20 : w) / 2, h * 0.42); ctx.textAlign = "left"; }
     }
     straps(t);
-    if (R.gfx) { const e = (t - R.gfx.at) / 1000, len = GFX[R.gfx.kind].secs; if (len && e > len) { R.gfx = null; liveLine(); } else drawGfx(ctx, w, h, R.gfx, e, gfxData()); }
+    if (R.gfx) {
+      const e = (t - R.gfx.at) / 1000, def = GFX[R.gfx.kind], len = def.secs;
+      if (len && e > len) { R.gfx = null; liveLine(); G3?.end(); }
+      else if (def.d3 && !no3d) { if (!G3 || !G3.draw(ctx, w, h, R.gfx, e, gfxData())) { load3d(); if (!G3) drawGfx(ctx, w, h, R.gfx, e, gfxData()); } }
+      else drawGfx(ctx, w, h, R.gfx, e, gfxData());
+    } else G3?.end();
     if (R.overlay) ctx.drawImage(R.overlay, 0, 0, w, h);
     // (the countdown before the recording starts: on this screen only, not in the file)
     if (R.cd > 0) { ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(h * 0.3)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(digits(String(R.cd)), w / 2, h / 2); ctx.textAlign = "left"; }
@@ -311,10 +276,17 @@ export function mountRecStudio(el) {
   // (drawn from a worker's clock: a page's own timers slow down to once a second when its tab is
   //  behind another, which would freeze the recording)
   const tick = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 1000 / 30);"], { type: "text/javascript" })));
-  tick.onmessage = frame;
+  // (when a frame takes longer than its turn, the ticks queued behind it are dropped, not piled up)
+  let done = 0; tick.onmessage = () => { if (performance.now() - done < 12) return; frame(); done = performance.now(); };
 
   /* ---------- the producer console: visuals ---------- */
-  const gfxData = () => ({ logo: R.logo, prog: R.prog.trim(), label: showLabel(), topic: R.topic.trim(), person: id => { const g = cast().find(x => x.id === id); return g && { name: g.name, title: g.title, video: R.vids[g.id] }; } });
+  const toNum = x => Number(String(x).replace(/[০-৯]/g, c => "০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/,/g, ""));
+  // (the chart: a title on the first line, then "label: value" on each line)
+  const chartData = () => { const ls = R.chart.split("\n").map(x => x.trim()).filter(Boolean), rows = []; let title = "";
+    for (const l of ls) { const m = l.match(/^(.+?)\s*[:：=–-]\s*([০-৯0-9][০-৯0-9.,]*)\s*(.*)$/); if (m) rows.push({ label: m[1], n: toNum(m[2]), v: digits(`${m[2]}${m[3] ? ` ${m[3]}` : ""}`.trim()) }); else if (!title && !rows.length) title = l; }
+    return { title, rows }; };
+  const gfxData = () => ({ logo: R.logo, prog: R.prog.trim(), label: showLabel(), topic: R.topic.trim(), chart: chartData(),
+    people: cast().filter(g => R.people[g.id]?.on !== false).map(g => ({ name: g.name, title: g.title, video: R.vids[g.id] })), person: id => { const g = cast().find(x => x.id === id); return g && { name: g.name, title: g.title, video: R.vids[g.id] }; } });
   // (a video's sound goes into the mix only, not to this computer's speakers)
   const soundOf = it => { if (it.gain || it.kind !== "video") return; try { const n = ac.createMediaElementSource(it.el); it.gain = ac.createGain(); n.connect(it.gain); it.gain.connect(bus); } catch { /* none */ } };
   function addItem(it) { it.id = Math.random().toString(36).slice(2, 9); R.items.unshift(it); drawItems(); return it; }
@@ -387,16 +359,22 @@ export function mountRecStudio(el) {
     const L = $("#rsLive", el); if (!L) return;
     const bits = [R.vis && `<span class="tag red">Visual: <span data-no-tr>${esc(R.vis.item.name)}</span></span>`, R.gfx && `<span class="tag red">${esc(GFX[R.gfx.kind].name)}</span>`, R.pts.on && `<span class="tag red">Pointers ${digits(String(R.pts.shown))}/${digits(String(R.pts.list.length))}</span>`, R.banner >= 0 && `<span class="tag red">Banner</span>`].filter(Boolean);
     L.innerHTML = bits.join("") + (bits.length ? `<button class="btn sm" type="button" id="rsClear">Clear the screen</button>` : `<span class="muted">Nothing extra on screen</span>`);
-    $("#rsClear", L)?.addEventListener("click", () => { visOff(); R.gfx = null; R.pts.on = false; R.banner = -1; marks(); ptsMarks(); liveLine(); });
+    $("#rsClear", L)?.addEventListener("click", () => { visOff(); gfxOff(); R.pts.on = false; R.banner = -1; marks(); ptsMarks(); liveLine(); });
   }
   const people = () => { const opts = cast().map(g => `<option value="${g.id}" data-no-tr>${esc(g.name || "—")}${g.role === "host" ? " (anchor)" : ""}</option>`).join(""); for (const [id, first] of [["#gA", ""], ["#gB", 1]]) { const s = $(id, el); if (!s) continue; const was = s.value; s.innerHTML = `<option value="">—</option>${opts}`; s.value = was || (cast()[first === 1 ? 1 : 0]?.id || ""); if (first === 1 && !was) s.value = cast()[2]?.id || cast()[1]?.id || ""; } };
   $$("[data-gfx]", el).forEach(b => b.onclick = () => {
     const k = b.dataset.gfx, need = GFX[k].needs, a = $("#gA", el).value, bb = $("#gB", el).value, text = $("#gText", el).value.trim();
-    if (R.gfx?.kind === k) { R.gfx = null; liveLine(); return; }
+    if (R.gfx?.kind === k) { gfxOff(); liveLine(); return; }
     if (need.includes("a") && !a && k !== "quote") return toast("Choose the person first.", true);
     if (k === "vs" && (!bb || bb === a)) return toast("Choose two different people for the face-off.", true);
     if (k === "quote" && !text) return toast("Write the quote in Words.", true);
+    if (k === "breaking" && !text && !R.banners[0]) return toast("Write the breaking news in Words.", true);
+    if (k === "chart" && !chartData().rows.length) return toast("Write the bars in Bar chart, as label: value.", true);
+    if (GFX[k].d3) load3d();
+    gfxOff(true);
     R.gfx = { kind: k, at: performance.now(), data: { a, b: bb, text: text || (k === "breaking" ? R.banners[0] || "" : "") } };
+    if (R.snd.gfx) sfx.play(k, gfxData());
+    if ((k === "bumper" || k === "end") && !sfx.bedOn()) { sfx.bed("calm"); R.gfxBed = true; }
     liveLine();
   });
   const ptsMarks = () => {
@@ -405,6 +383,17 @@ export function mountRecStudio(el) {
     $("#pStat", el).textContent = R.pts.list.length ? `${digits(String(R.pts.shown))} of ${digits(String(R.pts.list.length))} shown` : "";
     liveLine();
   };
+  $("#gChart", el).oninput = e => { R.chart = e.target.value; keep(); };
+  // (taking a graphic off stops its sound, and the music a break or end card brought in)
+  function gfxOff(swap) { R.gfx = null; G3?.end(); sfx.stop(); if (R.gfxBed) { R.gfxBed = false; sfx.bed(""); playMark(); } if (!swap) liveLine(); }
+  const playMark = () => { const on = sfx.bedOn(); $("#sPlay", el).textContent = on ? "■ Stop the music" : "▶ Play the music"; $("#sPlay", el).classList.toggle("red", !!on); $("#sPlay", el).classList.toggle("green", !on); };
+  const sndSet = () => { const o = R.snd; $("#sGfx", el).checked = o.gfx; $("#sFx", el).value = o.fx; $("#sBed", el).value = o.bed; $("#sDuck", el).checked = o.duck; $("#sKind", el).value = o.kind; sfx.setFx(o.fx / 100); sfx.setBed(Math.pow(o.bed / 100, 1.6)); sfx.setDuck(o.duck); };
+  $("#sGfx", el).onchange = e => { R.snd.gfx = e.target.checked; keep(); };
+  $("#sFx", el).oninput = e => { R.snd.fx = +e.target.value; sndSet(); keep(); };
+  $("#sBed", el).oninput = e => { R.snd.bed = +e.target.value; sndSet(); keep(); };
+  $("#sDuck", el).onchange = e => { R.snd.duck = e.target.checked; sndSet(); keep(); };
+  $("#sKind", el).onchange = e => { R.snd.kind = e.target.value; if (sfx.bedOn()) sfx.bed(R.snd.kind); keep(); };
+  $("#sPlay", el).onclick = () => { R.gfxBed = false; sfx.bed(sfx.bedOn() ? "" : R.snd.kind); playMark(); };
   $("#pTitle", el).oninput = e => { R.pts.title = e.target.value; keep(); };
   $("#pList", el).oninput = e => { R.pts.list = e.target.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 10); R.pts.shown = Math.min(R.pts.shown, R.pts.list.length); keep(); ptsMarks(); };
   $("#pShow", el).onclick = () => { if (!R.pts.list.length) return toast("Write the pointers first.", true); R.pts.on = !R.pts.on; if (R.pts.on && !R.pts.shown) { R.pts.shown = 1; R.pts.at = performance.now(); } ptsMarks(); };
@@ -422,7 +411,7 @@ export function mountRecStudio(el) {
   };
   const fill = () => {
     $("#rsShow", el).value = R.show; $("#rsShowLabel", el).hidden = R.show !== "custom"; $("#rsShowLabel", el).value = R.showLabel; $("#rsProg", el).value = R.prog; $("#rsTopic", el).value = R.topic;
-    $("#rsTicker", el).value = R.ticker; $("#rsTickOn", el).checked = R.tickerOn; $("#rsBanners", el).value = R.banners.join("\n"); $("#rsTheme", el).value = R.theme === "pic" && !R.bg ? "maroon" : R.theme; $("#rsShape", el).value = R.shape; $("#pTitle", el).value = R.pts.title; $("#pList", el).value = R.pts.list.join("\n"); marks(); ptsMarks();
+    $("#rsTicker", el).value = R.ticker; $("#rsTickOn", el).checked = R.tickerOn; $("#rsBanners", el).value = R.banners.join("\n"); $("#rsTheme", el).value = R.theme === "pic" && !R.bg ? "maroon" : R.theme; $("#rsShape", el).value = R.shape; $("#pTitle", el).value = R.pts.title; $("#gChart", el).value = R.chart || ""; R.snd = { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense", ...(R.snd || {}) }; sndSet(); $("#pList", el).value = R.pts.list.join("\n"); marks(); ptsMarks();
   };
   $$("[data-lay]", el).forEach(b => b.onclick = () => {
     const k = b.dataset.lay;
@@ -515,7 +504,7 @@ export function mountRecStudio(el) {
   return {
     destroy() {
       if (R.rec) { try { R.rec.mr.stop(); } catch { /* none */ } }
-      R.alive = false; clearInterval(poll); tick.terminate(); R.ws?.close(); [...R.items].forEach(dropItem);
+      R.alive = false; sfx.destroy(); G3?.dispose(); clearInterval(poll); tick.terminate(); R.ws?.close(); [...R.items].forEach(dropItem);
       Object.values(R.pulls).forEach(p => { try { p.pc?.close(); } catch { /* none */ } });
       window.removeEventListener("beforeunload", R.unload); ac.close().catch(() => {});
     },
