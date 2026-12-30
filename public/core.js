@@ -44,7 +44,7 @@ void main(){vec2 f=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);vec2 u=f/R;float br=s
 const pic = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 export async function core(cv) {
   const gl = cv.getContext("webgl", { alpha: false, antialias: false, powerPreference: "high-performance" }); if (!gl) return null;
-  const [man, light] = await Promise.all([pic("/img/ilmaz.webp"), pic("/img/ilmaz-light.png")]);
+  const [man, light] = await Promise.all([pic("/img/ilmaz.webp?v=4"), pic("/img/ilmaz-light.png?v=4")]);
   const sh = (y, z) => { const x = gl.createShader(y); gl.shaderSource(x, z); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(x)); return x; }, p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}")); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null; gl.useProgram(p);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const al = gl.getAttribLocation(p, "a"); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);

@@ -8,4 +8,4 @@
 /voice/*
   Cache-Control: public, max-age=3600
 /img/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400

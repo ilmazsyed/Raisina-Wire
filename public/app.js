@@ -1,4 +1,5 @@
 import { world } from "/world.js";
+import { scenes } from "/scenes.js";
 import { wake, play as say, stop, level } from "/voice.js";
 const $ = (i) => document.getElementById(i), all = (s) => document.querySelectorAll(s);
 document.documentElement.classList.add("js");
@@ -8,10 +9,10 @@ if (!face) document.documentElement.classList.add("flat");
 
 /* Hiring lens */
 const LENS = {
-  lead: ["He has run the desk, the studio and the company.", [["Founder and Editor-in-Chief", "of Rashtrix, a Bengali-first digital channel launched in June 2026"], ["Executive Editor", "at Calcutta News, across broadcast and digital, July 2025 to May 2026"], ["Ten years", "producing and anchoring at TV18 Broadcast (News18 Bangla)"]], "#career", "See the career", "Tell me about his newsroom leadership experience."],
-  ai: ["He builds AI that has to work on deadline.", [["Four working products", "at Calibrex, from open-source research to broadcast to HR"], ["Human approval by design:", "editors and managers check what the AI drafts"], ["In use now:", "OnAir runs three news brands he edits, and NRCS runs a live newsroom"]], "#ai", "See the products", "What AI products has he built, and how do they keep people in control?"],
-  def: ["He has stood on the border, then checked the open sources.", [["Border reporting", "from the LAC, the Myanmar border, Nagaland and Kashmir"], ["Certified in OSINT", "by the Basel Institute on Governance, Switzerland"], ["NCC ‘C’ Certificate", "and Best Army Cadet, West Bengal and Sikkim, 2009"]], "#field", "See the reporting", "What is his defence and OSINT experience?"],
-  brand: ["He grows an audience that answers back.", [["112.9 million views", "for Rashtrix, June to December 2026, as reported by Meta and Google"], ["0.97% Facebook engagement,", "against 0.030% for the next best of six Bengali pages (Rival IQ, July 2026)"], ["Channel and brand promotion", "at Star, 2014 to 2016, before founding his own brands"]], "#news", "See the numbers", "What has he done in brand and audience growth?"],
+  ai: ["I build AI that has to work on deadline.", [["Your workflow, rebuilt:", "research, scripting, publishing and broadcast, with people deciding"], ["Already running:", "OnAir runs three live news brands, NRCS a live newsroom"], ["Four working products", "at Calibrex to start from, instead of a blank page"]], "#ai", "See the tools", "What AI products has he built, and how do they keep people in control?"],
+  lead: ["I can take a channel from an idea to on air.", [["Done it for myself:", "I founded Rashtrix and lead three 24×7 brands"], ["Done it for others:", "Executive Editor at Calcutta News, Assistant Editor at NKTV"], ["Ten years", "producing and anchoring at TV18 Broadcast (News18 Bangla)"]], "#news", "See the channels", "Tell me about his newsroom leadership experience."],
+  def: ["I’ve stood on the border, then checked the open sources.", [["Field reporting", "from the LAC, the Myanmar border, Nagaland and Kashmir"], ["Certified in OSINT", "by the Basel Institute on Governance, Switzerland"], ["NCC ‘C’ Certificate", "and Best Army Cadet, West Bengal and Sikkim, 2009"]], "#field", "See the reporting", "What is his defence and OSINT experience?"],
+  brand: ["I grow audiences that answer back.", [["112.9 million views", "for Rashtrix in seven months, as reported by Meta and Google"], ["0.97% Facebook engagement,", "against 0.030% for the next best of six Bengali pages (Rival IQ, July 2026)"], ["Channel and brand promotion", "at Star, 2014 to 2016, before founding my own brands"]], "#news", "See the numbers", "What has he done in brand and audience growth?"],
 };
 const el = (t, x, c) => { const n = document.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; };
 const tabs = [...all("[role=tab]")];
@@ -22,6 +23,7 @@ function pick(tab) {
   a.href = href; b.type = "button"; b.dataset.q = q; n.append(a, b);
   box.setAttribute("aria-labelledby", tab.id); box.replaceChildren(el("p", claim, "claim"), ul, n); box.classList.remove("swap"); void box.offsetWidth; box.classList.add("swap");
 }
+pick(tabs[0]);
 tabs.forEach((t, i) => { t.addEventListener("click", () => pick(t)); t.addEventListener("keydown", (e) => { const s = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); const n = tabs[(i + s + 4) % 4]; n.focus(); pick(n); } }); });
 
 /* Answers: small, safe formatting built as text nodes */
@@ -89,30 +91,29 @@ chat.addEventListener("close", hush);
 $("voice").addEventListener("click", () => { voiceOn(!talk); if (!talk) hush(); else log.querySelector(".msg.a:last-child .hear")?.click(); });
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) { $("mic").hidden = false; $("mic").addEventListener("click", () => { const r = new SR(); r.lang = "en-IN"; r.interimResults = true; state("Listening", true); r.onresult = (e) => { $("q1").value = [...e.results].map((x) => x[0].transcript).join(""); if (e.results[e.results.length - 1].isFinal) { const v = $("q1").value; $("q1").value = ""; ask(v); } }; r.onerror = () => state("Could not hear that. Type it instead.", false); r.onend = () => { if (!busy && $("state").textContent === "Listening") state("Ready", false); }; try { r.start(); } catch { state("Ready", false); } }); }
-new IntersectionObserver(([e]) => $("fab").classList.toggle("off", e.isIntersecting), { threshold: .35 }).observe(document.querySelector(".hero"));
+new IntersectionObserver(([e]) => $("fab").classList.toggle("off", e.isIntersecting), { threshold: 0 }).observe(document.querySelector(".gate"));
 
 /* Fit check: suggested roles have written answers, anything else goes to the AI */
-const ROLES = {"Head of AI for a newsroom": "**Why he fits**\nHe has already done this job: he built the AI systems his own newsrooms run on.\n**What he brings**\n- OnAir, his AI publishing and broadcast system, running three live news brands\n- NRCS, tracking every story, edit and approval in the Rashtrix newsroom\n- An editor’s judgement: AI drafts under a written charter, and people decide\n**Next step**\nTalk to him about your newsroom at ilmazsyed@gmail.com.", "Executive editor, TV news": "**Why he fits**\nHe has held the post, and he knows television from the producer’s desk to the anchor’s chair.\n**What he brings**\n- Executive Editor at Calcutta News, across broadcast and digital, July 2025 to May 2026\n- Ten years as senior producer and anchor at News18 Bangla\n- Founder of Rashtrix: 112.9 million views, June to December 2026, as reported by Meta and Google\n**Next step**\nTalk to him about your channel at ilmazsyed@gmail.com.", "Defence and OSINT analyst": "**Why he fits**\nHe has reported from the border and is certified in testing evidence from open sources.\n**What he brings**\n- Field reporting from the LAC at Tawang, the Myanmar border, Nagaland and Kashmir\n- OSINT certification from the Basel Institute on Governance, Switzerland\n- Builder of Intelligence Studio, which watches more than 50 live sources\n**Next step**\nTalk to him about your brief at ilmazsyed@gmail.com.", "Brand and audience growth lead, media": "**Why he fits**\nHe built a news brand from launch to 112.9 million views in seven months.\n**What he brings**\n- 0.97% Facebook engagement against 0.030% for the next best of six Bengali pages (Rival IQ, July 2026)\n- The Rashtrix brand line, the 2026 “Break the Box” campaign and the advertiser pitch\n- Channel and brand promotion at Star, 2014 to 2016\n**Next step**\nTalk to him about your audience at ilmazsyed@gmail.com."};
+const HOW = "**How it works**\nFreelance, consulting or a full project, and full-time if the fit is right. Start at ilmazsyed@gmail.com.";
+const ROLES = {
+  "Set up an AI news desk": "**Why him**\nHe has already built one, and his own newsrooms run on it.\n**What he brings**\n- OnAir, his AI publishing and broadcast system, running three live news brands\n- NRCS, tracking every story, edit and approval in the Rashtrix newsroom\n- An editor’s judgement: AI drafts under a written charter, and people decide\n" + HOW,
+  "Launch a digital news channel": "**Why him**\nHe took Rashtrix from launch to 112.9 million views in seven months.\n**What he brings**\n- Three 24×7 TV channels with Shorts, under his leadership now\n- The brand line, the campaign and the advertiser pitch, as well as the newsroom\n- His own system, OnAir, to run the website, app, e-paper and channel\n" + HOW,
+  "Research a defence story with open sources": "**Why him**\nHe has reported from the border and is certified in testing evidence from open sources.\n**What he brings**\n- Field reporting from the LAC at Tawang, the Myanmar border, Nagaland and Kashmir\n- OSINT certification from the Basel Institute on Governance, Switzerland\n- Intelligence Studio, his own tool, watching more than 50 live sources\n" + HOW,
+  "Executive editor, on contract": "**Why him**\nHe has held the post, and he knows television from the producer’s desk to the anchor’s chair.\n**What he brings**\n- Executive Editor at Calcutta News, across broadcast and digital, July 2025 to May 2026\n- Ten years as senior producer and anchor at News18 Bangla\n- Founder and Editor-in-Chief of Rashtrix\n" + HOW,
+};
+all("[data-role]").forEach((b) => b.addEventListener("click", () => { $("brief").value = b.dataset.role; $("jd").requestSubmit(); }));
+early($("brief"), (v) => ({ mode: "fit", text: v }), 8);
 $("jd").addEventListener("submit", async (e) => {
   e.preventDefault(); const v = $("brief").value.trim(), m = $("jdmsg"), o = $("jdout"), b = e.submitter || e.target.querySelector("[type=submit]");
-  if (v.length < 2) { m.textContent = "Type a role first, even just a job title."; $("brief").focus(); return; }
+  if (v.length < 2) { m.textContent = "Say what you need first, even in a few words."; $("brief").focus(); return; }
   if (b.disabled) return; b.disabled = true; m.textContent = "One moment"; o.hidden = true;
-  try { const t = ROLES[v] || (await getAnswer({ mode: "fit", text: v })); o.hidden = false; render(o, t); m.textContent = ""; }
+  try { const t = ROLES[Object.keys(ROLES).find((k) => k.toLowerCase() === v.toLowerCase())] || (await getAnswer({ mode: "fit", text: v })); o.hidden = false; render(o, t); m.textContent = ""; }
   catch (x) { m.textContent = x instanceof TypeError ? "The connection dropped. Try again." : x.message; }
   b.disabled = false;
 });
 
-/* Story flow */
-const arts = [...all(".steps article")], pics = [...all(".stage img")];
-const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const i = +e.target.dataset.s; arts.forEach((a, n) => a.classList.toggle("on", n === i)); pics.forEach((p, n) => p.classList.toggle("on", n === i)); } }), { rootMargin: "-48% 0px -48% 0px" });
-arts[0].classList.add("on"); arts.forEach((a) => so.observe(a));
-
 /* Career bars on one 2005 to 2027 scale */
 all("#line li").forEach((li) => { const s = el("div", null, "span"), i = el("i"), A = 2005, W = 22; s.setAttribute("aria-hidden", "true"); i.style.left = (li.dataset.a - A) / W * 100 + "%"; i.style.width = (li.dataset.b - li.dataset.a) / W * 100 + "%"; s.append(i); li.append(s); });
-
-/* Count up once */
-const num = document.querySelector("[data-count]");
-if (!calm) new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); const t0 = performance.now(), end = 112.9; const f = (t) => { const p = Math.min(1, (t - t0) / 1500); num.textContent = (end * (1 - Math.pow(1 - p, 4))).toFixed(1); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }, { threshold: .6 }).observe(num);
 
 /* Episodes, loaded only when opened */
 const film = $("film");
@@ -139,10 +140,7 @@ else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").re
 all("[data-call]").forEach((b) => { b.addEventListener("pointerenter", () => import("/call.js").catch(() => {}), { once: true }); b.addEventListener("click", async () => { hush(); wake(true); if (chat.open) chat.close(); $("call").showModal(); face?.rest(true); try { (await import("/call.js")).start(); } catch { $("cstate").textContent = "The conversation could not load. Check your connection."; } }); });
 $("call").addEventListener("close", () => face?.rest(false));
 
-/* Panels lean very slightly towards the pointer */
-if (!calm && matchMedia("(hover: hover)").matches) all(".jd, .race, .shots figure, .stage").forEach((e) => { e.classList.add("lean"); e.addEventListener("pointermove", (v) => { const b = e.getBoundingClientRect(); e.style.setProperty("--rx", ((.5 - (v.clientY - b.top) / b.height) * 5).toFixed(2) + "deg"); e.style.setProperty("--ry", (((v.clientX - b.left) / b.width - .5) * 6).toFixed(2) + "deg"); }); e.addEventListener("pointerleave", () => { e.style.setProperty("--rx", "0deg"); e.style.setProperty("--ry", "0deg"); }); });
-/* The portrait floats in front of the world */
-if (!calm) addEventListener("pointermove", (e) => { const m = document.querySelector(".me"); m.style.setProperty("--x", (e.clientX / innerWidth - .5) * -16 + "px"); m.style.setProperty("--y", (e.clientY / innerHeight - .5) * -9 + "px"); }, { passive: true });
+if (!calm) scenes(); else document.documentElement.classList.add("rest");
 new IntersectionObserver(([e]) => $("fab").classList.toggle("end-off", e.isIntersecting), { threshold: .5 }).observe($("contact"));
 /* Today's covers come from the live sites; a saved picture stands in if one is out of reach */
 all("[data-still]").forEach((i) => { const f = () => { i.onerror = null; i.src = i.dataset.still; }; i.onerror = f; if (i.complete && i.currentSrc && !i.naturalWidth) f(); });
