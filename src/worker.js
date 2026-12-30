@@ -90,10 +90,16 @@ async function cover(url, ctx) {
   const page = MAGS[url.pathname.split("/").pop()]; if (!page) return say("Not found.", 404);
   const key = new Request(url.origin + url.pathname), hit = await caches.default.match(key); if (hit) return hit;
   try {
-    const html = await (await fetch(page, { signal: AbortSignal.timeout(6000) })).text();
-    const tag = (html.match(/<meta[^>]+property=["']og:image["'][^>]*>/i) || [])[0] || "", src = new URL((tag.match(/content=["']([^"']+)/i) || [])[1].replace(/&amp;/g, "&"), page);
-    if (src.protocol !== "https:" || !/(^|\.)(raisinawire\.com|calibrex\.org)$/.test(src.hostname)) throw new Error("unexpected picture address");
-    const r = await fetch(src, { signal: AbortSignal.timeout(6000) }); if (!r.ok || !/^image\/(jpeg|png|webp)/.test(r.headers.get("content-type") || "")) throw new Error("no picture");
+    const html = await (await fetch(page, { signal: AbortSignal.timeout(6000) })).text().catch(() => "");
+    const tag = (html.match(/<meta[^>]+property=["']og:image["'][^>]*>/i) || [])[0] || "", day = (back) => new Date(Date.now() + 19800000 - back * 86400000).toISOString().slice(0, 10);
+    // the picture the page names, one found in the page, or the latest days' issues by date
+    const tries = [(tag.match(/content=["']([^"']+)/i) || [])[1]?.replace(/&amp;/g, "&"), (html.match(/\/og\/mag\/[\w.-]+\.jpg/) || [])[0], ...[0, 1, 2].map((n) => `/og/mag/${day(n)}-en.jpg`)].filter((x) => x && x.includes("/og/mag/"));
+    let r = null;
+    for (const t of tries) {
+      const src = new URL(t, page); if (src.protocol !== "https:" || !/(^|\.)(raisinawire\.com|calibrex\.org)$/.test(src.hostname)) continue;
+      const x = await fetch(src, { signal: AbortSignal.timeout(6000) }).catch(() => null); if (x?.ok && /^image\/(jpeg|png|webp)/.test(x.headers.get("content-type") || "")) { r = x; break; }
+    }
+    if (!r) throw new Error("no picture");
     const out = new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
     ctx.waitUntil(caches.default.put(key, out.clone())); return out;
   } catch (e) { console.error("cover failed", e?.message); return say("No cover right now.", 502); }
