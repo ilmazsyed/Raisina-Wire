@@ -1,16 +1,20 @@
 name: Portfolio photo
-on: { push: { branches: [portfolio-photo] } }
+on:
+  push:
+    branches: [portfolio-photo]
 permissions: { contents: write }
 jobs:
-  restore:
+  depth:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: portfolio, path: site, sparse-checkout: "public/img" }
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install -q torch==2.6.0 torchvision==0.21.0 spandrel opencv-python-headless numpy --extra-index-url https://download.pytorch.org/whl/cpu
-      - run: python up.py
+      - run: pip install -q torch==2.6.0 torchvision==0.21.0 "transformers==4.49.0" pillow numpy --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: python depth.py
       - run: |
-          git config user.name github-actions; git config user.email github-actions@github.com
-          git checkout --orphan r; git rm -rfq --cached .; git add -f out; git commit -qm out; git push -f origin HEAD:refs/heads/portfolio-photo-out
+          git config user.name github-actions && git config user.email github-actions@github.com
+          git checkout -B portfolio-photo-out && git add -f depth && git commit -qm "Depth maps" && git push -f origin portfolio-photo-out
