@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { ASK } from "./facts.js";
+import { ASK, notes } from "./facts.js";
 import { PICK, write } from "./fit.js";
 import { CALL, LINES } from "./call.js";
 
@@ -130,7 +130,7 @@ export default {
     const text = typeof b?.text === "string" ? b.text.trim().slice(0, fit ? 6000 : 600) : "";
     if (text.length < 2) return say("Type a question first.", 400);
 
-    const messages = [{ role: "system", content: fit ? PICK : ASK }];
+    const messages = [{ role: "system", content: fit ? PICK : ASK + notes(text) }];
     if (!fit && Array.isArray(b.history))
       for (const m of b.history.slice(-6))
         if ((m?.role === "user" || m?.role === "assistant") && typeof m.content === "string")

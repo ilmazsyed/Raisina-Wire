@@ -140,7 +140,7 @@ else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").re
 all("[data-call]").forEach((b) => { b.addEventListener("pointerenter", () => import("/call.js").catch(() => {}), { once: true }); b.addEventListener("click", async () => { hush(); wake(true); if (chat.open) chat.close(); $("call").showModal(); face?.rest(true); try { (await import("/call.js")).start(); } catch { $("cstate").textContent = "The conversation could not load. Check your connection."; } }); });
 $("call").addEventListener("close", () => face?.rest(false));
 
-if (!calm) scenes(); else document.documentElement.classList.add("rest");
+if (!calm) scenes((b) => face?.rest(b)); else document.documentElement.classList.add("rest");
 new IntersectionObserver(([e]) => $("fab").classList.toggle("end-off", e.isIntersecting), { threshold: .5 }).observe($("contact"));
 /* Today's covers come from the live sites; a saved picture stands in if one is out of reach */
 all("[data-still]").forEach((i) => { const f = () => { i.onerror = null; i.src = i.dataset.still; }; i.onerror = f; if (i.complete && i.currentSrc && !i.naturalWidth) f(); });
