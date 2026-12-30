@@ -47,6 +47,8 @@ NEWS BRANDS AND AUDIENCE
 - Raisina Wire: independent publication on geopolitics, security and markets in English, Hindi and Bengali. Live wire, signed analysis, TV channel and daily digital magazine (issue 31 on 30 December 2026, 32 pages).
 - Brand work: Rashtrix positioning ("We don't count people, we listen to them") and the 2026 Break the Box campaign; a data-led advertiser pitch deck; benchmarks across 12 Bengali news pages, reviewed against Indian advertising, consumer and trade mark rules.
 
+AWARDS AND HONOURS: Best Army Cadet, West Bengal and Sikkim Directorate, NCC, 2009. Chosen as NCC delegate to Vietnam, 2009. No journalism awards are listed on this site.
+
 OTHER: Has made independent films, including Hitler Upside Down (2019).
 `.trim();
 

@@ -72,7 +72,7 @@ export default {
     try {
       let settled = false;
       const first = run(MODELS[0]).then((a) => { settled = true; return a; });
-      const late = new Promise((go) => { const t = setTimeout(go, fit ? 5000 : 1500); first.catch(() => { clearTimeout(t); go(); }); });
+      const late = new Promise((go) => { const t = setTimeout(go, fit ? 4000 : 900); first.catch(() => { clearTimeout(t); go(); }); });
       const second = late.then(() => settled ? new Promise(() => {}) : run(MODELS[1]));
       const answer = await Promise.any([first, second]);
       if (key) ctx.waitUntil(caches.default.put(key, new Response(answer, { headers: { "cache-control": "max-age=86400" } })));
