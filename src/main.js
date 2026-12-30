@@ -1607,8 +1607,21 @@ let articlesSettled = false;
 // Background refreshes never swap stories under the reader: new ones wait behind the "new
 // stories" pill (or the next page change); corrections to stories already shown apply quietly.
 async function loadArticles({ apply = false } = {}) {
-  let list = null;
-  try { const r = await fetch(`/api/articles${lang !== "en" ? `?lang=${lang}` : ""}`); if (r.ok) list = (await r.json()).articles || []; } catch { /* keep what we have */ }
+  let list = null, old = false;
+  const q = lang !== "en" ? `?lang=${lang}` : "";
+  try {
+    const r = await fetch(`/api/articles${q}`);
+    if (r.ok) { list = (await r.json()).articles || []; old = r.headers.get("x-rw-offline") === "1"; }
+  } catch { /* keep what we have */ }
+  // The app's offline copy, or a list whose newest story is hours old (the wire files every few
+  // minutes): fetched again straight from the server, past any offline copy, and shown at once.
+  const newest = list?.length ? Math.max(...list.slice(0, 20).map(a => Date.parse(a.publishedAt) || 0)) : 0;
+  if (navigator.onLine !== false && (old || !list || Date.now() - newest > 3 * 3600e3)) {
+    try {
+      const r = await fetch(`/api/stories${q}`, { cache: "no-store" });
+      if (r.ok) { const fresh = (await r.json()).articles || []; if (fresh.length) { list = fresh; if (articlesSettled) apply = true; } }
+    } catch { /* keep what we have */ }
+  }
   const first = !articlesSettled; articlesSettled = true;
   if (list) markFresh();
   if (first) {
