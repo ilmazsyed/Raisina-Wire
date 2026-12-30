@@ -34,6 +34,7 @@ const flash = c => { const b = $(`[data-cmd="${c}"]`); if (b) { b.classList.add(
 const sceneOf = src => ({ layout: "full", sources: [src], label: src.name || src.title || "" });
 const same = (a, b) => a && b && a.kind === b.kind && (a.id || a.url || "") === (b.id || b.url || "");
 let wall = null;   // the multiview wall (open) — src/multiview.js
+let rec = null;    // voice control recogniser (on) — Web Speech API
 
 /* ---------- sources for the grid (src/pcrsrc.js) ---------- */
 function buildSources() { S.sources = buildSourceList(S.D); }
@@ -364,6 +365,50 @@ async function companionDialog() {
   await draw(); d.showModal(); d.addEventListener("close", () => d.remove());
 }
 
+/* ---------- voice control (Web Speech API, Chrome/Edge; the operator's own voice) ---------- */
+const NUMWORD = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", won: "1", to: "2", too: "2", for: "4" };
+const normNums = s => s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|won|to|too|for)\b/g, w => NUMWORD[w]);
+function toggleVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast("Voice commands need Chrome or Edge.", true);
+  if (rec) return stopVoice();
+  rec = new SR(); rec.lang = "en-IN"; rec.continuous = true; rec.interimResults = false;
+  rec.onresult = e => voiceCmd(e.results[e.results.length - 1][0].transcript.trim().toLowerCase());
+  rec.onend = () => { if (rec) { try { rec.start(); } catch { /* already going */ } } };
+  rec.onerror = ev => { if (["not-allowed", "service-not-allowed"].includes(ev.error)) { toast("Microphone is blocked for this page.", true); stopVoice(); } };
+  try { rec.start(); $("#voiceBtn").classList.add("on"); toast("Voice on — say: take, auto, next, cut, mix, breaking clear, preview camera one…"); } catch { rec = null; }
+}
+function stopVoice() { const r = rec; rec = null; try { r?.stop(); } catch { /* done */ } $("#voiceBtn")?.classList.remove("on"); toast("Voice off."); }
+// Find a grid source by a spoken name ("camera one" → a source whose name has "camera" and "1").
+function matchSource(q) {
+  q = normNums(q).trim(); if (!q) return -1;
+  let i = S.sources.findIndex(s => (s.name || "").toLowerCase().includes(q));
+  if (i >= 0) return i;
+  const words = q.split(/\s+/).filter(w => w.length > 2 || /\d/.test(w));
+  return S.sources.findIndex(s => { const n = (s.name || "").toLowerCase(); return words.length && words.every(w => n.includes(w)); });
+}
+function voiceCmd(t) {
+  const has = (...w) => w.some(x => t.includes(x));
+  let did = "";
+  if (t.startsWith("preview ") || t.startsWith("load ")) { const i = matchSource(t.replace(/^(preview|load)\s+/, "")); if (i >= 0) { pickSource(i); did = `Preview: ${S.sources[i].name}`; } else did = "(source not found)"; }
+  else if (has("take", "cut to air", "on air")) { take(); did = "TAKE"; }
+  else if (has("auto", "resume")) { cmd("auto"); did = "AUTO"; }
+  else if (has("next")) { cmd("rundown.next"); did = "Next"; }
+  else if (has("previous", "go back")) { cmd("rundown.prev"); did = "Previous"; }
+  else if (has("skip")) { cmd("rundown.skip"); did = "Skip"; }
+  else if (has("dissolve", "mix")) { cmd("transition", { type: "mix", ms: 600 }); did = "Mix"; }
+  else if (has("wipe")) { cmd("transition", { type: "wipe", ms: 700 }); did = "Wipe"; }
+  else if (has("stinger")) { cmd("transition", { type: "stinger", ms: 1200 }); did = "Stinger"; }
+  else if (has("hard cut", "cut")) { cmd("transition", { type: "cut", ms: 0 }); did = "Cut"; }
+  else if (has("clear breaking")) { cmd("breaking", {}); did = "Breaking cleared"; }
+  else if (has("clear lower", "clear name", "clear strap")) { cmd("lower", {}); did = "Lower cleared"; }
+  else if (has("unfreeze")) { cmd("freeze", { on: false }); did = "Unfreeze"; }
+  else if (has("freeze")) { cmd("freeze", { on: true }); did = "Freeze"; }
+  else if (has("standby")) { cmd("standby", { on: true }); did = "Standby"; }
+  else if (has("multiview", "video wall")) { wall ? closeWall() : openWall(); did = "Multiview"; }
+  if (did) toast(`🎤 ${did}`);
+}
+
 /* ---------- keyboard ---------- */
 function keyName(e) { return `${e.ctrlKey ? "Ctrl+" : ""}${e.altKey ? "Alt+" : ""}${e.shiftKey ? "Shift+" : ""}${e.key.length === 1 ? e.key.toUpperCase() : e.key}`; }
 function onKey(e) {
@@ -390,7 +435,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   const user = await shell(ch === "h" ? "PCR · Rashtrix TV" : "PCR · Rashtrix Shorts");
   if (!user) return;
   $("main").innerHTML = `<div class="pcr ${ch === "v" ? "vert" : ""}"><section>
-    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="camBtn" title="Phone, webcam or PTZ camera over the network">📷 Add camera</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
+    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="camBtn" title="Phone, webcam or PTZ camera over the network">📷 Add camera</button><button class="btn sm" id="voiceBtn" title="Voice commands (Chrome/Edge): take, auto, next, cut, preview camera one…">🎤 Voice</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
@@ -431,7 +476,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $("#standby").onclick = () => cmd("standby", { on: !S.ctl?.standby?.on });
   // FREEZE holds what is on air on every screen (nothing new starts) until it is released.
   $("#freeze").onclick = () => cmd("freeze", { on: !S.ctl?.freeze?.on });
-  $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog; $("#mvBtn").onclick = openWall; $("#camBtn").onclick = cameraDialog;
+  $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog; $("#mvBtn").onclick = openWall; $("#camBtn").onclick = cameraDialog; $("#voiceBtn").onclick = toggleVoice;
   $("#srcAdd").onclick = () => addSourceDialog(ch, S.D, () => { buildSources(); drawSources(); }, inputsDialog);
   $("#srcInputs").onclick = inputsDialog;
   $("#srcEdit").onclick = () => { S.edit = !S.edit; drawSources(); };
