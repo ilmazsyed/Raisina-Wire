@@ -3,6 +3,12 @@
 let ctx = null, inlet = null, chimes = null, meter = null, keep = null, now = null, run = 0;
 const bufs = new Map(), bytes = new Uint8Array(1024);
 const session = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch { /* older phones */ } };
+let tied = false;
+/* An iPhone can freeze a sound engine for good once the microphone has closed. A new conversation, or a freeze in
+   the middle of one, gets a fresh engine; the lines already unpacked carry over to it. */
+export const hooks = { closing: null, renewed: null };
+export function renew() { hooks.closing?.(); const old = ctx;   // the microphone goes first: closing it is what freezes an engine
+  ctx = null; now = null; if (old) { old.onstatechange = null; try { old.close().catch(() => {}); } catch { /* already closed */ } } return wake(session.mic); }
 export function wake(mic = false) {
   session(mic ? "play-and-record" : "playback");        // keeps an iPhone's silent switch from muting the voice
   if (!ctx) {
@@ -13,13 +19,13 @@ export function wake(mic = false) {
     meter = ctx.createAnalyser(); meter.fftSize = 1024; meter.smoothingTimeConstant = 0; chimes = ctx.createGain();
     inlet.connect(even); even.connect(roof); roof.connect(ctx.destination); even.connect(meter); chimes.connect(ctx.destination);
     const hold = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() - .5) * 2e-5; hold.buffer = b; hold.loop = true; hold.connect(ctx.destination); hold.start();   // stops the speaker from going to sleep between lines
-    ctx.onstatechange = () => { if (ctx.state !== "running" && !document.hidden) ctx.resume().catch(() => {}); };
-    const up = () => { if (ctx.state !== "running") ctx.resume().catch(() => {}); if (keep?.paused) keep.play().catch(() => {}); };
-    ["pointerdown", "touchend", "keydown"].forEach((e) => addEventListener(e, up, { passive: true })); document.addEventListener("visibilitychange", () => { if (!document.hidden) up(); });
-    navigator.mediaDevices?.addEventListener?.("devicechange", up);
+    const own = ctx; ctx.onstatechange = () => { if (own === ctx && ctx.state !== "running" && !document.hidden) ctx.resume().catch(() => {}); };
+    const up = () => { if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); if (keep?.paused) keep.play().catch(() => {}); };
+    if (!tied) { tied = true; ["pointerdown", "touchend", "keydown"].forEach((e) => addEventListener(e, up, { passive: true })); document.addEventListener("visibilitychange", () => { if (!document.hidden) up(); });
+    navigator.mediaDevices?.addEventListener?.("devicechange", up); }
   }
   if (!navigator.audioSession && !keep) { keep = new Audio("/voice/silence.mp3"); keep.loop = true; keep.setAttribute("playsinline", ""); }
-  keep?.play().catch(() => {}); return ctx.resume().catch(() => {}).then(() => ctx);
+  keep?.play().catch(() => {}); return Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]).then(() => ctx);
 }
 export const context = () => ctx;
 /* Lines wait on the phone compressed, and only the few in use are unpacked, to keep memory low */
@@ -37,16 +43,17 @@ export async function warm(ids) { for (const id of ids) await fetched(id).catch(
 export function level() { if (!meter) return 0; meter.getByteTimeDomainData(bytes); let e = 0; for (const x of bytes) e += (x - 128) ** 2; return Math.min(1, Math.pow(Math.sqrt(e / bytes.length) / 62, 1.35)); }
 export function stop() { run++; if (now) { const { g, list } = now, t = ctx.currentTime; now = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + .07); list.forEach((s) => { try { s.stop(t + .09); } catch { /* not started */ } }); } }
 /* Plays lines back to back. onTime(index, secondsIntoLine, lengthOfLine) drives captions. Resolves true if not interrupted. */
-export async function play(ids, onTime) {
+export async function play(ids, onTime, tries = 0, skip = 0) {
   stop(); const mine = run; await wake(session.mic);
   const got = await Promise.all(ids.map((id) => load(id).catch(() => null))); if (mine !== run) return false;
   const g = ctx.createGain(); g.connect(inlet); const list = [], marks = []; let t = ctx.currentTime + .05;
-  got.forEach((b, i) => { const len = b ? b.duration : 3.2; marks.push([t, len]); if (b) { const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.start(t); list.push(s); } t += len + .1; });
+  got.forEach((b, i) => { const len = b ? b.duration : 3.2; const cut = i ? 0 : Math.min(skip, len - .05); marks.push([t - cut, len]); if (b) { const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); s.start(t, cut); list.push(s); } t += len - cut + .1; });
   now = { g, list };
   return new Promise((ok) => {
     let seen = -1, still = 0; const f = () => {
+      if (!ctx) return ok(false);
       if (mine !== run) return ok(false); const c = ctx.currentTime;
-      if (c === seen) { if (++still % 6 === 5) ctx.resume().catch(() => {}); } else still = 0; seen = c;       // a paused phone carries on from the same word
+      if (c === seen) { if (++still % 6 === 5) ctx.resume().catch(() => {}); if (still > 36 && tries < 4) { let i = marks.length - 1; while (i > 0 && c < marks[i][0]) i--; const at = Math.max(0, c - marks[i][0] - .25); renew().then(() => { hooks.renewed?.(); return play(ids.slice(i), onTime && ((k, a, l) => onTime(k + i, a, l)), tries + 1, at); }).then(ok); return; } } else still = 0; seen = c;       // a paused phone carries on from the same word
       let i = marks.length - 1; while (i > 0 && c < marks[i][0]) i--; onTime?.(i, Math.max(0, c - marks[i][0]), marks[i][1]);
       if (c >= t - .1) { now = null; g.disconnect(); return ok(true); } setTimeout(f, 33);
     }; f();

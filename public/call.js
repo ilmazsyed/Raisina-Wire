@@ -1,6 +1,6 @@
 // Talk to Ilmaz: a five-minute voice conversation with the AI version of him, shown as light within his portrait.
 import { core } from "/core.js";
-import { wake, useMic, context, load, warm, play, stop, level, chime } from "/voice.js";
+import { wake, useMic, context, load, warm, play, stop, level, chime, renew, hooks } from "/voice.js";
 const $ = (i) => document.getElementById(i), box = $("call"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let look = null, looking = null, mic = null, node = null, id = null, ends = 0, tick = 0, run = 0, phase = "off", said = [], past = [], warned = false, over = true, lines = {}, muted = false, ear = 0, talkId = 0;
 const FIRST = ["f-see", "f-right", "w-type", "a-custom", "call-hello", "hi", "again", "price", "unknown", "offtopic", "real", "fine", "summary", "contact", "welcome", "warn", "border", "products", "why", "role", "work", "rashtrix", "channels", "onair", "osint", "bye", "timeup", "p-any", "tech", "workflow", "engage", "respect", "opinion"];
@@ -28,7 +28,9 @@ async function speak(ids) {
 /* Listening. The phone's own echo and noise handling is off: it is what drops the volume of the voice. He does not
    listen while he speaks, so there is no echo to remove. */
 let blocks = [], pre = [], voiced = 0, quiet = 0, floor = .002, peak = 0, lows = [], early = null, openAt = 0;
+let heardAt = 0, fixing = 0, calls = 0;
 function hear(b) {
+  heardAt = performance.now();
   let e = 0; for (const x of b) e += x * x; e = Math.sqrt(e / b.length); const ms = b.length / context().sampleRate * 1000;
   // the room itself (a fan, a television, traffic) is measured all the time from its quietest moments, so noise is never taken for speech
   lows.push(e); if (lows.length > 2400 / ms) lows.shift(); if (lows.length > 12) { const s = [...lows].sort((x, y) => x - y); floor = Math.max(.0004, s[Math.floor(s.length * .12)]); }
@@ -70,25 +72,30 @@ const left = () => Math.max(0, (ends - performance.now()) / 1000);
 function clock() {
   const s = Math.ceil(left()); $("ctime").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; $("cring").style.setProperty("--p", left() / 300); box.classList.toggle("late", s <= 30);
   if (s <= 0 && !over) { if (phase !== "talk" || s < -8) finish("timeup"); } else if (s <= 30 && !warned && phase === "listen" && !blocks.length) { warned = true; run++; speak(["warn"]).then((k) => k && listen()); }
-  if (mic && phase === "listen" && mic.getAudioTracks()[0]?.readyState === "ended") openMic();
+  // if the microphone goes quiet on us (a call, another app, a frozen engine), it is opened again
+  const deaf = mic && phase === "listen" && !muted && (mic.getAudioTracks()[0]?.readyState === "ended" || performance.now() - Math.max(heardAt, openAt) > 2200);
+  if (deaf && performance.now() - fixing > 4500) { fixing = performance.now(); status("One moment"); renew().then(() => { lost = false; return openMic(true); }).then(() => { if (phase === "listen") status(mic ? "Your turn. Just speak" : "Type your question"); if (!mic) box.classList.add("typing"); }); }
 }
-async function openMic() {
-  const ask = (a) => navigator.mediaDevices.getUserMedia({ audio: a }); let s = null; if (!navigator.mediaDevices?.getUserMedia) return null;
-  useMic(true); try { s = await ask({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }); } catch (e) { if (e.name === "OverconstrainedError") s = await ask(true).catch(() => null); }
+async function openMic(again = false) {
+  
+  const ask = (a) => { const q = navigator.mediaDevices.getUserMedia({ audio: a }); return again || calls > 1 ? Promise.race([q, wait(7000).then(() => { throw new Error("no answer from the microphone"); })]) : q; }; let s = null; if (!navigator.mediaDevices?.getUserMedia) return null;
+  useMic(true); try { s = await ask({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }); } catch (e) { if (e.name !== "NotAllowedError") s = await ask(true).catch(() => null); }
   if (!s) { useMic(false); return null; }
-  try { const c = context(); await c.audioWorklet.addModule("/mic.js"); node?.disconnect(); const n = new AudioWorkletNode(c, "mic"), z = c.createGain(); z.gain.value = 0; n.port.onmessage = (e) => hear(e.data); c.createMediaStreamSource(s).connect(n); n.connect(z).connect(c.destination); node = n; mic = s; return s; } catch { s.getTracks().forEach((t) => t.stop()); useMic(false); return null; }
+  try { const c = context(); await c.audioWorklet.addModule("/mic.js"); heardAt = performance.now(); node?.disconnect(); const n = new AudioWorkletNode(c, "mic"), z = c.createGain(); z.gain.value = 0; n.port.onmessage = (e) => hear(e.data); c.createMediaStreamSource(s).connect(n); n.connect(z).connect(c.destination); node = n; mic = s; return s; } catch { s.getTracks().forEach((t) => t.stop()); useMic(false); return null; }
 }
 function closeMic() { node?.disconnect(); node = null; mic?.getTracks().forEach((t) => t.stop()); mic = null; ear = 0; useMic(false); }
 async function finish(line) {
-  if (over) return; over = true; run++; clearInterval(tick); if (early) { early.stop.abort(); early = null; } closeMic(); stop();
-  if (line && lines[line]) { mode("talk", "Speaking"); caption("mine", lines[line].text); await play([line]); } if (!box.open) return;
+  if (over) return; over = true; run++; clearInterval(tick); if (early) { early.stop.abort(); early = null; } stop();
+  if (line && lines[line]) { mode("talk", "Speaking"); caption("mine", lines[line].text); await play([line]); } if (!box.open || !over) return; closeMic();   // the microphone closes after the goodbye, so the goodbye is never cut
   mode("", "Conversation ended"); caption("mine", ""); holo(""); $("cend").hidden = false; box.classList.add("ended"); $("cagain").focus();
 }
+let lost = false; const drop = () => { node?.disconnect(); node = null; if (mic) { lost = true; mic.getTracks().forEach((t) => t.stop()); mic = null; } };
+hooks.closing = drop; hooks.renewed = () => { if (lost && !over) { lost = false; openMic(true); } };
 export async function start() {
-  wake(true); if (!box.open) box.showModal(); box.classList.remove("ended", "late"); $("cend").hidden = true; over = false; warned = false; said = []; past = []; id = null; muted = false; early = null; $("cmute").textContent = "Mute"; $("ctime").textContent = "5:00"; $("cring").style.setProperty("--p", 1); caption("mine", ""); mode("", "Connecting"); const mine = ++run;
+  calls++; over = true; closeMic(); if (calls > 1) { useMic(true); renew(); } else wake(true); lost = false; if (!box.open) box.showModal(); box.classList.remove("ended", "late"); $("cend").hidden = true; over = false; warned = false; said = []; past = []; id = null; muted = false; early = null; blocks = []; pre = []; voiced = 0; quiet = 0; peak = 0; lows = []; floor = .002; fixing = 0; $("cmute").textContent = "Mute"; $("ctime").textContent = "5:00"; $("cring").style.setProperty("--p", 1); caption("mine", ""); mode("", "Connecting"); const mine = ++run;
   looking ||= core($("cface")).then((c) => (look = c)).catch(() => null); looking.then((c) => { box.classList.toggle("noface", !c); if (box.open) c?.start(level, () => ear); });
   const lineup = fetch("/lines.json").then((r) => r.json()).then((l) => { lines = Object.fromEntries(l.map((x) => [x.id, x])); }).catch(() => {}); load("call-hello").catch(() => {});
-  const [, res] = await Promise.all([openMic(), fetch("/api/call", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(async (r) => ({ ok: r.ok, d: await r.json() })).catch(() => ({ ok: false, d: {} })), lineup]);
+  const [, res] = await Promise.all([openMic(), fetch("/api/call", { signal: AbortSignal.timeout?.(12000), method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(async (r) => ({ ok: r.ok, d: await r.json() })).catch(() => ({ ok: false, d: {} })), Promise.race([lineup, wait(Object.keys(lines).length ? 1500 : 9000)])]);
   if (!box.open || mine !== run) return closeMic();
   if (!res.ok) { closeMic(); caption("mine", res.d.message || "The conversation could not start. Check your connection and try again."); status("Not connected"); over = true; $("cend").hidden = false; box.classList.add("ended"); return; }
   id = res.d.id; box.classList.toggle("typing", !mic); $("cmute").hidden = !mic; ends = performance.now() + res.d.seconds * 1000; clearInterval(tick); tick = setInterval(clock, 250);

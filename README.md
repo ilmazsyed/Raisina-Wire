@@ -17,3 +17,4 @@ Do not add photos with soldiers' faces or name tags visible.
 - Pictures carry `?v=4`; raise it in `index.html`, `style.css` and `core.js` when a picture changes, or phones keep the old one.
 - The endless zoom is `public/portal.js`; each photo needs a depth map, `public/img/depth-*.webp`. Browsers that cannot draw it get a simpler version from `scenes.js`.
 - Search and AI discovery: `node tools/pages.mjs` builds the profile, hiring, answers, Bengali and Hindi pages, the head of the home page, `sitemap.xml`, `robots.txt`, `llms.txt` and `llms-full.txt`. Run it after changing `src/facts.js` or `voice/lines.json`. A changed sitemap pings IndexNow.
+- Conversations: every one starts with a fresh sound engine (`renew()` in `voice.js`), because an iPhone can freeze the old one once the microphone closes. The microphone is always closed before the engine is replaced. If sound or listening stops mid-call, both are rebuilt and the sentence carries on.
