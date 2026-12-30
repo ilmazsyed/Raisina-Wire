@@ -1,6 +1,6 @@
 // Talk to Ilmaz: a five-minute voice conversation with the AI version of him, shown as light within his portrait.
-import { core } from "/core.js";
-import { wake, useMic, context, load, warm, play, stop, level, chime, renew, hooks } from "/voice.js";
+import { core } from "/core.js?v=df7c37575c";
+import { wake, useMic, context, load, warm, play, stop, level, chime, renew, hooks } from "/voice.js?v=df7c37575c";
 const $ = (i) => document.getElementById(i), box = $("call"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let look = null, looking = null, mic = null, node = null, id = null, ends = 0, tick = 0, run = 0, phase = "off", said = [], past = [], warned = false, over = true, lines = {}, muted = false, ear = 0, talkId = 0;
 const FIRST = ["f-see", "f-right", "w-type", "a-custom", "call-hello", "hi", "again", "price", "unknown", "offtopic", "real", "fine", "summary", "contact", "welcome", "warn", "border", "products", "why", "role", "work", "rashtrix", "channels", "onair", "osint", "bye", "timeup", "p-any", "tech", "workflow", "engage", "respect", "opinion"];
@@ -81,7 +81,7 @@ async function openMic(again = false) {
   const ask = (a) => { const q = navigator.mediaDevices.getUserMedia({ audio: a }); return again || calls > 1 ? Promise.race([q, wait(7000).then(() => { throw new Error("no answer from the microphone"); })]) : q; }; let s = null; if (!navigator.mediaDevices?.getUserMedia) return null;
   useMic(true); try { s = await ask({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }); } catch (e) { if (e.name !== "NotAllowedError") s = await ask(true).catch(() => null); }
   if (!s) { useMic(false); return null; }
-  try { const c = context(); await c.audioWorklet.addModule("/mic.js"); heardAt = performance.now(); node?.disconnect(); const n = new AudioWorkletNode(c, "mic"), z = c.createGain(); z.gain.value = 0; n.port.onmessage = (e) => hear(e.data); c.createMediaStreamSource(s).connect(n); n.connect(z).connect(c.destination); node = n; mic = s; return s; } catch { s.getTracks().forEach((t) => t.stop()); useMic(false); return null; }
+  try { const c = context(); await c.audioWorklet.addModule("/mic.js?v=df7c37575c"); heardAt = performance.now(); node?.disconnect(); const n = new AudioWorkletNode(c, "mic"), z = c.createGain(); z.gain.value = 0; n.port.onmessage = (e) => hear(e.data); c.createMediaStreamSource(s).connect(n); n.connect(z).connect(c.destination); node = n; mic = s; return s; } catch { s.getTracks().forEach((t) => t.stop()); useMic(false); return null; }
 }
 function closeMic() { node?.disconnect(); node = null; mic?.getTracks().forEach((t) => t.stop()); mic = null; ear = 0; useMic(false); }
 async function finish(line) {
@@ -94,7 +94,7 @@ hooks.closing = drop; hooks.renewed = () => { if (lost && !over) { lost = false;
 export async function start() {
   calls++; over = true; closeMic(); if (calls > 1) { useMic(true); renew(); } else wake(true); lost = false; if (!box.open) box.showModal(); box.classList.remove("ended", "late"); $("cend").hidden = true; over = false; warned = false; said = []; past = []; id = null; muted = false; early = null; blocks = []; pre = []; voiced = 0; quiet = 0; peak = 0; lows = []; floor = .002; fixing = 0; $("cmute").textContent = "Mute"; $("ctime").textContent = "5:00"; $("cring").style.setProperty("--p", 1); caption("mine", ""); mode("", "Connecting"); const mine = ++run;
   looking ||= core($("cface")).then((c) => (look = c)).catch(() => null); looking.then((c) => { box.classList.toggle("noface", !c); if (box.open) c?.start(level, () => ear); });
-  const lineup = fetch("/lines.json").then((r) => r.json()).then((l) => { lines = Object.fromEntries(l.map((x) => [x.id, x])); }).catch(() => {}); load("call-hello").catch(() => {});
+  const lineup = fetch("/lines.json?v=df7c37575c").then((r) => r.json()).then((l) => { lines = Object.fromEntries(l.map((x) => [x.id, x])); }).catch(() => {}); load("call-hello").catch(() => {});
   const [, res] = await Promise.all([openMic(), fetch("/api/call", { signal: AbortSignal.timeout?.(12000), method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(async (r) => ({ ok: r.ok, d: await r.json() })).catch(() => ({ ok: false, d: {} })), Promise.race([lineup, wait(Object.keys(lines).length ? 1500 : 9000)])]);
   if (!box.open || mine !== run) return closeMic();
   if (!res.ok) { closeMic(); caption("mine", res.d.message || "The conversation could not start. Check your connection and try again."); status("Not connected"); over = true; $("cend").hidden = false; box.classList.add("ended"); return; }
