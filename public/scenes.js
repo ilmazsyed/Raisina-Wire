@@ -131,6 +131,19 @@ function ring(sec) {
   });
 }
 
+/* 6. The medals. Each spins like a struck coin, slows down and faces the reader, then leans with the finger. */
+function coins(sec) {
+  const L = [...sec.querySelectorAll(".coin")].map((e, i) => ({ e, d: e.firstElementChild, i, a: -780 - i * 60, v: 22, b: 0, go: false }));
+  const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { L.find((c) => c.e === x.target).at = performance.now() + (L.findIndex((c) => c.e === x.target) % 4) * 90; io.unobserve(x.target); } }), { threshold: .3 }); L.forEach((c) => { io.observe(c.e); c.d.style.setProperty("--a", 90); c.e.addEventListener("click", () => { c.v = 21 + Math.random() * 5; navigator.vibrate?.(6); }); });
+  jobs.push((now) => {
+    if (!near(sec)) return; for (const c of L) {
+      if (!c.at || now < c.at) continue; const lean = Math.sin(now / 1500 + c.i * 1.3) * 9 + look.x * 20; c.v *= Math.pow(.972, dt); c.a += c.v * dt;
+      const face = Math.abs(c.v) > 2.2 ? c.a : Math.round((c.a + c.v * 14) / 360) * 360; if (Math.abs(c.v) <= 2.2) c.a += (face - c.a) * ez(.055); c.b += (-look.y * 12 - c.b) * ez(.1);
+      const back = ((((c.a + lean) % 360) + 360) % 360), hid = back > 90 && back < 270, A = c.a + lean; c.d.style.setProperty("--a", (hid ? A + 180 : A).toFixed(1) % 360); c.d.style.setProperty("--b", c.b.toFixed(1));
+    }
+  });
+}
+
 export function scenes(rest) {
   const root = document.documentElement; root.classList.add("live"); const img = $(".me img"), Z = { full: false }; let last = 0, heavy = 0;
   const run = (now) => {
@@ -138,7 +151,7 @@ export function scenes(rest) {
     if (gap > 25 && gap < 400) { if (++heavy > 45 && q > .55) { q *= .85; heavy = 0; } } else if (heavy > 0) heavy -= .5;   // fewer pixels before fewer frames
     look.x += (look.tx - look.x) * ez(.12); look.y += (look.ty - look.y) * ez(.12); for (const j of jobs) j(now);
   }, go = (f) => { try { f(); } catch (e) { console.warn(e); } };
-  go(() => { if (!dust($("#field"), { state: Z, touch, look, through, near, ez, jobs, step: () => dt, q: () => q })) zoom($("#field"), Z); }); go(() => stairs($("#stairs"), $("#ai .climb"))); go(() => lights($("#lights"), $("#news .count"))); go(() => ring($("#onair")));
+  go(() => { if (!dust($("#field"), { state: Z, touch, look, through, near, ez, jobs, step: () => dt, q: () => q })) zoom($("#field"), Z); }); go(() => stairs($("#stairs"), $("#ai .climb"))); go(() => lights($("#lights"), $("#news .count"))); go(() => ring($("#onair"))); go(() => coins($(".coins")));
   const bar = $(".top"), pale = all(".light"), solid = [...pale, $("#news .count")], field = $("#field"); let was = null;
   jobs.push(() => {
     const on = pale.some((e) => { const b = spot(e); return b.top < 40 && b.bottom > innerHeight * .75; }); if (on !== was) bar.classList.toggle("ink", (was = on)); const far = sy > innerHeight * .9, over = Z.full && ((b) => b.top <= 0 && b.bottom > 60)(spot(field)); if (far !== bar._f) bar.classList.toggle("moved", (bar._f = far)); if (over !== bar._o) bar.classList.toggle("clear", (bar._o = over));
