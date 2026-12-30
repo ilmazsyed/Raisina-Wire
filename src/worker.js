@@ -1,11 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import { ASK, FIT } from "./facts.js";
 
-// Tried in order; the second answers if the first is unavailable.
+// Tried in order; the second answers if the first is unavailable. The first is the fastest good one.
 const MODELS = [
-  ["@cf/openai/gpt-oss-120b", { reasoning_effort: "low", max_tokens: 1400 }],
-  ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", { max_tokens: 600 }],
+  ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", {}],
+  ["@cf/mistralai/mistral-small-3.1-24b-instruct", {}],
 ];
+const HEAD = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const say = (message, status) => Response.json({ message }, { status, headers: { "cache-control": "no-store" } });
 
 // Counts answers: a few a minute per visitor (memory only, never stored) and a total per day.
@@ -26,33 +27,8 @@ export class Limits extends DurableObject {
   }
 }
 
-// Turns the model's event stream into plain text, so the page can show words as they arrive.
-function plainText(stream) {
-  const dec = new TextDecoder(), enc = new TextEncoder();
-  let buf = "";
-  const line = (l, c) => {
-    if (!l.startsWith("data:")) return;
-    const d = l.slice(5).trim();
-    if (!d || d === "[DONE]") return;
-    try {
-      const j = JSON.parse(d);
-      const t = j.choices?.[0]?.delta?.content ?? j.response;
-      if (t) c.enqueue(enc.encode(String(t)));
-    } catch { /* keep-alive or partial line */ }
-  };
-  return stream.pipeThrough(new TransformStream({
-    transform(chunk, c) {
-      buf += dec.decode(chunk, { stream: true });
-      const lines = buf.split("\n");
-      buf = lines.pop();
-      lines.forEach((l) => line(l, c));
-    },
-    flush(c) { line(buf, c); },
-  }));
-}
-
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     if (url.pathname !== "/api/ask") return say("Not found.", 404);
@@ -74,6 +50,16 @@ export default {
           messages.push({ role: m.role, content: m.content.slice(0, 900) });
     messages.push({ role: "user", content: fit ? `<brief>\n${text.replace(/<\/?brief>/gi, "")}\n</brief>` : text });
 
+    // A first question that was asked before is answered at once from the edge cache (one day).
+    // The key covers the instructions and facts, so editing them starts afresh.
+    let key = null;
+    if (messages.length === 2) {
+      const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(messages[0].content + "|" + messages[1].content.toLowerCase().replace(/\s+/g, " ")));
+      key = new Request(url.origin + "/api/answer/" + [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join(""));
+      const hit = await caches.default.match(key);
+      if (hit) return new Response(hit.body, { headers: { ...HEAD, "x-answer": "saved" } });
+    }
+
     const gate = await env.LIMITS.get(env.LIMITS.idFromName("all"))
       .take(req.headers.get("cf-connecting-ip") || "?", Number(env.DAILY_ANSWERS) || 300);
     if (gate === "slow") return say("That was a lot of questions in a minute. Give it a moment and ask again.", 429);
@@ -81,10 +67,11 @@ export default {
 
     for (const [model, opts] of MODELS) {
       try {
-        const out = await env.AI.run(model, { messages, stream: true, temperature: 0.2, ...opts });
-        return new Response(plainText(out), {
-          headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
-        });
+        const out = await env.AI.run(model, { messages, temperature: 0.2, max_tokens: fit ? 520 : 500, ...opts });
+        const answer = String(out?.choices?.[0]?.message?.content ?? out?.response ?? "").trim();
+        if (!answer) throw new Error("empty answer");
+        if (key) ctx.waitUntil(caches.default.put(key, new Response(answer, { headers: { "cache-control": "max-age=86400" } })));
+        return new Response(answer, { headers: HEAD });
       } catch (e) {
         console.error("ask failed", model, e?.message);
       }

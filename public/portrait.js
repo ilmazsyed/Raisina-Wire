@@ -47,5 +47,5 @@ export async function portrait(box, canvas, src) {
   ["pointerleave", "pointercancel", "pointerup"].forEach((n) => box.parentElement.addEventListener(n, (e) => { if (n !== "pointerup" || e.pointerType !== "mouse") m.to = 0; }));
   canvas.addEventListener("webglcontextlost", () => box.classList.remove("live"));
   box.classList.add("live");
-  return { speak(b) { want = b ? 1 : 0; } };
+  return { speak(b) { want = Number(b); if (want > 0 && want < 1) k = want; } };
 }

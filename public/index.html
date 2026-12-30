@@ -24,8 +24,9 @@
 <div class="say"><h1>Ilmaz Syed</h1>
 <p class="lead">I report from India’s contested borders, lead newsrooms, and build the AI tools that run them.</p>
 <form class="ask" data-ask><label for="q0" class="sr">Ask a question about Ilmaz’s work</label><input id="q0" name="q" autocomplete="off" maxlength="600" placeholder="Ask about my skills, projects or career"><button type="submit">Ask</button></form>
+<button class="hear" type="button" id="hello" hidden><i aria-hidden="true"></i><span>Hear me say hello</span></button>
 <div class="try"><button type="button" data-q="Give me the 30-second summary of Ilmaz.">Give me the 30-second summary</button><button type="button" data-q="What AI products has he built, and what do they do?">What has he built with AI?</button><button type="button" data-q="What makes his background unusual for a media leader?">What makes his background unusual?</button></div>
-<p class="note">Live answers from an AI guide, drawn only from the record on this site.</p></div>
+<p class="note">Live answers from an AI guide, drawn only from the record on this site. The voice is an AI version of mine.</p></div>
 </section>
 
 <section class="band fit" id="fit"><div class="in">
@@ -95,8 +96,8 @@
 </main>
 
 <button class="fab" id="fab" type="button" aria-haspopup="dialog"><img src="/img/portrait.webp" width="56" height="56" alt=""><span>Ask about Ilmaz</span></button>
-<dialog class="chat" id="chat" aria-labelledby="ct"><header><div class="ava" id="ava"><img src="/img/portrait.webp" width="64" height="64" alt=""></div><div><h2 id="ct">Ilmaz’s AI guide</h2><p id="state" aria-live="polite">Ready</p></div><button type="button" class="ic" id="voice" aria-pressed="false">Voice off</button><button type="button" class="ic" id="shut">Close</button></header>
-<div class="log" id="log" aria-live="polite" tabindex="0"><p class="hi">I’m software, not Ilmaz. I answer from the record on this site, and I’ll say so when something isn’t in it.</p></div>
+<dialog class="chat" id="chat" aria-labelledby="ct"><header><div class="ava" id="ava"><img src="/img/portrait.webp" width="64" height="64" alt=""></div><div><h2 id="ct">Ilmaz’s AI guide</h2><p id="state" aria-live="polite">Ready</p></div><button type="button" class="ic" id="voice" aria-pressed="false" hidden>Voice off</button><button type="button" class="ic" id="shut">Close</button></header>
+<div class="log" id="log" aria-live="polite" tabindex="0"><p class="hi">I’m software, not Ilmaz. I answer from the record on this site, and I’ll say so when something isn’t in it. With voice on, suggested questions are answered in an AI version of his own voice, made with his permission.</p></div>
 <div class="try" id="more"><button type="button" data-q="What is his strongest achievement?">His strongest achievement</button><button type="button" data-q="What did he report on from the border?">Border reporting</button><button type="button" data-q="How does he use AI in a newsroom?">AI in the newsroom</button></div>
 <form class="ask" data-ask><label for="q1" class="sr">Your question</label><input id="q1" name="q" autocomplete="off" maxlength="600" placeholder="Ask a question"><button type="button" class="ic" id="mic" hidden>Speak</button><button type="submit">Ask</button></form></dialog>
 <dialog class="film" id="film" aria-label="Episode"><button type="button" class="ic" id="fshut">Close</button><div id="fbox"></div><a id="fyt" href="https://www.youtube.com/">Watch on YouTube</a></dialog>

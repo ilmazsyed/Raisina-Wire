@@ -1,6 +1,6 @@
 // Local preview: serves public/ like the live site, with a stand-in for the AI answers.
 import http from "node:http"; import { readFile } from "node:fs/promises"; import { extname } from "node:path";
-const T = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".pdf": "application/pdf" };
+const T = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".pdf": "application/pdf", ".mp3": "audio/mpeg", ".json": "application/json" };
 const csp = (await readFile(new URL("../public/_headers", import.meta.url), "utf8")).match(/Content-Security-Policy: (.*)/)[1];
 http.createServer(async (q, r) => {
   const p = new URL(q.url, "http://x").pathname;

@@ -35,32 +35,47 @@ function render(box, text) {
   }
   box.replaceChildren(...out);
 }
-async function stream(body, onText) {
+async function getAnswer(body) {
   const r = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "Live answers are not working right now. Email ilmazsyed@gmail.com.");
-  const rd = r.body.getReader(), d = new TextDecoder(); let t = "";
-  for (;;) { const { done, value } = await rd.read(); if (done) break; t += d.decode(value, { stream: true }); onText(t); }
-  if (!t.trim()) throw new Error("No answer came back. Try asking again.");
-  return t.trim();
+  const t = (await r.text()).trim(); if (!t) throw new Error("No answer came back. Try asking again.");
+  return t;
 }
 
 const hist = [], log = $("log"), chat = $("chat"), PLACES = [[/calibrex|onair|nrcs|studio|\bAI\b/i, "#ai", "See the AI products"], [/border|tawang|osint|ncc|jai jawan|big story|defence|kashmir/i, "#field", "See the reporting"], [/rashtrix|raisina|views|engagement|audience/i, "#news", "See the numbers"], [/editor|anchor|producer|career|nktv|star/i, "#career", "See the career"]];
 let busy = false, talk = false;
 const state = (s, on) => { $("state").textContent = s; chat.classList.toggle("busy", on); face?.speak(on); };
-function speak(t) {
-  if (!talk || !("speechSynthesis" in window)) return;
-  speechSynthesis.cancel(); const s = new SpeechSynthesisUtterance(t.replace(/[*#]/g, "")); s.lang = /[\u0980-\u09ff]/.test(t) ? "bn-IN" : /[\u0900-\u097f]/.test(t) ? "hi-IN" : "en-IN";
-  s.onstart = () => state("Speaking", true); s.onend = s.onerror = () => { if (!busy) state("Ready", false); }; speechSynthesis.speak(s);
+/* His voice: recorded answers in an AI version of it. The portrait moves with the real sound. */
+const lines = fetch("/voice/lines.json").then((r) => r.json()).catch(() => []);
+lines.then((l) => { $("hello").hidden = $("voice").hidden = !l.length; });
+const sound = new Audio(); sound.preload = "none";
+let meter = null, loop = 0, btn = null;
+function hush() { sound.pause(); cancelAnimationFrame(loop); if (btn) { btn.classList.remove("on"); btn.lastElementChild.textContent = btn.dataset.label; btn = null; } $("ava").style.transform = ""; if (!busy) state("Ready", false); }
+function play(id, b) {
+  if (btn && btn === b) return hush();
+  hush(); btn = b || null; if (b) { b.dataset.label ||= b.lastElementChild.textContent; b.classList.add("on"); b.lastElementChild.textContent = "Stop"; }
+  sound.src = `/voice/${id}.mp3`;
+  try { if (!meter) { const c = new AudioContext(), n = c.createAnalyser(); n.fftSize = 512; c.createMediaElementSource(sound).connect(n); n.connect(c.destination); meter = { c, n, d: new Uint8Array(512) }; } meter.c.resume(); } catch { meter = null; }
+  state("Speaking", true); let v = 0;
+  const f = () => { if (meter) { meter.n.getByteTimeDomainData(meter.d); let e = 0; for (const x of meter.d) e += (x - 128) ** 2; v += (Math.min(.99, Math.sqrt(e / 512) / 26) - v) * .3; if (!calm) { face?.speak(Math.max(.02, v)); $("ava").style.transform = `scale(${1 + v * .1})`; } } loop = requestAnimationFrame(f); };
+  sound.play().then(f).catch((e) => { if (e.name === "AbortError") return; hush(); if (e.name !== "NotAllowedError") state("The recording would not play here", false); });
 }
+sound.addEventListener("ended", hush);
+const hearButton = (id) => { const b = el("button", null, "hear"); b.type = "button"; b.append(el("i"), el("span", "Hear this in my voice")); b.onclick = () => play(id, b); return b; };
+const voiceOn = (v) => { talk = v; $("voice").setAttribute("aria-pressed", v); $("voice").textContent = v ? "Voice on" : "Voice off"; };
+$("hello").addEventListener("click", () => { voiceOn(true); play("hello", $("hello")); });
 async function ask(q) {
   q = q.trim(); if (!q || busy) return;
-  if (!chat.open) chat.showModal(); busy = true; if ("speechSynthesis" in window) speechSynthesis.cancel(); $("more").hidden = true;
+  if (!chat.open) chat.showModal(); hush(); busy = true; $("more").hidden = true;
   const me = el("p", q, "msg u"), it = el("div", null, "msg a"); log.append(me, it); log.setAttribute("aria-busy", "true"); state("Reading the record", true); log.scrollTop = log.scrollHeight;
   try {
-    const a = await stream({ text: q, history: hist }, (t) => { state("Answering", true); render(it, t); log.scrollTop = Math.max(0, me.offsetTop - log.offsetTop - 12); });
+    const said = (await lines).find((l) => l.q === q);
+    const a = said ? said.text : await getAnswer({ text: q, history: hist });
+    render(it, a); log.scrollTop = Math.max(0, me.offsetTop - log.offsetTop - 12);
     hist.push({ role: "user", content: q }, { role: "assistant", content: a });
-    const go = el("div", null, "go"); PLACES.filter(([r]) => r.test(a)).slice(0, 2).forEach(([, h, x]) => { const l = el("a", x); l.href = h; l.onclick = () => chat.close(); go.append(l); }); it.append(go);
-    state("Ready", false); speak(a);
+    const go = el("div", null, "go"); PLACES.filter(([r]) => r.test(a)).slice(0, 2).forEach(([, h, x]) => { const l = el("a", x); l.href = h; l.onclick = () => chat.close(); go.append(l); }); busy = false; state("Ready", false);
+    if (said) { const h = hearButton(said.id); it.append(h); if (talk) play(said.id, h); }
+    it.append(go);
   } catch (e) { render(it, e instanceof TypeError ? "The connection dropped. Check your network and ask again." : e.message); state("Ready", false); }
   busy = false; log.removeAttribute("aria-busy");
 }
@@ -69,9 +84,8 @@ all("[data-ask]").forEach((f) => f.addEventListener("submit", (e) => { e.prevent
 $("fab").addEventListener("click", () => { chat.showModal(); if (innerWidth > 900) $("q1").focus(); });
 $("shut").addEventListener("click", () => chat.close());
 chat.addEventListener("click", (e) => { if (e.target === chat) chat.close(); });
-chat.addEventListener("close", () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); if (!busy) state("Ready", false); });
-if (!("speechSynthesis" in window)) $("voice").hidden = true;
-$("voice").addEventListener("click", () => { talk = !talk; $("voice").setAttribute("aria-pressed", talk); $("voice").textContent = talk ? "Voice on" : "Voice off"; if (!talk) speechSynthesis.cancel(); else { const l = hist.at(-1); if (l) speak(l.content); } });
+chat.addEventListener("close", hush);
+$("voice").addEventListener("click", () => { voiceOn(!talk); if (!talk) hush(); else log.querySelector(".msg.a:last-child .hear")?.click(); });
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) { $("mic").hidden = false; $("mic").addEventListener("click", () => { const r = new SR(); r.lang = "en-IN"; r.interimResults = true; state("Listening", true); r.onresult = (e) => { $("q1").value = [...e.results].map((x) => x[0].transcript).join(""); if (e.results[e.results.length - 1].isFinal) { const v = $("q1").value; $("q1").value = ""; ask(v); } }; r.onerror = () => state("Could not hear that. Type it instead.", false); r.onend = () => { if (!busy && $("state").textContent === "Listening") state("Ready", false); }; try { r.start(); } catch { state("Ready", false); } }); }
 new IntersectionObserver(([e]) => $("fab").classList.toggle("off", e.isIntersecting), { threshold: .35 }).observe(document.querySelector(".hero"));
@@ -81,7 +95,7 @@ $("jd").addEventListener("submit", async (e) => {
   e.preventDefault(); const v = $("brief").value.trim(), m = $("jdmsg"), o = $("jdout"), b = e.submitter || e.target.querySelector("[type=submit]");
   if (v.length < 40) { m.textContent = "Paste a little more of the brief first."; $("brief").focus(); return; }
   if (b.disabled) return; b.disabled = true; m.textContent = "Comparing with his record"; o.hidden = true;
-  try { await stream({ mode: "fit", text: v }, (t) => { o.hidden = false; render(o, t); }); m.textContent = "Done. Check it against the PDF before you decide."; }
+  try { const t = await getAnswer({ mode: "fit", text: v }); o.hidden = false; render(o, t); m.textContent = "Done. Check it against the PDF before you decide."; }
   catch (x) { m.textContent = x instanceof TypeError ? "The connection dropped. Try again." : x.message; }
   b.disabled = false;
 });
