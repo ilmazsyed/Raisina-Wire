@@ -56,7 +56,7 @@ const hist = [], log = $("log"), chat = $("chat"), PLACES = [[/calibrex|onair|nr
 let busy = false, talk = false;
 const state = (s, on) => { $("state").textContent = s; chat.classList.toggle("busy", on); face?.speak(on); };
 /* His voice: recorded answers in an AI version of it. The portrait moves with the real sound. */
-const lines = fetch("/lines.json").then((r) => r.json()).catch(() => []);
+let kept = null; const lines = () => (kept ||= fetch("/lines.json").then((r) => r.json()).catch(() => ((kept = null), [])));
 let loop = 0, btn = null, turn = 0;
 function hush() { turn++; stop(); cancelAnimationFrame(loop); if (btn) { btn.classList.remove("on"); btn.lastElementChild.textContent = btn.dataset.label; btn = null; } $("ava").style.transform = ""; if (!busy) state("Ready", false); }
 async function play(id, b) {
@@ -72,7 +72,7 @@ async function ask(q) {
   if (!chat.open) chat.showModal(); hush(); busy = true; $("more").hidden = true;
   const me = el("p", q, "msg u"), it = el("div", null, "msg a"); log.append(me, it); log.setAttribute("aria-busy", "true"); state("Reading the record", true); log.scrollTop = log.scrollHeight;
   try {
-    const said = (await lines).find((l) => l.q === q);
+    const said = (await lines()).find((l) => l.q === q);
     const t0 = performance.now(), a = said ? said.text : await getAnswer({ text: q, history: hist });
     it.dataset.ms = Math.round(performance.now() - t0); render(it, a); log.scrollTop = Math.max(0, me.offsetTop - log.offsetTop - 12);
     hist.push({ role: "user", content: q }, { role: "assistant", content: a });
@@ -84,7 +84,10 @@ async function ask(q) {
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) ask(b.dataset.q); });
 all("[data-ask]").forEach((f) => f.addEventListener("submit", (e) => { e.preventDefault(); const i = f.elements.q; if (!i.value.trim()) return i.focus(); if (busy) return; const v = i.value; i.value = ""; ask(v); }));
-$("fab").addEventListener("click", () => { chat.showModal(); if (innerWidth > 900) $("q1").focus(); });
+/* The guide offers questions about the part of the page being read */
+const ASKS = { field: ["What did he report on from the border?", "How do you verify a war video?", "What is the LAC?"], ai: ["What AI products has he built, and what do they do?", "How does he use AI in a newsroom?", "Will AI replace journalists?"], news: ["What has he done in brand and audience growth?", "How do I grow a news channel?", "Tell me about the DefNet magazine"], career: ["Tell me about his newsroom leadership experience.", "What makes his background unusual for a media leader?", "Is he open to contract work?"], fit: ["Is he open to contract work?", "What problems can he solve for us?", "What is his strongest achievement?"] };
+let part = "fit"; { const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) part = e.target.id; }), { rootMargin: "-45% 0px -50% 0px" }); Object.keys(ASKS).forEach((k) => $(k) && io.observe($(k))); }
+$("fab").addEventListener("click", () => { lines(); if (!hist.length) $("more").replaceChildren(...ASKS[part].map((q) => { const b = el("button", q); b.type = "button"; b.dataset.q = q; return b; })); chat.showModal(); if (innerWidth > 900) $("q1").focus(); });
 $("shut").addEventListener("click", () => chat.close());
 chat.addEventListener("click", (e) => { if (e.target === chat) chat.close(); });
 chat.addEventListener("close", hush);

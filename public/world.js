@@ -29,16 +29,16 @@ export function world(cv) {
   gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}")); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
   gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const al = gl.getAttribLocation(p, "a"); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
   const u = new Proxy({}, { get: (c, n) => (c[n] ||= gl.getUniformLocation(p, n)) }), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let k = 0, want = 0, last = 0, pos = -1, scale = innerWidth < 900 ? .8 : .7, slow = 0, px = 0, py = 0, tx = 0, ty = 0, rx = 0, rz = 6, ra = 0, on = true;
+  let k = 0, want = 0, last = 0, pos = -1, scale = innerWidth < 900 ? .62 : .6, slow = 0, px = 0, py = 0, tx = 0, ty = 0, rx = 0, rz = 6, ra = 0, on = true;
   const size = () => { cv.width = Math.round(innerWidth * scale); cv.height = Math.round(cv.clientHeight * scale); gl.viewport(0, 0, cv.width, cv.height); };
   /* the world grows quiet behind words and brightens in the space between them */
   const texts = [...document.querySelectorAll(".band .in, .onair h2, .rcap")]; let calm = 1;
   const words = () => { let c = 0; const H = innerHeight; for (const e of texts) { const b = e.getBoundingClientRect(); c += Math.max(0, Math.min(H * .86, b.bottom) - Math.max(H * .14, b.top)); } return Math.min(1, c / (H * .5)); };
   const goal = () => { const h = document.documentElement.scrollHeight - innerHeight; return h > 0 ? Math.min(1, scrollY / h) : 0; };
   const draw = (now) => {
-    if (!still) requestAnimationFrame(draw); if (document.hidden || !on || now - last < 15) return; const gap = now - last; last = now;
-    if (gap > 45 && gap < 500) { if (++slow > 30 && scale > .34) { scale *= .8; slow = 0; size(); } } else if (slow) slow--;   // ease off on slower devices
-    pos = pos < 0 || still ? goal() : pos + (goal() - pos) * .055; k += (want - k) * .14; px += (tx - px) * .035; py += (ty - py) * .035; ra *= .985;
+    if (!still) requestAnimationFrame(draw); if (document.hidden || !on || now - last < 30) return; const gap = now - last; last = now;
+    if (gap > 62 && gap < 500) { if (++slow > 30 && scale > .34) { scale *= .8; slow = 0; size(); } } else if (slow) slow--;   // ease off on slower devices
+    pos = pos < 0 || still ? goal() : pos + (goal() - pos) * .16; k += (want - k) * .14; px += (tx - px) * .035; py += (ty - py) * .035; ra *= .985;
     const s = pos, w = innerWidth / innerHeight, tall = w < .8, t = 30 + (still ? 0 : now / 1000);
     /* the path: from the first eye point, out over the water and through the pieces, to the second */
     const a = sm(.02, .5, s), b = sm(.5, .985, s), arch = Math.sin(Math.PI * Math.min(1, Math.max(0, (s - .02) / .96)));

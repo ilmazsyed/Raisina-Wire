@@ -11,7 +11,9 @@ const touch = { x: -1e4, y: -1e4, s: 0, on: false }, look = { x: 0, y: 0, tx: 0,
   addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; put(e.clientX, e.clientY); look.tx = e.clientX / innerWidth * 2 - 1; look.ty = e.clientY / innerHeight * 2 - 1; }, o); document.addEventListener("pointerleave", () => (touch.on = false));
   let sx = 0; addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; put(t.clientX, t.clientY); }, o); addEventListener("touchmove", (e) => { const t = e.touches[0]; put(t.clientX, t.clientY); look.tx = clamp((t.clientX - sx) / innerWidth * 2.4, -1, 1); }, o); for (const n of ["touchend", "touchcancel"]) addEventListener(n, () => { touch.on = false; look.tx = 0; }, o);
   addEventListener("deviceorientation", (e) => { if (e.gamma == null || touch.on) return; look.tx = clamp(e.gamma / 28, -1, 1); look.ty = clamp((e.beta - 45) / 40, -1, 1); }); }
-const through = (e) => { const b = e.getBoundingClientRect(); return clamp(-b.top / Math.max(1, b.height - VH())); }, near = (e) => { const b = e.getBoundingClientRect(); return b.bottom > -80 && b.top < innerHeight + 80; };
+let map = new Map(); const spot = (e) => { let s = map.get(e); if (!s) { const b = e.getBoundingClientRect(); s = { y: b.top + scrollY, h: b.height }; map.set(e, s); } const top = s.y - sy; return { top, height: s.h, bottom: top + s.h }; }; let sy = scrollY;
+new ResizeObserver(() => map.clear()).observe(document.body); addEventListener("resize", () => map.clear()); addEventListener("load", () => map.clear());
+const through = (e) => { const b = spot(e); return clamp(-b.top / Math.max(1, b.height - VH())); }, near = (e) => { const b = spot(e); return b.bottom > -80 && b.top < innerHeight + 80; };
 const dpr = () => Math.min(devicePixelRatio || 1, innerWidth < 900 ? 2 : 1.6) * q;
 const fit = (c) => { const w = Math.round(c.clientWidth * dpr()), h = Math.round(c.clientHeight * dpr()); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; };
 const jobs = [];
@@ -35,19 +37,19 @@ function portrait(cv, img, hero, me, end, me2) {
   gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW); const la = gl.getAttribLocation(p, "a"), lb = gl.getAttribLocation(p, "b"); gl.enableVertexAttribArray(la); gl.enableVertexAttribArray(lb); gl.vertexAttribPointer(la, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(lb, 3, gl.FLOAT, false, 28, 16);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const U = new Proxy({}, { get: (c, n) => (c[n] ||= gl.getUniformLocation(p, n)) }), say = hero.querySelector(".say"), stick = hero.querySelector(".hero");
-  let ts = 0, gx = 0, gy = 0, born = 0, h = 0, e = 0, shown = false, poke = 0; me.addEventListener("pointerdown", () => { if (h < .02) poke = performance.now(); });
+  let ts = 0, gx = 0, gy = 0, born = 0, h = 0, e = 0, shown = false, poke = 0;
   jobs.push((now) => {
-    h += (through(hero) - h) * ez(.12); const eb = end.getBoundingClientRect(), et = clamp(1 - eb.top / innerHeight); e += (et - e) * ez(.1); const inHero = hero.getBoundingClientRect().bottom > 0, inEnd = eb.top < innerHeight;
+    h += (through(hero) - h) * ez(.22); const eb = spot(end), et = clamp(1 - eb.top / innerHeight); e += (et - e) * ez(.2); const inHero = spot(hero).bottom > 0, inEnd = eb.top < innerHeight;
     if (!inHero && !inEnd) { if (shown) { gl.clear(gl.COLOR_BUFFER_BIT); cv.style.visibility = "hidden"; shown = false; } return; }
     if (!shown) { cv.style.visibility = "visible"; shown = true; } fit(cv); gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     born ||= now; let o, cam, b, vis = 1; const small = innerWidth < 900;
     if (inHero) {
-      // on arrival, and on a tap, he comes apart for a moment and the eye finds the one place where he is whole
-      const a = clamp((now - born - 250) / 2600), k = clamp((now - poke) / 1900), one = (x) => x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * Math.pow(x, .62)) * (1 - x * .35), puff = Math.max(one(a) * .85, poke ? one(k) * .6 : 0), w = h < .002 ? 0 : h;
-      o = Math.max(puff, soft(w * 1.5)); cam = [puff * .34 + Math.sin(w * 4) * .22 * w, puff * .10 + w * .10, -puff * .5 + Math.pow(w, 1.35) * 3.1]; b = me.getBoundingClientRect(); vis = 1 - clamp((w - .82) / .16);
-      say.style.opacity = 1 - clamp(w * 3.4); say.style.transform = w ? `translateZ(0) scale(${1 + w * .9})` : ""; say.style.visibility = w > .32 ? "hidden" : ""; stick.style.setProperty("--fade", 1 - clamp(w * 2));
+      // whole until the page moves
+      const w = h < .004 ? 0 : h;
+      o = soft(w * 1.5); cam = [Math.sin(w * 4) * .22 * w, w * .10, Math.pow(w, 1.35) * 3.1]; b = me.getBoundingClientRect(); vis = 1 - clamp((w - .82) / .16);
+      say.style.opacity = 1 - clamp(w * 3.8); say.style.transform = w ? `translateZ(0) scale(${1 + w * .9})` : ""; say.style.visibility = w > .32 ? "hidden" : ""; stick.style.setProperty("--fade", 1 - clamp(w * 2));
     } else { const w = 1 - soft(e * 1.04); o = w < .004 ? 0 : w; cam = [-w * .9, w * .25, -w * 1.7]; b = me2.getBoundingClientRect(); vis = clamp(e * 4); }
-    const W = innerWidth, H = cv.clientHeight; gl.uniform4f(U.box, (b.left + b.width / 2) / W * 2 - 1, 1 - (b.top + b.height / 2) / H * 2, b.width / W, b.height / H); gl.uniform3f(U.cam, ...cam); { const over = touch.on && touch.x > b.left - 40 && touch.x < b.right + 40 && touch.y > b.top && touch.y < b.bottom; ts += ((over ? 1 : 0) - ts) * ez(over ? .14 : .06); gx += (touch.x - gx) * ez(.22); gy += (touch.y - gy) * ez(.22); gl.uniform3f(U.tch, gx / innerWidth * 2 - 1, 1 - gy / cv.clientHeight * 2, ts < .004 ? 0 : ts * .8); } gl.uniform1f(U.o, o); gl.uniform1f(U.t, now / 1000); gl.uniform1f(U.asp, W / H); gl.uniform1f(U.cut, small ? .46 : .62); gl.uniform1f(U.cut2, small ? .80 : .94); gl.uniform1f(U.dawn, inHero ? 0 : 1); gl.uniform1f(U.vis, vis); gl.drawArrays(gl.TRIANGLES, 0, V.length / 7);
+    const W = innerWidth, H = cv.clientHeight; gl.uniform4f(U.box, (b.left + b.width / 2) / W * 2 - 1, 1 - (b.top + b.height / 2) / H * 2, b.width / W, b.height / H); gl.uniform3f(U.cam, ...cam); { gl.uniform3f(U.tch, gx / innerWidth * 2 - 1, 1 - gy / cv.clientHeight * 2, 0); } gl.uniform1f(U.o, o); gl.uniform1f(U.t, now / 1000); gl.uniform1f(U.asp, W / H); gl.uniform1f(U.cut, small ? .46 : .62); gl.uniform1f(U.cut2, small ? .80 : .94); gl.uniform1f(U.dawn, inHero ? 0 : 1); gl.uniform1f(U.vis, vis); gl.drawArrays(gl.TRIANGLES, 0, V.length / 7);
     if (!me.classList.contains("gone")) me.classList.add("gone");
   });
 }
@@ -59,12 +61,12 @@ function zoom(sec, state) {
   // where each picture starts and ends its own slow pan: across, then down
   const PAN = [[.26, .40, .10, .66], [.10, .54, .60, .82], [.0, .34, .12, .42], [.0, .20, .25, .45]], turn = L.map(() => ({ x: 0, y: 0, vx: 0, vy: 0 })), size = []; let p = 0, W = 0, H = 0, now = -2, cur = -1, down = null, moved = 0, t0 = 0;
   const lay = () => { W = box.clientWidth; H = box.clientHeight; I.forEach((m, j) => { if (!m) return; const nw = +m.getAttribute("width"), nh = +m.getAttribute("height"), k = Math.max(W / nw, H / nh) * 1.07; m.style.width = nw * k + "px"; m.style.height = nh * k + "px"; size[j] = [nw * k - W, nh * k - H]; }); };
-  addEventListener("resize", lay); lay(); I.forEach((m) => m?.decode?.().catch(() => {}));
+  addEventListener("resize", lay); lay(); I.forEach((m) => { if (m && !m.src) m.src = m.dataset.src; });
   box.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; moved = 0; }); addEventListener("pointermove", (e) => { if (!down || cur < 0 || !size[cur]) return; const dx = e.clientX - down[0], dy = e.clientY - down[1], t = turn[cur]; down = [e.clientX, e.clientY]; moved += Math.abs(dx) + Math.abs(dy); t.vx = -dx / Math.max(80, size[cur][0]); t.x += t.vx; if (e.pointerType !== "touch") { t.vy = -dy / Math.max(80, size[cur][1]); t.y += t.vy; } if (moved > 30) hint.classList.add("done"); }, { passive: true });
   const up = () => (down = null); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   box.addEventListener("click", () => { if (moved > 10) return; const b = sec.getBoundingClientRect(), T = p * n, to = Math.min(n, Math.floor(T + .3) + 1 + .12); scrollTo({ top: scrollY + b.top + to / n * (b.height - H), behavior: "smooth" }); });
   jobs.push((time) => {
-    if (!near(sec)) return; const goal = through(sec); p += (goal - p) * ez(.14); if (Math.abs(goal - p) < 1e-5) p = goal; const T = p * n, i = Math.min(n - 1, Math.floor(T)), u = clamp((T - i - .30) / .70), k = u * u * u * (u * (u * 6 - 15) + 10), S = Math.pow(R, k), f = F[i], fx = f[0] * W, fy = f[1] * H, c = R / (R - 1), ox = -fx * c * (S - 1), oy = -fy * c * (S - 1); state.full = T > 1; cur = Math.floor(T + .25) - 1; if (cur >= n - 1) cur = -1;
+    if (!near(sec)) return; const goal = through(sec); p += (goal - p) * ez(.24); if (Math.abs(goal - p) < 1e-5) p = goal; const T = p * n, i = Math.min(n - 1, Math.floor(T)), u = clamp((T - i - .30) / .70), k = u * u * u * (u * (u * 6 - 15) + 10), S = Math.pow(R, k), f = F[i], fx = f[0] * W, fy = f[1] * H, c = R / (R - 1), ox = -fx * c * (S - 1), oy = -fy * c * (S - 1); state.full = T > 1; cur = Math.floor(T + .25) - 1; if (cur >= n - 1) cur = -1;
     L.forEach((e, j) => {
       const on = j >= i - 1 && j <= i + 1; if (e._on !== on) { e._on = on; e.style.visibility = on ? "visible" : "hidden"; } if (!on) return; let x, y, z;
       if (j === i - 1) { x = ox; y = oy; z = S; } else { x = ox + fx * S; y = oy + fy * S; z = S / R; if (j === i + 1) { const g = F[j]; x += g[0] * W * z; y += g[1] * H * z; z /= R; } }
@@ -83,13 +85,13 @@ function stairs(cv, sec) {
   let x = 0, y = 0; [[1, 0, 5], [0, 1, 5], [-1, 0, 2], [0, -1, 2]].forEach(([a, b, m], s) => { for (let i = 0; i < m; i++) { B.push({ x, y, s, n: B.length }); x += a; y += b; } }); B.forEach((q) => (q.z = q.n * up)); const order = [...B].sort((a, b) => a.x + a.y - b.x - b.y), start = [0, 5, 10, 12, 14]; let p = 0, was = -1; const lit = B.map(() => 0), wob = []; let geo = null;
   cv.parentElement.addEventListener("pointerdown", (e) => { if (!geo) return; const b = cv.getBoundingClientRect(), k = cv.width / b.width, X = (e.clientX - b.left) * k, Y = (e.clientY - b.top) * k; let best = null, far = geo.k * 1.6; for (const v of B) { const c = geo.P(v.x + .5, v.y + .5, v.z), d = Math.hypot(c[0] - X, c[1] - Y); if (d < far) { far = d; best = v; } } if (best) wob.push({ n: best.n, t: performance.now() }); if (wob.length > 4) wob.shift(); });
   jobs.push((now) => {
-    if (!near(sec)) return; fit(cv); p += (through(sec) - p) * ez(.1); const w = cv.width, h = cv.height, q = clamp(p, 0, .9999) * 4, side = Math.floor(q), head = mix(start[side], start[side + 1], q - side), k = Math.min(w / 8.6, h / 7.9), cx = w / 2 - 1.3 * k, cy = h * .5 - 2.85 * k, P = (a, b, c) => [cx + (a - b) * .866 * k, cy + (a + b) * .5 * k - c * k];
+    if (!near(sec)) return; fit(cv); p += (through(sec) - p) * ez(.2); const w = cv.width, h = cv.height, q = clamp(p, 0, .9999) * 4, side = Math.floor(q), head = mix(start[side], start[side + 1], q - side), k = Math.min(w / 8.6, h / 7.9), cx = w / 2 - 1.3 * k, cy = h * .5 - 2.85 * k, P = (a, b, c) => [cx + (a - b) * .866 * k, cy + (a + b) * .5 * k - c * k];
     if (side !== was) { was = side; arts.forEach((a, i) => a.classList.toggle("on", i === side)); pics.forEach((a, i) => a.classList.toggle("on", i === side)); }
     g.clearRect(0, 0, w, h); const face = (pts, c) => { g.beginPath(); pts.forEach((v, i) => (i ? g.lineTo(...v) : g.moveTo(...v))); g.closePath(); g.fillStyle = c; g.fill(); };
     const walk = now / 1000 * .55, people = [0, 2.8, 5.6, 8.4, 11.2].map((a) => ({ a: (a + walk) % N, c: "#26364d", r: 1 })); people.push({ a: head % N, c: "#f0702a", r: 1.25, me: 1 });
     geo = { P, k }; for (const b of B) { b.w = 0; for (const o of wob) { const a = (now - o.t) / 1000, d = Math.min(Math.abs(b.n - o.n), N - Math.abs(b.n - o.n)), v = a - d * .07; if (v > 0 && v < 2) b.w += Math.sin(v * 9) * Math.exp(-v * 3.2) * .55 * Math.exp(-d * .12); } b.Z = b.z + b.w; }
     for (const b of order) {
-      const goal = b.s === side ? 1 : 0; lit[b.n] += (goal - lit[b.n]) * ez(.07); const l = lit[b.n], { x: X, y: Y, Z } = b, D = 2.7, t = [P(X, Y, Z), P(X + 1, Y, Z), P(X + 1, Y + 1, Z), P(X, Y + 1, Z)], lo = (v) => [v[0], v[1] + D * k], tone = (a, c) => `rgb(${a.map((v, i) => Math.round(mix(v, c[i], l)))})`;
+      const goal = b.s === side ? 1 : 0; lit[b.n] += (goal - lit[b.n]) * ez(.12); const l = lit[b.n], { x: X, y: Y, Z } = b, D = 2.7, t = [P(X, Y, Z), P(X + 1, Y, Z), P(X + 1, Y + 1, Z), P(X, Y + 1, Z)], lo = (v) => [v[0], v[1] + D * k], tone = (a, c) => `rgb(${a.map((v, i) => Math.round(mix(v, c[i], l)))})`;
       let m = g.createLinearGradient(0, t[3][1], 0, t[3][1] + D * k); m.addColorStop(0, tone([206, 215, 227], [250, 205, 176])); m.addColorStop(1, "#edf0f4"); face([t[3], t[2], lo(t[2]), lo(t[3])], m);
       m = g.createLinearGradient(0, t[1][1], 0, t[1][1] + D * k); m.addColorStop(0, tone([168, 182, 201], [232, 160, 122])); m.addColorStop(1, "#edf0f4"); face([t[2], t[1], lo(t[1]), lo(t[2])], m); face(t, tone([255, 255, 255], [255, 240, 228]));
     }
@@ -108,7 +110,7 @@ function lights(cv, sec) {
   (document.fonts?.load ? document.fonts.load("600 40px Manrope").catch(() => {}) : Promise.resolve()).then(() => (pts = make()));
   addEventListener("pointermove", (e) => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; }, { passive: true });
   jobs.push((now) => {
-    if (!pts || !near(sec)) return; fit(cv); const b = sec.getBoundingClientRect(), t = clamp((innerHeight * .7 - b.top) / (b.height - innerHeight * .45)); p += (t - p) * ez(.09); gx += (mx - gx) * ez(.05); gy += (my - gy) * ez(.05); const w = cv.width, h = cv.height, open = 1 - soft(p * 1.25), cX = open * 1.15 + gx * .10 * (1 - open), cY = -open * .35 + gy * .06 * (1 - open), cZ = -open * 1.1, sc = Math.min(w * .92, h * 2.2), T = now / 1000; const cb = cv.getBoundingClientRect(), dk = w / cb.width, fX = (touch.x - cb.left) * dk, fY = (touch.y - cb.top) * dk, inside = touch.on && fY > 0 && fY < h; ps += ((inside ? 1 : 0) - ps) * ez(inside ? .16 : .05); if (inside) { hx += (fX - hx) * ez(.3); hy += (fY - hy) * ez(.3); } const rad = Math.min(w, h) * .13; g.clearRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
+    if (!pts || !near(sec)) return; fit(cv); const b = spot(sec), t = clamp((innerHeight * .7 - b.top) / (b.height - innerHeight * .45)); p += (t - p) * ez(.18); gx += (mx - gx) * ez(.05); gy += (my - gy) * ez(.05); const w = cv.width, h = cv.height, open = 1 - soft(p * 1.25), cX = open * 1.15 + gx * .10 * (1 - open), cY = -open * .35 + gy * .06 * (1 - open), cZ = -open * 1.1, sc = Math.min(w * .92, h * 2.2), T = now / 1000; const cb = cv.getBoundingClientRect(), dk = w / cb.width, fX = (touch.x - cb.left) * dk, fY = (touch.y - cb.top) * dk, inside = touch.on && fY > 0 && fY < h; ps += ((inside ? 1 : 0) - ps) * ez(inside ? .16 : .05); if (inside) { hx += (fX - hx) * ez(.3); hy += (fY - hy) * ez(.3); } const rad = Math.min(w, h) * .13; g.clearRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
     for (const q of pts) { const z = q.d - cZ, a = Math.cos(open * 1.5), s = Math.sin(open * 1.5), sw = open * open, X = q.x * q.d - cX * .5 + q.e[0] * sw * 5, Z = z + q.e[2] * sw * 2, x = (X * a - (Z - 1.6) * s * .8), zz = 1.6 + (Z - 1.6) * a + X * s * .8; if (zz < .12) continue; const yy = q.y * q.d - cY * .5 + q.e[1] * sw * 6 + Math.sin(T * .3 + q.s * 40) * ez(.05) * open; let sx = w / 2 + x / zz * sc, sy = h * (w > h ? .40 : .46) + yy / zz * sc; if (ps > .01) { const ax = sx - hx, ay = sy - hy, dd = ax * ax + ay * ay, f = ps * Math.exp(-dd / (rad * rad)); if (f > .01) { const l = Math.sqrt(dd) + 1, sw2 = f * rad * (1 + q.s * .6); sx += (ax / l - ay / l * .7) * sw2; sy += (ay / l + ax / l * .7) * sw2; } } if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue; const r = Math.max(2.2, sc * .0105 * mix(1, 1.7 / zz, open)) * (1 + .22 * Math.sin(T * 1.6 + q.s * 40)); g.globalAlpha = .62 + .38 * Math.sin(T * 1.1 + q.s * 60); g.drawImage(dot, sx - r, sy - r, r * 2, r * 2); }
     g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; sec.style.setProperty("--k", (1 - open).toFixed(3));
   });
@@ -123,7 +125,7 @@ function ring(sec) {
   const up = () => { if (!down) return; down = null; goal = Math.round(a + clamp(v * 7, -1.4, 1.4)); }; addEventListener("pointerup", up); addEventListener("pointercancel", up);
   P.forEach((e, i) => { e.draggable = false; e.addEventListener("dragstart", (x) => x.preventDefault()); e.addEventListener("click", (x) => { if (moved > 8) return x.preventDefault(); if (i !== front) { x.preventDefault(); let d = ((i - a) % n + n) % n; if (d > n / 2) d -= n; goal = Math.round(a + d); } }); });
   let seen = 0; jobs.push((now) => {
-    if (!near(sec)) { seen = 0; return; } if (!seen) { seen = now; if (goal === null) a -= 1.6, goal = Math.round(a + 1.6); } if (!down && goal !== null) a += (goal - a) * ez(.075);
+    if (!near(sec)) { seen = 0; return; } if (!seen) { seen = now; if (goal === null) a -= 1.6, goal = Math.round(a + 1.6); } if (!down && goal !== null) a += (goal - a) * ez(.13);
     const w = P[0].offsetWidth, R = w * (innerWidth < 900 ? .98 : 1.02); P.forEach((e, i) => { const an = (i - a) / n * Math.PI * 2, c = Math.cos(an), s = Math.sin(an); e.style.transform = `translate3d(${(s * R).toFixed(1)}px,${(-8 * c + Math.sin(now / 1700 + i) * 4).toFixed(1)}px,${((c - 1) * R).toFixed(1)}px) rotateY(${(s * 58).toFixed(2)}deg)`; e.style.opacity = clamp(.16 + (c + 1) * .46).toFixed(3); e.style.zIndex = Math.round(c * 50) + 60; });
     const f = ((Math.round(goal ?? a) % n) + n) % n; if (f !== front) { if (front >= 0 && down) navigator.vibrate?.(6); front = f; P.forEach((e, i) => { e.classList.toggle("front", i === f); e.tabIndex = i === f ? 0 : -1; }); T.forEach((e, i) => { e.classList.toggle("on", i === f); e.inert = i !== f; }); }
   });
@@ -132,15 +134,15 @@ function ring(sec) {
 export function scenes(rest) {
   const root = document.documentElement; root.classList.add("live"); const img = $(".me img"), Z = { full: false }; let last = 0, heavy = 0;
   const run = (now) => {
-    requestAnimationFrame(run); const gap = now - last; last = now; if (document.hidden || document.querySelector("dialog.call[open]")) return; dt = clamp(gap / 16.667, .25, 4);
+    requestAnimationFrame(run); const gap = now - last; last = now; if (document.hidden || document.querySelector("dialog.call[open]")) return; dt = clamp(gap / 16.667, .25, 4); sy = scrollY;
     if (gap > 25 && gap < 400) { if (++heavy > 45 && q > .55) { q *= .85; heavy = 0; } } else if (heavy > 0) heavy -= .5;   // fewer pixels before fewer frames
-    look.x += (look.tx - look.x) * ez(.07); look.y += (look.ty - look.y) * ez(.07); for (const j of jobs) j(now);
+    look.x += (look.tx - look.x) * ez(.12); look.y += (look.ty - look.y) * ez(.12); for (const j of jobs) j(now);
   }, go = (f) => { try { f(); } catch (e) { console.warn(e); } };
   go(() => { if (!dust($("#field"), { state: Z, touch, look, through, near, ez, jobs, step: () => dt, q: () => q })) zoom($("#field"), Z); }); go(() => stairs($("#stairs"), $("#ai .climb"))); go(() => lights($("#lights"), $("#news .count"))); go(() => ring($("#onair")));
   const bar = $(".top"), pale = all(".light"), solid = [...pale, $("#news .count")], field = $("#field"); let was = null;
   jobs.push(() => {
-    const on = pale.some((e) => { const b = e.getBoundingClientRect(); return b.top < 40 && b.bottom > innerHeight * .75; }); if (on !== was) bar.classList.toggle("ink", (was = on));
-    const at = (y) => (Z.full && ((b) => b.top <= y && b.bottom >= y)(field.getBoundingClientRect())) || solid.some((e) => { const b = e.getBoundingClientRect(); return b.top <= y && b.bottom >= y; }); rest?.(at(1) && at(innerHeight - 1));   // the water stops drawing while something covers it
+    const on = pale.some((e) => { const b = spot(e); return b.top < 40 && b.bottom > innerHeight * .75; }); if (on !== was) bar.classList.toggle("ink", (was = on)); const far = sy > innerHeight * .9, over = Z.full && ((b) => b.top <= 0 && b.bottom > 60)(spot(field)); if (far !== bar._f) bar.classList.toggle("moved", (bar._f = far)); if (over !== bar._o) bar.classList.toggle("clear", (bar._o = over));
+    const at = (y) => (Z.full && ((b) => b.top <= y && b.bottom >= y)(spot(field))) || solid.some((e) => { const b = spot(e); return b.top <= y && b.bottom >= y; }); rest?.(at(1) && at(innerHeight - 1));   // the water stops drawing while something covers it
   });
   const p = () => go(() => portrait($("#shards"), img, $(".gate"), $(".me"), $("#contact"), $(".me2"))); img.complete && img.naturalWidth ? p() : img.addEventListener("load", p, { once: true }); requestAnimationFrame(run);
 }
