@@ -13,15 +13,24 @@ export async function iceServers(auth) {
   try { return (await call("ice", auth, "GET")).iceServers; } catch { return [{ urls: "stun:stun.cloudflare.com:3478" }]; }
 }
 // Publish a camera/microphone stream. Returns { pc, sessionId, tracks: { video, audio } }.
-export async function publish(stream, auth, name = "guest") {
+// Full HD at 30 frames a second: on a weak connection the picture gets softer, never jerky
+// (maintain-framerate), and the sound is sent at broadcast quality.
+export async function publish(stream, auth, name = "guest", { maxBitrate = 4_500_000 } = {}) {
   const pc = new RTCPeerConnection({ iceServers: await iceServers(auth), bundlePolicy: "max-bundle" });
-  const tx = stream.getTracks().map(track => ({ track, t: pc.addTransceiver(track, { direction: "sendonly", ...(track.kind === "video" ? { sendEncodings: [{ maxBitrate: 2_500_000 }] } : {}) }) }));
+  const tx = stream.getTracks().map(track => {
+    if (track.kind === "video" && !track.contentHint) track.contentHint = "motion";
+    const sendEncodings = [track.kind === "video" ? { maxBitrate, maxFramerate: 30 } : { maxBitrate: 128_000 }];
+    return { track, t: pc.addTransceiver(track, { direction: "sendonly", sendEncodings }) };
+  });
   const { sessionId } = await call("session", auth);
   const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
   const tracks = tx.map(({ track, t }) => ({ location: "local", mid: t.mid, trackName: `${name}-${track.kind}-${Math.random().toString(36).slice(2, 7)}` }));
   const r = await call(`${sessionId}/tracks`, auth, "POST", { sessionDescription: { type: "offer", sdp: pc.localDescription.sdp }, tracks });
   await pc.setRemoteDescription(r.sessionDescription);
   await new Promise(res => { if (pc.connectionState === "connected") return res(); const to = setTimeout(res, 8000); pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "connected") { clearTimeout(to); res(); } }); });
+  for (const { track, t } of tx) if (track.kind === "video") {
+    try { const p = t.sender.getParameters(); p.degradationPreference = "maintain-framerate"; await t.sender.setParameters(p); } catch { /* the browser decides */ }
+  }
   const names = Object.fromEntries(tx.map(({ track }, i) => [track.kind, tracks[i].trackName]));
   return { pc, sessionId, tracks: names };
 }

@@ -182,7 +182,7 @@ export function mountRecStudio(el) {
     const list = cast();
     box.innerHTML = list.map(g => {
       const p = R.people[g.id] ||= { mute: false, on: true };
-      const state = !g.online ? `<span class="tag">Not joined</span>` : R.pulls[g.id]?.stream ? `<span class="tag green">In</span>` : `<span class="tag amber">Joining</span>`;
+      const state = !g.online ? `<span class="tag">Not joined</span>` : R.pulls[g.id]?.stream ? `<span class="tag green">In${R.vids[g.id]?.videoHeight ? ` · ${digits(String(R.vids[g.id].videoHeight))}p` : ""}</span>` : `<span class="tag amber">Joining</span>`;
       return `<div class="clip rs-p"><div style="flex:1;min-width:0"><b data-no-tr>${esc(g.name || (g.role === "host" ? "Anchor" : "Guest"))}</b> <small class="muted">${g.role === "host" ? "Anchor" : "Guest"}</small> ${state}<br><small data-no-tr class="muted">${esc(g.title || "")}</small>
         <div class="row" style="margin-top:4px;flex-wrap:wrap"><label class="chk inl"><input type="checkbox" data-on="${g.id}" ${p.on ? "checked" : ""}> On screen</label><label class="chk inl"><input type="checkbox" data-mute="${g.id}" ${p.mute ? "checked" : ""}> Muted</label><button class="btn sm" type="button" data-solo="${g.id}">Alone</button><button class="btn sm red" type="button" data-rm="${g.id}" title="Take them out; their link stops working">Remove</button><button class="btn sm" type="button" data-copy="${esc(g.link || "")}">Copy link</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`রাষ্ট্রিক্স ২৪×৭ নিউজ স্টুডিওর লিংক: ${g.link || ""}\nহেডফোন পরে, ফোনটি স্থির রেখে যোগ দিন।`)}">WhatsApp</a></div></div></div>`;
     }).join("") || `<p class="muted">Invite the anchor (as Anchor) and up to four guests. Each gets a link for their phone or computer.</p>`;
@@ -551,8 +551,10 @@ export function mountRecStudio(el) {
     const rid = R.roomId;
     return R.feedP = (async () => {
       ac.resume();
-      const stream = new MediaStream([...cv.captureStream(25).getVideoTracks(), ...mix.stream.getAudioTracks()]);
-      const pub = await publish(stream, {}, "studio");
+      const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...mix.stream.getAudioTracks()]);
+      const pub = await publish(stream, {}, "studio", { maxBitrate: 6_000_000 });
+      // (a dropped connection is made again by itself)
+      pub.pc.addEventListener("connectionstatechange", () => { if (pub.pc.connectionState === "failed" && R.feed?.pc === pub.pc) { const air = R.air; feedOff(); setTimeout(() => feedOn().then(f => { if (f && air) retake(air, f); }).catch(() => {}), 1000); } });
       if (!R.alive || R.roomId !== rid) { stream.getVideoTracks().forEach(t => t.stop()); pub.pc.close(); return null; }
       R.feed = { ...pub, stream, roomId: rid };
       await api(`${roomPath(rid)}/program`, { method: "POST", body: { track: { sessionId: pub.sessionId, tracks: pub.tracks } } });
@@ -565,6 +567,7 @@ export function mountRecStudio(el) {
     api(`${roomPath(f.roomId)}/program`, { method: "POST", body: { track: null } }).catch(() => {});
   };
   const ctlCmd = (ch, cmd, args = {}) => api(`/api/ctl/${ch}/cmd`, { method: "POST", body: { cmd, args } });
+  const retake = (ch, f) => ctlCmd(ch, "take", { scene: { layout: "full", sources: [{ kind: "guest", id: `studio-${f.roomId}`, sessionId: f.sessionId, tracks: f.tracks }], label: R.prog || showLabel() || "Recording studio", audio: 0, clean: true } });
   const airBtns = () => { $("#rsAir", el).hidden = !!R.air; $("#rsAirOff", el).hidden = !R.air; $("#rsAirOff", el).textContent = R.air ? `End live (${R.air === "v" ? "vertical" : "main"} channel)` : "End live"; };
   $("#rsAir", el).onclick = async () => {
     const ch = R.shape === "v" ? "v" : "h";
@@ -572,7 +575,7 @@ export function mountRecStudio(el) {
     if (!confirm(`Put this studio live on the ${ch === "v" ? "vertical" : "main"} channel now? It replaces what is on air until you press "End live". The channel's own logo and ticker step aside: the studio's are used.`)) return;
     try {
       const f = await feedOn(); if (!f) return toast("This room cannot go on air: it needs Cloudflare Realtime (set in the Live studio).", true);
-      await ctlCmd(ch, "take", { scene: { layout: "full", sources: [{ kind: "guest", id: `studio-${f.roomId}`, sessionId: f.sessionId, tracks: f.tracks }], label: R.prog || showLabel() || "Recording studio", audio: 0, clean: true } });
+      await retake(ch, f);
       R.air = ch; airBtns(); tellRoom("onair"); toast("Live on air.");
     } catch (x) { fail(x); }
   };
@@ -633,7 +636,7 @@ export function mountRecStudio(el) {
   const note = () => {
     const n = $("#rsNote", el); if (!n || n.querySelector("a")) return;
     n.textContent = R.rec ? `Recording ${R.shape === "v" ? "1080×1920" : "1920×1080"} at 30 frames a second${R.rec.file ? ", straight into the file you chose" : ", kept in this browser until you stop"}. Keep this window open (it can be behind others).`
-      : `The recording is made on this computer (Chrome or Edge), in HD: ${R.shape === "v" ? "1080×1920" : "1920×1080"}, 30 frames a second. Guests' pictures come at the quality their camera and network give (up to 720p).`;
+      : `The recording is made on this computer (Chrome or Edge), in HD: ${R.shape === "v" ? "1080×1920" : "1920×1080"}, 30 frames a second. Guests' pictures come at the quality their camera and network give (up to 1080p).`;
   };
 
   restore(); fill(); note(); pane("vis"); drawItems(); loadRooms().then(connect);

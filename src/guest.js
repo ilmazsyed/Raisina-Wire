@@ -25,7 +25,7 @@ const HEADPHONE = /head(phone|set)|earbud|earphone|airpods|buds|bluetooth|hands-
 
 async function camera(deviceId = {}) {
   G.stream?.getTracks().forEach(x => x.stop());
-  G.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user", ...(deviceId.video ? { deviceId: { exact: deviceId.video } } : {}) }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(deviceId.audio ? { deviceId: { exact: deviceId.audio } } : {}) } });
+  G.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 }, facingMode: "user", ...(deviceId.video ? { deviceId: { exact: deviceId.video } } : {}) }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(deviceId.audio ? { deviceId: { exact: deviceId.audio } } : {}) } });
   $("#me").srcObject = G.stream;
   meter();
   const devs = await navigator.mediaDevices.enumerateDevices();
@@ -82,7 +82,7 @@ async function studio() {
     <div class="grid2" style="align-items:start"><div class="stack"><h3 style="margin:0">You</h3>${G.mode === "vdo" ? `<iframe id="vdo" src="${esc(G.vdo)}" allow="camera; microphone; autoplay; fullscreen; display-capture" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000"></iframe>` : `<video id="me" autoplay playsinline muted style="width:100%;background:#000;border-radius:10px;transform:scaleX(-1);aspect-ratio:16/9;object-fit:cover"></video><div class="bar" id="lvl"><i></i></div>`}
         <div class="row"><button class="btn" id="mic">🎤 Microphone on</button><button class="btn" id="leave">Leave</button></div><div id="checks" class="muted" style="font-size:13px"></div></div>
       <div class="stack"><h3 style="margin:0" id="retH">On air now <small class="muted">(return feed)</small></h3><div id="ret" data-no-tr></div><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="hear"> Hear the programme (only with headphones)</label></div></div>
-    ${G.mode === "vdo" ? "" : `<h3 style="margin:0">With you in the studio</h3><div id="others" class="grid3"></div>`}
+    ${G.mode === "vdo" ? "" : `<h3 style="margin:0" id="othersH">With you in the studio</h3><div id="others" class="grid3"></div>`}
     <div class="panel"><h2>Messages from the producer</h2><div id="msgs" class="stack" style="max-height:30vh;overflow:auto"></div><form id="reply" class="row"><input name="text" placeholder="Reply to the producer" style="flex:1" data-no-tr><button class="btn">Send</button></form></div>
     <audio id="talk" autoplay></audio></div>`;
   $("#ls").append(langSwitch(false));
@@ -142,13 +142,16 @@ async function roomChanged() {
   if (me?.state) setState(me.state);
   if (me && typeof me.muted === "boolean" && me.muted === micOn()) setMic(!me.muted);
   // Other guests (up to five), pulled from the media relay.
+  // (in a recording-studio room the studio's programme already shows everyone: pulling each
+  // guest's camera as well would only slow a phone down)
   if (G.mode !== "vdo") {
-    const others = Object.entries(G.room.guests || {}).filter(([id, g]) => id !== G.info.guest.id && g.sessionId && g.tracks?.video && g.state !== "left").slice(0, 5);
+    const others = G.room.program?.sessionId ? [] : Object.entries(G.room.guests || {}).filter(([id, g]) => id !== G.info.guest.id && g.sessionId && g.tracks?.video && g.state !== "left").slice(0, 5);
     for (const [id, g] of others) if (!G.pulls[id] || G.pulls[id].sessionId !== g.sessionId) {
       G.pulls[id] = { sessionId: g.sessionId };
       pull([{ sessionId: g.sessionId, trackName: g.tracks.video }, { sessionId: g.sessionId, trackName: g.tracks.audio }], { t }).then(x => { G.pulls[id] = { ...x, sessionId: g.sessionId }; drawOthers(); }).catch(() => {});
     }
     for (const id of Object.keys(G.pulls)) if (!others.some(([x]) => x === id)) { G.pulls[id].pc?.close(); delete G.pulls[id]; }
+    const oh = $("#othersH"); if (oh) oh.hidden = !!G.room.program?.sessionId;
     drawOthers();
   }
   // A recording-studio room: the studio's own programme, in place of the channel.
