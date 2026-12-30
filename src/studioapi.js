@@ -106,15 +106,18 @@ export async function handleStudio(request, env, url, { json, err, currentUser, 
     if (p === "/api/studio/guest" && m === "GET")
       return json({ guest: { id: g.id, name: g.name, title: g.title, consent: !!g.consent, state: g.state }, room: { id: g.room_id, title: g.room_title, channel: g.channel, mode }, consent: { bn: CONSENT_TEXT, en: CONSENT_TEXT_EN }, vdo: mode === "vdo" && g.consent && g.vdo_id ? vdoPush(g, g) : "" }, 200, { "cache-control": "no-store" });
     if (p === "/api/studio/guest/join" && m === "POST") {
-      if (b.consent !== true) return err("Please tick the consent box to join the broadcast.");
-      const name = clean(b.name, 80), title = clean(b.title, 120);
+      // A camera is the newsroom's own hardware, not a person, so it needs no likeness consent.
+      if (b.consent !== true && g.role !== "camera") return err("Please tick the consent box to join the broadcast.");
+      const name = clean(b.name, 80) || clean(g.name, 80), title = clean(b.title, 120);
       if (name.length < 2) return err("Write your name as it should appear on screen.");
       const vdoId = g.vdo_id || `rx${rand(10)}`;
       await env.DB.prepare("UPDATE studio_guests SET name=?, title=?, consent=1, consent_at=?, consent_text=?, state=CASE WHEN state='invited' THEN 'green' ELSE state END, vdo_id=?, updated_at=? WHERE id=?")
-        .bind(name, title, now(), b.lang === "en" ? CONSENT_TEXT_EN : CONSENT_TEXT, vdoId, now(), g.id).run();
-      // Remembered in the guest directory for next time.
-      if (g.directory_id) await env.DB.prepare("UPDATE guest_directory SET name=?, title=? WHERE id=?").bind(name, title, g.directory_id).run();
-      else { const did = crypto.randomUUID(); await env.DB.prepare("INSERT INTO guest_directory (id,name,title) VALUES (?,?,?)").bind(did, name, title).run(); await env.DB.prepare("UPDATE studio_guests SET directory_id=? WHERE id=?").bind(did, g.id).run(); }
+        .bind(name, title, now(), g.role === "camera" ? "camera device (newsroom hardware; no personal likeness consent)" : b.lang === "en" ? CONSENT_TEXT_EN : CONSENT_TEXT, vdoId, now(), g.id).run();
+      // Remembered in the guest directory for next time (people only, not cameras).
+      if (g.role !== "camera") {
+        if (g.directory_id) await env.DB.prepare("UPDATE guest_directory SET name=?, title=? WHERE id=?").bind(name, title, g.directory_id).run();
+        else { const did = crypto.randomUUID(); await env.DB.prepare("INSERT INTO guest_directory (id,name,title) VALUES (?,?,?)").bind(did, name, title).run(); await env.DB.prepare("UPDATE studio_guests SET directory_id=? WHERE id=?").bind(did, g.id).run(); }
+      }
       await roomCmd(env, g.room_id, { cmd: "guest.update", guestId: g.id, guest: { name, title, consent: true, state: g.state === "invited" ? "green" : g.state, vdo: mode === "vdo" ? vdoView(g, { vdo_id: vdoId }) : "" } }).catch(() => {});
       return ok({ mode, vdo: mode === "vdo" ? vdoPush(g, { ...g, name, vdo_id: vdoId }) : "" });
     }
@@ -146,6 +149,35 @@ export async function handleStudio(request, env, url, { json, err, currentUser, 
     const { results } = await env.DB.prepare("SELECT g.*, r.vdo_room, r.mode, r.channel FROM studio_guests g JOIN studio_rooms r ON r.id=g.room_id WHERE r.status='open' AND r.channel=? AND g.consent=1 AND g.state IN ('green','ready','onair') ORDER BY g.state='onair' DESC, g.updated_at DESC").bind(ch).all();
     return json({ guests: results.map(g => ({ id: g.id, name: g.name, title: g.title, state: g.state, sessionId: g.session_id, tracks: parse(g.tracks, {}), vdo: roomMode(env, g) === "vdo" ? vdoView(g, g) : "", online: Date.parse(g.updated_at.replace(" ", "T") + (g.updated_at.includes("Z") ? "" : "Z")) > Date.now() - 6 * 3600e3 })) }, 200, { "cache-control": "no-store" });
   }
+  // ---- hardware cameras / webcams / PTZ: each gets its own publisher link (camera.html) ----
+  // A camera is a studio guest with role "camera", kept in a per-channel "Cameras" room. It joins
+  // from its own page with no human green-room/consent and shows on the PCR grid like any source.
+  if (parts[0] === "camera") {
+    const cid = parts[1];
+    if (!cid && m === "GET") {
+      const cch = ["h", "v"].includes(url.searchParams.get("channel")) ? url.searchParams.get("channel") : "h";
+      const { results } = await env.DB.prepare("SELECT g.id, g.name, g.token, g.state, g.session_id, g.updated_at FROM studio_guests g JOIN studio_rooms r ON r.id=g.room_id WHERE r.channel=? AND g.role='camera' AND g.state!='left' ORDER BY g.created_at DESC").bind(cch).all();
+      return json({ cameras: results.map(c => ({ id: c.id, name: c.name, state: c.state, live: !!c.session_id, link: `${url.origin}/camera.html?t=${c.token}` })) }, 200, { "cache-control": "no-store" });
+    }
+    if (!cid && m === "POST") {
+      const cch = ["h", "v"].includes(b.channel) ? b.channel : "h";
+      let room = await env.DB.prepare("SELECT id FROM studio_rooms WHERE status='open' AND channel=? AND title='Cameras' ORDER BY created_at DESC").bind(cch).first();
+      if (!room) { const rid = crypto.randomUUID(); await env.DB.prepare("INSERT INTO studio_rooms (id,title,channel,mode,vdo_room,created_by) VALUES (?,?,?,?,?,?)").bind(rid, "Cameras", cch, "auto", `rashtrix${rand(10)}`, user.id).run(); room = { id: rid }; }
+      const ngid = crypto.randomUUID(), token = rand(32);
+      await env.DB.prepare("INSERT INTO studio_guests (id,room_id,token,name,title,role) VALUES (?,?,?,?,?,?)").bind(ngid, room.id, token, clean(b.name, 80) || "Camera", "", "camera").run();
+      await audit("studio.camera", "room", room.id, { camera: ngid, name: b.name });
+      return ok({ id: ngid, token, link: `${url.origin}/camera.html?t=${token}` });
+    }
+    if (cid && m === "DELETE") {
+      const c = await env.DB.prepare("SELECT room_id FROM studio_guests WHERE id=? AND role='camera'").bind(cid).first();
+      if (!c) return err("Camera not found.", 404);
+      await roomCmd(env, c.room_id, { cmd: "remove", guestId: cid }).catch(() => {});
+      await env.DB.prepare("UPDATE studio_guests SET state='left', token=? WHERE id=?").bind(`ended-${rand(20)}`, cid).run();
+      await audit("studio.camera.remove", "guest", cid, {});
+      return ok();
+    }
+    return err("Not found.", 404);
+  }
   if (parts[0] === "directory") {
     const id = parts[1];
     if (!id && m === "GET") { const q = `%${clean(url.searchParams.get("q"), 60)}%`; const { results } = await env.DB.prepare("SELECT * FROM guest_directory WHERE name LIKE ? OR title LIKE ? ORDER BY last_appeared DESC, name LIMIT 200").bind(q, q).all(); return json({ guests: results }, 200, { "cache-control": "no-store" }); }
@@ -172,7 +204,7 @@ export async function handleStudio(request, env, url, { json, err, currentUser, 
     if (sub === "guests" && !gid && m === "POST") {
       const dir = b.directoryId ? await env.DB.prepare("SELECT * FROM guest_directory WHERE id=?").bind(b.directoryId).first() : null;
       const ngid = crypto.randomUUID(), token = rand(32);
-      await env.DB.prepare("INSERT INTO studio_guests (id,room_id,token,directory_id,name,title,role) VALUES (?,?,?,?,?,?,?)").bind(ngid, id, token, dir?.id || null, clean(b.name ?? dir?.name, 80), clean(b.title ?? dir?.title, 120), ["guest", "reporter", "host"].includes(b.role) ? b.role : "guest").run();
+      await env.DB.prepare("INSERT INTO studio_guests (id,room_id,token,directory_id,name,title,role) VALUES (?,?,?,?,?,?,?)").bind(ngid, id, token, dir?.id || null, clean(b.name ?? dir?.name, 80), clean(b.title ?? dir?.title, 120), ["guest", "reporter", "host", "camera"].includes(b.role) ? b.role : "guest").run();
       await audit("studio.invite", "room", id, { guest: ngid });
       return ok({ id: ngid, link: `${url.origin}/guest.html?t=${token}` });
     }

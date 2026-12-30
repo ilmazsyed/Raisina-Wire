@@ -286,6 +286,32 @@ function inputsDialog() {
     try { const old = S.D.inputs.map(x => x.url); S.D.inputs = (await api(`/api/admin/inputs/${ch}`, { method: "PUT", body: { inputs: inputs.map(x => ({ ...x, id: S.D.inputs.find(y => y.url === x.url)?.id })) } })).inputs; buildSources(); drawSources(); d.close(); toast(inputs.some(x => !old.includes(x.url)) ? "Inputs saved: the new ones are on the grid." : "Inputs saved."); } catch (e) { fail(e); }
   };
 }
+// Hardware cameras, webcams and PTZ: make a per-camera link, open it on the device (camera.html),
+// and the camera joins over the network and shows on the grid. No app, no OBS.
+async function cameraDialog() {
+  const d = document.createElement("dialog"); document.body.append(d);
+  let made = null;
+  const draw = async () => {
+    let cams = [];
+    try { cams = (await api(`/api/admin/studio/camera?channel=${ch}`)).cameras || []; } catch { /* show empty list */ }
+    d.innerHTML = `<div class="stack"><h3>Add a camera</h3>
+      <p class="muted">A phone, a USB webcam, or a professional camera through a USB capture dongle — live over the network, no app and no OBS. Make a link, open it in that device's browser, pick the camera and go live; it then shows on the grid. A camera that pans, tilts and zooms gets PTZ controls on its page.</p>
+      <div class="row"><input id="camName" class="full" placeholder="Name on the grid (e.g. Studio Cam 1, PTZ left, Reporter Howrah)"><button class="btn green" id="camMake" type="button">Make camera link</button></div>
+      <div id="camNew">${made ? `<div class="stack" style="margin:8px 0;padding:10px;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.14)"><b>Link ready — open it in the browser of the device with the camera:</b><input readonly value="${esc(made)}" onclick="this.select()"><div class="row"><button class="btn sm" id="camCopy" type="button">Copy</button><button class="btn sm" id="camOpen" type="button">Open here</button></div></div>` : ""}</div>
+      <h4>Cameras on ${ch === "v" ? "Rashtrix Shorts" : "Rashtrix TV"}</h4>
+      <div class="clips-list">${cams.length ? cams.map(c => `<div class="clip"><span data-no-tr>${esc(c.name)}${c.live ? ` <span class="tag green">live</span>` : ` <span class="muted">${esc(c.state)}</span>`}</span><span class="row"><button class="btn sm" data-copy="${esc(c.link)}">Copy link</button><button class="btn sm" data-open="${esc(c.link)}">Open</button><button class="btn sm red" data-del="${c.id}">Remove</button></span></div>`).join("") : `<p class="muted">None yet. Make one above.</p>`}</div>
+      <div class="row"><button class="btn" id="camClose" type="button">Close</button></div></div>`;
+    $("#camMake", d).onclick = async () => {
+      try { made = (await api(`/api/admin/studio/camera`, { method: "POST", body: { channel: ch, name: $("#camName", d).value.trim() } })).link; await draw(); toast("Camera link ready — open it on the camera's device."); } catch (e) { fail(e); }
+    };
+    if (made) { $("#camCopy", d).onclick = () => navigator.clipboard?.writeText(made).then(() => toast("Copied."), () => {}); $("#camOpen", d).onclick = () => window.open(made, "_blank"); }
+    $$("[data-copy]", d).forEach(b => b.onclick = () => navigator.clipboard?.writeText(b.dataset.copy).then(() => toast("Copied."), () => {}));
+    $$("[data-open]", d).forEach(b => b.onclick = () => window.open(b.dataset.open, "_blank"));
+    $$("[data-del]", d).forEach(b => b.onclick = async () => { try { await api(`/api/admin/studio/camera/${b.dataset.del}`, { method: "DELETE" }); if (made) made = null; await draw(); } catch (e) { fail(e); } });
+    $("#camClose", d).onclick = () => d.close();
+  };
+  await draw(); d.showModal(); d.addEventListener("close", () => d.remove());
+}
 function drawMacros() {
   $(".macros").innerHTML = S.macros.filter(m => m.channel === ch).map(m => `<button class="btn sm" data-macro="${m.id}" title="${esc(m.actions.map(a => a.cmd).join(" → "))}">${esc(m.title)}${m.hotkey ? ` <kbd>${esc(m.hotkey)}</kbd>` : ""}</button>`).join("") + `<button class="btn sm" id="macroNew">+ Macro</button>`;
   $$("[data-macro]").forEach(b => b.onclick = () => cmd("macro", { id: b.dataset.macro }));
@@ -345,7 +371,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   const user = await shell(ch === "h" ? "PCR · Rashtrix TV" : "PCR · Rashtrix Shorts");
   if (!user) return;
   $("main").innerHTML = `<div class="pcr ${ch === "v" ? "vert" : ""}"><section>
-    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
+    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="camBtn" title="Phone, webcam or PTZ camera over the network">📷 Add camera</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
@@ -386,7 +412,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $("#standby").onclick = () => cmd("standby", { on: !S.ctl?.standby?.on });
   // FREEZE holds what is on air on every screen (nothing new starts) until it is released.
   $("#freeze").onclick = () => cmd("freeze", { on: !S.ctl?.freeze?.on });
-  $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog; $("#mvBtn").onclick = openWall;
+  $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog; $("#mvBtn").onclick = openWall; $("#camBtn").onclick = cameraDialog;
   $("#srcAdd").onclick = () => addSourceDialog(ch, S.D, () => { buildSources(); drawSources(); }, inputsDialog);
   $("#srcInputs").onclick = inputsDialog;
   $("#srcEdit").onclick = () => { S.edit = !S.edit; drawSources(); };
