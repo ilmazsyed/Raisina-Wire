@@ -27,4 +27,6 @@ How to choose
 His lines
 ${pick.map((l) => (l.for ? `${l.id}: (asked about ${l.for})` : `${l.id}: ${l.text}`)).join("\n")}`)};
 `);
+const field = JSON.parse(readFileSync("voice/lines.json", "utf8")).filter((l) => l.for && !/^(c|p)-|^(tech|workflow|madethis|prompts|integrate)$/.test(l.id));
+writeFileSync("src/notes.js", `// Made by tools/lines.mjs. How he answers questions about his field, for the written guide.\nexport const NOTES = ${JSON.stringify(field.map((l) => `- On ${l.for}: ${l.text}`).join("\n"))};\n`);
 console.log(L.length, "lines");
