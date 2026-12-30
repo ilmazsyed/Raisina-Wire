@@ -59,6 +59,17 @@ switch is the owner's to turn on; see `AGENT-BRIEF.md`).
 - Business: sponsor ad-box rotation with weights; proof-of-play report from the as-run log (PDF/CSV).
 - Integration: import stories from Rashtrix Command Centre (NRCS, repo `ilmazsyed/rashtrix-nrcs-commandcentre`) into rundowns.
 
+## Phase 6 — Control room (vMix-class, browser-native, free)
+The PCR extended to beat a locally-run switcher while staying pure browser + free tiers:
+- **Live multiview wall** inside the PCR (▦ Multiview) and a sendable **/multiview** output: all sources at a glance, program/preview pinned live, the rest thumbnails that go live on hover — CPU bounded. Reuses the universal player; no change to the live control path.
+- **Camera ingest over the network** (📷 Add camera → `camera.html`): phones, laptops, USB webcams and pro cameras through a USB capture dongle join as sources from their own browser (Cloudflare Realtime, VDO.Ninja fallback). A camera is a `studio_guests` row, role `camera`, needing no personal consent.
+- **PTZ**: pan/tilt/zoom from the PCR gallery for any camera whose driver exposes it (browser `applyConstraints`); the camera polls and applies the desired position. USB PTZ only — IP PTZ (ONVIF/VISCA) is an on-prem bridge.
+- **Camera tally**: the device running a camera glows red on air / green in preview, read from the public control state — any phone becomes a tally light.
+- **Voice control** (🎤 Voice, Chrome/Edge): spoken switcher commands — take, auto, next, cut/mix/wipe/stinger, freeze, standby, breaking/lower clear, multiview, "preview camera one". Opt-in, the operator's own voice.
+- **Channel setup** (⚙ Setup): back up / restore / copy a channel's Live inputs and macros as JSON.
+- **Consent & rights ledger** (studio desk): every guest's recorded broadcast consent — who, when, exact wording — filterable, CSV export. Complements the proof-of-play (as-run) report.
+- **Hardware / IP / SRT ingest and multi-platform simulcast**: native camera route covers USB/phones; NDI, RTSP/IP cameras and SRT reach the suite via a free MediaMTX bridge (→ HLS/WHEP Live input); simulcast via obs-multi-rtmp or MediaMTX fan-out. Full recipe in `rashtrix/INGEST-AND-SIMULCAST.md`. All free; Cloudflare Stream Live is an optional paid shortcut, never required.
+
 ## All control-room and guest screens
 - UI language switch: বাংলা / English / हिन्दी, remembered per user. On-air graphics stay Bengali.
 
