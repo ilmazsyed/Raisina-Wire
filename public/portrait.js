@@ -16,8 +16,8 @@ export async function portrait(box, canvas, src) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const L = d[(j * N + i) * 4] / 255, X = (i + .5) / N * 2 - 1, Y = 1 - (j + .5) / N * 2;
     const edge = Math.min(1, Math.max(0, (1 - Math.max(Math.abs(X), Math.abs(Y))) * 5), Math.max(0, (1.32 - Math.hypot(X, Y)) * 4)), l = Math.pow(L, 1.15) * edge;
-    // Skip the backdrop: keep the head (an ellipse) and everything below the shoulder line.
-    const a = i / N * 560, b = j / N * 560, head = ((a - 291) / 130) ** 2 + ((b - 215) / 188) ** 2 < 1;
+    // Skip the backdrop: keep the head (a rounded shape) and everything below the shoulder line.
+    const a = i / N * 560, b = j / N * 560, head = Math.abs((a - 292) / 124) ** 3 + Math.abs((b - 222) / 190) ** 3 < 1;
     const top = a < 215 ? 470 - a * .44 : a > 380 ? 365 + (a - 380) * .44 : 340;
     if (l < .07 || (!head && b < top)) continue;
     v.push(X + (Math.random() - .5) * .5 / N, Y + (Math.random() - .5) * .5 / N, Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random(), l);
