@@ -127,6 +127,17 @@ export async function handleStudio(request, env, url, { json, err, currentUser, 
       await roomCmd(env, g.room_id, { cmd: "guest.update", guestId: g.id, guest: { sessionId: clean(b.sessionId, 80), tracks } }).catch(() => {});
       return ok();
     }
+    if (p === "/api/studio/guest/ptz" && m === "GET") {   // a camera polls for the position the PCR set
+      const row = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(`cam_ptz:${g.id}`).first();
+      return json({ ptz: parse(row?.value, null) }, 200, { "cache-control": "no-store" });
+    }
+    if (p === "/api/studio/guest/ptzcaps" && m === "POST") {   // a camera reports what it can pan/tilt/zoom
+      const c = b.caps && typeof b.caps === "object" ? b.caps : null;
+      const san = k => c?.[k] && typeof c[k] === "object" ? { min: Number(c[k].min) || 0, max: Number(c[k].max) || 0, step: Number(c[k].step) || 1 } : null;
+      const caps = c ? JSON.stringify({ pan: san("pan"), tilt: san("tilt"), zoom: san("zoom") }) : "";
+      await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(`cam_caps:${g.id}`, caps).run();
+      return ok();
+    }
     if (p === "/api/studio/guest/checks" && m === "POST") {
       const checks = { camera: !!b.checks?.camera, mic: !!b.checks?.mic, level: Math.round(Number(b.checks?.level) || 0), network: clean(b.checks?.network, 40), rtt: Math.round(Number(b.checks?.rtt) || 0), headphones: !!b.checks?.headphones, device: clean(b.checks?.device, 80) };
       await env.DB.prepare("UPDATE studio_guests SET checks=?, updated_at=? WHERE id=?").bind(JSON.stringify(checks), now(), g.id).run();
@@ -157,7 +168,8 @@ export async function handleStudio(request, env, url, { json, err, currentUser, 
     if (!cid && m === "GET") {
       const cch = ["h", "v"].includes(url.searchParams.get("channel")) ? url.searchParams.get("channel") : "h";
       const { results } = await env.DB.prepare("SELECT g.id, g.name, g.token, g.state, g.session_id, g.updated_at FROM studio_guests g JOIN studio_rooms r ON r.id=g.room_id WHERE r.channel=? AND g.role='camera' AND g.state!='left' ORDER BY g.created_at DESC").bind(cch).all();
-      return json({ cameras: results.map(c => ({ id: c.id, name: c.name, state: c.state, live: !!c.session_id, link: `${url.origin}/camera.html?t=${c.token}` })) }, 200, { "cache-control": "no-store" });
+      const cams = await Promise.all(results.map(async c => { const caps = await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind(`cam_caps:${c.id}`).first(); return { id: c.id, name: c.name, state: c.state, live: !!c.session_id, ptz: parse(caps?.value, null), link: `${url.origin}/camera.html?t=${c.token}` }; }));
+      return json({ cameras: cams }, 200, { "cache-control": "no-store" });
     }
     if (!cid && m === "POST") {
       const cch = ["h", "v"].includes(b.channel) ? b.channel : "h";
@@ -167,6 +179,12 @@ export async function handleStudio(request, env, url, { json, err, currentUser, 
       await env.DB.prepare("INSERT INTO studio_guests (id,room_id,token,name,title,role) VALUES (?,?,?,?,?,?)").bind(ngid, room.id, token, clean(b.name, 80) || "Camera", "", "camera").run();
       await audit("studio.camera", "room", room.id, { camera: ngid, name: b.name });
       return ok({ id: ngid, token, link: `${url.origin}/camera.html?t=${token}` });
+    }
+    if (cid && parts[2] === "ptz" && m === "POST") {   // the PCR sets a camera's pan/tilt/zoom
+      const num = v => { const x = Number(v); return Number.isFinite(x) ? x : null; };
+      const ptz = { pan: num(b.pan), tilt: num(b.tilt), zoom: num(b.zoom), at: Date.now() };
+      await env.DB.prepare("INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(`cam_ptz:${cid}`, JSON.stringify(ptz)).run();
+      return ok(ptz);
     }
     if (cid && m === "DELETE") {
       const c = await env.DB.prepare("SELECT room_id FROM studio_guests WHERE id=? AND role='camera'").bind(cid).first();

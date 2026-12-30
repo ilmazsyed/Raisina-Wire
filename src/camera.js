@@ -53,6 +53,7 @@ function ptzSetup() {
   const track = G.stream?.getVideoTracks()[0];
   const caps = track?.getCapabilities?.() || {};
   const keys = ["pan", "tilt", "zoom"].filter(k => k in caps && typeof caps[k] === "object");
+  G.caps = keys.length ? Object.fromEntries(keys.map(k => [k, { min: caps[k].min, max: caps[k].max, step: caps[k].step || 1 }])) : null;
   const box = $("#ptz");
   if (!keys.length) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
@@ -97,6 +98,8 @@ async function goLive() {
     } else {
       await republish();
       heartbeat();
+      if (G.caps) api("guest/ptzcaps", { caps: G.caps }).catch(() => {});   // tell the PCR it pans/tilts/zooms
+      ptzPoll();                                                            // follow the PCR's PTZ commands
     }
   } catch (e) { fail(e.message); $("#go").disabled = false; }
 }
@@ -104,6 +107,23 @@ async function goLive() {
 // Mirror the PTZ panel onto the on-air view too.
 function ptzSetupInto(sel) { const live = $(sel); const src = $("#ptz"); if (!src || src.hidden) { live.hidden = true; return; } live.hidden = false; live.innerHTML = src.innerHTML; const track = G.stream.getVideoTracks()[0]; const caps = track.getCapabilities?.() || {}; const apply = async (k, v) => { try { await track.applyConstraints({ advanced: [{ [k]: Number(v) }] }); } catch { /* refused */ } }; live.querySelectorAll("[data-ptz]").forEach(r => r.oninput = () => apply(r.dataset.ptz, r.value)); const rb = live.querySelector("#ptzReset"); if (rb) rb.id = "ptzResetL", rb.onclick = () => live.querySelectorAll("[data-ptz]").forEach(r => { const c = caps[r.dataset.ptz]; r.value = r.dataset.ptz === "zoom" ? c.min : Math.round((c.min + c.max) / 2); apply(r.dataset.ptz, r.value); }); }
 
+// Follow pan/tilt/zoom set from the PCR gallery: poll the desired position and apply it to the camera.
+let ptzT = 0, ptzLast = "";
+function ptzPoll() {
+  clearInterval(ptzT);
+  ptzT = setInterval(async () => {
+    if (!G.live) return clearInterval(ptzT);
+    const track = G.stream?.getVideoTracks()[0]; if (!track) return;
+    try {
+      const { ptz } = await (await fetch(`/api/studio/guest/ptz?t=${encodeURIComponent(t)}`, { cache: "no-store" })).json();
+      if (!ptz) return;
+      const sig = JSON.stringify([ptz.pan, ptz.tilt, ptz.zoom]);
+      if (sig === ptzLast) return; ptzLast = sig;
+      const adv = {}; for (const k of ["pan", "tilt", "zoom"]) if (typeof ptz[k] === "number") adv[k] = ptz[k];
+      if (Object.keys(adv).length) { await track.applyConstraints({ advanced: [adv] }); for (const sel of ["#ptz", "#ptzLive"]) for (const k in adv) { const r = document.querySelector(`${sel} [data-ptz="${k}"]`); if (r) r.value = adv[k]; } }
+    } catch { /* ignore a dropped poll */ }
+  }, 1200);
+}
 let hbT = 0;
 function heartbeat() { clearInterval(hbT); hbT = setInterval(() => { if (!G.live) return clearInterval(hbT); api("guest/checks", { checks: { camera: true, mic: !G.muted, device: G.stream?.getVideoTracks()[0]?.label || "" } }).catch(() => {}); }, 25000); }
 
