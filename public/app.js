@@ -3,6 +3,7 @@ const $ = (i) => document.getElementById(i), all = (s) => document.querySelector
 document.documentElement.classList.add("js");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const face = chrome($("chrome"));
+if (!face) document.documentElement.classList.add("flat");
 
 /* Hiring lens */
 const LENS = {

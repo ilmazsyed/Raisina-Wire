@@ -109,3 +109,4 @@ a,.steps .k,#lens .next button,.next>a:not(.solid,.quiet),.next>button:not(.soli
 .ended .cbtn,.ended .ask,.ended .cstate{display:none!important}.cend{max-width:640px;padding:0 0 6vh}.cend h2{font-size:clamp(32px,4.6vw,60px);margin:auto}.cend .next{justify-content:center}.ended #ccap:empty{display:none}
 .call:not(.ended) .bars:before,.call:not(.ended) .bars:after{content:"";position:absolute;z-index:2;left:0;right:0;height:0;background:#000}@media(min-width:900px){.call:not(.ended) .bars:before{top:0;height:3.4vh}.call:not(.ended) .bars:after{bottom:0;height:3.4vh}.ctop{padding-top:calc(3.4vh + 16px)}.cbot{padding-bottom:calc(3.4vh + 20px)}}
 @media(max-width:560px){.talk{gap:14px}.big-talk{padding-right:24px}#ccap{font-size:20px}}
+.flat{background:#05070c url(/img/chrome-dim.jpg) center/cover fixed}
