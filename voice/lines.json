@@ -975,5 +975,21 @@
 "id": "p-any",
 "text": "Let’s become friends first, and then we can discuss that! For now, I’m all yours on work. What would you like to know?",
 "for": "any other private or personal question"
+},
+{
+"id": "f-good",
+"text": "Ah, good question."
+},
+{
+"id": "f-see",
+"text": "Right, let me think."
+},
+{
+"id": "f-right",
+"text": "Well, let me put it this way."
+},
+{
+"id": "f-sure",
+"text": "Sure, happy to tell you."
 }
 ]

@@ -56,7 +56,7 @@ const hist = [], log = $("log"), chat = $("chat"), PLACES = [[/calibrex|onair|nr
 let busy = false, talk = false;
 const state = (s, on) => { $("state").textContent = s; chat.classList.toggle("busy", on); face?.speak(on); };
 /* His voice: recorded answers in an AI version of it. The portrait moves with the real sound. */
-const lines = fetch("/voice/lines.json").then((r) => r.json()).catch(() => []);
+const lines = fetch("/lines.json").then((r) => r.json()).catch(() => []);
 let loop = 0, btn = null, turn = 0;
 function hush() { turn++; stop(); cancelAnimationFrame(loop); if (btn) { btn.classList.remove("on"); btn.lastElementChild.textContent = btn.dataset.label; btn = null; } $("ava").style.transform = ""; if (!busy) state("Ready", false); }
 async function play(id, b) {

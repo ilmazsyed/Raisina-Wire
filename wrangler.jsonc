@@ -10,5 +10,5 @@
   "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "Limits" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limits"] }],
   // AI answers and five-minute conversations allowed per day across all visitors. Raise it if the site gets busy.
-  "vars": { "DAILY_ANSWERS": "500", "DAILY_CALLS": "60" }
+  "vars": { "DAILY_ANSWERS": "500", "DAILY_CALLS": "150" }
 }

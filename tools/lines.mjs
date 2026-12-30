@@ -2,8 +2,8 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const hold = new Set((process.env.HOLD || "").split(","));   // lines to keep off the site for now
 const L = JSON.parse(readFileSync("voice/lines.json", "utf8")).filter((l) => l.id !== "typed" && !hold.has(l.id) && existsSync(`public/voice/${l.id}.mp3`));
-writeFileSync("public/voice/lines.json", JSON.stringify(L.map(({ for: _, ...l }) => l)));
-const quiet = new Set(["call-hello", "hello", "warn", "timeup", "again", "else"]), pick = L.filter((l) => !quiet.has(l.id));
+writeFileSync("public/lines.json", JSON.stringify(L.map(({ for: _, ...l }) => l)));
+const quiet = new Set(["call-hello", "hello", "warn", "timeup", "again", "else", "f-good", "f-see", "f-right", "f-sure"]), pick = L.filter((l) => !quiet.has(l.id));
 writeFileSync("src/call.js", `// Made by tools/lines.mjs from voice/lines.json. Do not edit by hand.
 export const LINES = ${JSON.stringify(Object.fromEntries(L.map((l) => [l.id, l.text])), null, 1)};
 export const CALL = ${JSON.stringify(`You choose what the AI version of Ilmaz Syed says in a live voice conversation with a visitor to his portfolio. You may only choose from his recorded lines, by id. Reply with ids only, separated by commas: usually one, at most two, in the order they should be heard. No other words.
