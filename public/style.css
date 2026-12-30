@@ -153,3 +153,5 @@ html{overflow-x:clip}
 .hint{position:absolute;z-index:6;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translate(-50%,14px);padding:9px 18px;border-radius:99px;background:#04080e99;color:#fff;font-size:14px;white-space:nowrap;opacity:0;transition:opacity .5s .5s,transform .8s var(--slow) .5s;pointer-events:none}.hint.on{opacity:1;transform:translate(-50%,0)}.hint.done{opacity:0!important}.rest .hint{display:none}.gate,.climb .flow,.ring{-webkit-tap-highlight-color:transparent}
 .solid,.quiet,.tabs button,.try button{-webkit-tap-highlight-color:transparent}.solid:active,.quiet:active{transform:scale(.96)}@media(max-width:900px){.zoom{height:600svh}.zc{padding-bottom:max(11vh,84px)}}
 @media(max-width:900px){.hint{left:var(--pad);transform:translate(0,14px)}.hint.on{transform:none}}
+.dust{position:absolute;inset:0;width:100%;height:100%}.lit .z{display:none}.lit .zc.first{top:auto;bottom:0;padding-bottom:16vh}.lit .zc{padding-top:18vh;background:linear-gradient(to top,#04080ed9 4%,#04080e80 45%,#04080e00)}.lit .zc.first{background:none}.modes a{font-size:17px;font-weight:600}
+.log>*{flex:0 0 auto}.msg.a{padding-bottom:4px}
