@@ -1000,7 +1000,9 @@ async function api(request, env, ctx) {
     return json({items:rows.results.map(m => ({ ...m, plays: pc.get(m.id) || 0 }))});
   }
 
-  if (url.pathname === "/api/articles" && request.method === "GET") {
+  // (/api/stories is the same list at an address no installed copy of the app's offline cache
+  // answers for, so a page that was handed an old copy can fetch the news straight from here)
+  if ((url.pathname === "/api/articles" || url.pathname === "/api/stories") && request.method === "GET") {
     const w = url.searchParams.get("writer");
     const list = await listPublished(env, { writerKey: WRITERS.some(x => x.key === w) ? w : null, tag: url.searchParams.get("tag"), limit: 300 });
     const lang = reqLang(url);
