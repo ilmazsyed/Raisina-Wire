@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { ASK, FIT } from "./facts.js";
+import { ASK } from "./facts.js";
+import { PICK, write } from "./fit.js";
 import { CALL, LINES } from "./call.js";
 
 // The first is the usual one; the second is the backup when it is slow or down.
@@ -102,7 +103,7 @@ export default {
     const text = typeof b?.text === "string" ? b.text.trim().slice(0, fit ? 6000 : 600) : "";
     if (text.length < 2) return say("Type a question first.", 400);
 
-    const messages = [{ role: "system", content: fit ? FIT : ASK }];
+    const messages = [{ role: "system", content: fit ? PICK : ASK }];
     if (!fit && Array.isArray(b.history))
       for (const m of b.history.slice(-6))
         if ((m?.role === "user" || m?.role === "assistant") && typeof m.content === "string")
@@ -126,17 +127,17 @@ export default {
 
     // Start the first model; if it is slow or fails, start the second too, and use whichever answers first.
     const run = async (model) => {
-      const out = await env.AI.run(model, { messages, temperature: 0.2, max_tokens: fit ? 260 : 400 });
-      const answer = String(out?.choices?.[0]?.message?.content ?? out?.response ?? "").trim();
+      const out = await env.AI.run(model, { messages, temperature: fit ? 0 : 0.2, max_tokens: fit ? 70 : 400 });
+      let answer = String(out?.choices?.[0]?.message?.content ?? out?.response ?? "").trim();
+      if (fit) answer = write(answer, text);   // the AI chose; the words are ours
       if (!answer) throw new Error("empty answer");
       return answer;
     };
     try {
       let settled = false;
-      const order = fit ? [MODELS[1], MODELS[0]] : MODELS;   // the second writes the better case
-      const first = run(order[0]).then((a) => { settled = true; return a; });
+      const first = run(MODELS[0]).then((a) => { settled = true; return a; });
       const late = new Promise((go) => { const t = setTimeout(go, fit ? 700 : 600); first.catch(() => { clearTimeout(t); go(); }); });
-      const second = late.then(() => settled ? new Promise(() => {}) : run(order[1]));
+      const second = late.then(() => settled ? new Promise(() => {}) : run(MODELS[1]));
       const answer = await Promise.any([first, second]);
       if (key) ctx.waitUntil(caches.default.put(key, new Response(answer, { headers: { "cache-control": "max-age=86400" } })));
       return new Response(answer, { headers: HEAD });
