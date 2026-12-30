@@ -44,7 +44,9 @@ export const PICK = `You match a role or project to the most convincing evidence
 Reply with exactly three lines and nothing else:
 H: one headline id
 E: three evidence ids, strongest first for this role, separated by commas
-T: up to three short requirements copied word for word from the brief that are firm (a language, licence, degree, budget, city or team size) and that none of the evidence covers, separated by semicolons; or none
+T: up to three short requirements copied word for word from the brief that are firm (a language, licence, degree, budget or team size; never a place) and that none of the evidence covers, separated by semicolons; or none
+
+Choosing evidence: for editor, newsroom or channel posts, prefer rashtrix, calcutta, nktv, news18, years, views. For presenter or reporter posts, prefer bigstory, jaijawan, border, conflict, news18. For AI, product or technology, prefer onair, nrcs, studio, approval, founder. For defence, research or security, prefer border, osint, studio, conflict, analysis, ncc. For brand, social, marketing or sales, prefer views, engagement, campaign, star, compliance. For HR or operations, prefer hr, nrcs, approval. Use "founder" only for product, business or technology roles. For editor posts the headline is usually lead.
 
 If the brief is clearly not about work or a project, reply only: H: none
 
