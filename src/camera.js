@@ -84,6 +84,7 @@ async function goLive() {
     const joined = await api("guest/join", { name, title: "", consent: true, lang: "bn" });
     G.live = true;
     show(onair);
+    pollTally();
     $("#liveName").textContent = name;
     $("#liveprev").srcObject = G.stream;
     ptzSetupInto("#ptzLive");
@@ -123,6 +124,24 @@ function ptzPoll() {
       if (Object.keys(adv).length) { await track.applyConstraints({ advanced: [adv] }); for (const sel of ["#ptz", "#ptzLive"]) for (const k in adv) { const r = document.querySelector(`${sel} [data-ptz="${k}"]`); if (r) r.value = adv[k]; } }
     } catch { /* ignore a dropped poll */ }
   }, 1200);
+}
+// A tally light: glow red when this camera is on air, green when in preview, read from the
+// channel's public control state. Turns the device running this page into a camera tally lamp.
+let tallyT = 0;
+function pollTally() {
+  clearInterval(tallyT);
+  const ch = G.info?.room?.channel === "v" ? "v" : "h", myId = G.info?.guest?.id, el = $("#tally");
+  tallyT = setInterval(async () => {
+    if (!G.live) return clearInterval(tallyT);
+    try {
+      const d = await (await fetch(`/api/ctl/${ch}/state`, { cache: "no-store" })).json();
+      const st = d.state || d, has = sc => Array.isArray(sc?.sources) && sc.sources.some(s => s && s.id === myId);
+      const air = has(st.program), pv = !air && has(st.preview);
+      el.className = "c-tally" + (air ? " air" : pv ? " pv" : "");
+      el.textContent = air ? "ON AIR" : pv ? "PREVIEW" : "STANDING BY";
+      document.body.classList.toggle("c-onair", air);
+    } catch { /* ignore a dropped poll */ }
+  }, 2000);
 }
 let hbT = 0;
 function heartbeat() { clearInterval(hbT); hbT = setInterval(() => { if (!G.live) return clearInterval(hbT); api("guest/checks", { checks: { camera: true, mic: !G.muted, device: G.stream?.getVideoTracks()[0]?.label || "" } }).catch(() => {}); }, 25000); }
