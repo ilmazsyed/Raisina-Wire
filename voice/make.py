@@ -8,7 +8,7 @@ part, parts, sample = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 torch.set_num_threads(os.cpu_count() or 4)
 REF = "/tmp/ref.wav"
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sample, "-t", "15.4", "-af", "highpass=f=70,afftdn=nr=10:nf=-40,loudnorm=I=-20:TP=-2", "-ar", "24000", "-ac", "1", REF], check=True)
-SAY = [("Ilmaz Syed", "Ilmaz Sayed"), ("Rashtrix", "Rashtricks"), ("CalibrexHR", "Calibrex H R"), ("Calibrex", "Cali-brex"), ("OnAir", "On Air"), ("NRCS", "N R C S"), ("NKTV", "N K T V"), ("the NCC", "the N C C"), ("OSINT", "oh-sint"), ("News18", "News Eighteen"), ("112.9 million", "one hundred and twelve point nine million"), ("0.97", "zero point nine seven"), ("0.03 ", "zero point zero three "), ("2026", "twenty twenty-six"), ("2023", "twenty twenty-three"), ("2022", "twenty twenty-two"), ("2009", "two thousand and nine"), ("2014 to 2016", "twenty fourteen to twenty sixteen"), ("50 live", "fifty live"), ("’", "'"), ("–", " "), ("e-paper", "e paper")]
+SAY = [("Ilmaz Syed", "Ilmaz Sayed"), ("Rashtrix", "Rashtricks"), ("CalibrexHR", "Calibrex H R"), ("Calibrex", "Cali-brex"), ("OnAir", "On Air"), ("NRCS", "N R C S"), ("NKTV", "N K T V"), ("the NCC", "the N C C"), ("OSINT", "oh-sint"), ("News18", "News Eighteen"), ("112.9 million", "one hundred and twelve point nine million"), ("0.97", "zero point nine seven"), ("0.03 ", "zero point zero three "), ("2026", "twenty twenty-six"), ("2023", "twenty twenty-three"), ("2022", "twenty twenty-two"), ("2009", "two thousand and nine"), ("2014 to 2016", "twenty fourteen to twenty sixteen"), ("53 courses", "fifty-three courses"), ("2025", "twenty twenty-five"), ("2019", "twenty nineteen"), ("ETV", "E T V"), ("NewsX", "News X"), ("St. Xavier", "Saint Xavier"), ("DefNet", "Def Net"), ("Raisina", "Rye-seena"), ("Jai Jawan", "Jay Jawaan"), ("LinkedIn", "Linked In"), ("TV18", "T V Eighteen"), ("Best Army", "Best Army"), ("50 live", "fifty live"), ("’", "'"), ("–", " "), ("e-paper", "e paper")]
 def say(t):
     for a, b in SAY: t = t.replace(a, b)
     return t
@@ -18,7 +18,8 @@ emb = lambda a: (lambda e: e / np.linalg.norm(e))(np.asarray(m.ve.embeds_from_wa
 me = emb(librosa.load(REF, sr=16000)[0])
 norm = lambda t: re.sub(r"[^a-z ]", "", re.sub(r"[-–]", " ", t.lower())).split()
 os.makedirs("out", exist_ok=True); report = {}
-for n, line in enumerate(json.load(open("voice/lines.json"))):
+todo = [l for l in json.load(open("voice/lines.json")) if not os.path.exists(f"public/voice/{l['id']}.mp3") and l["id"] != "typed"]  # delete an MP3 to have it recorded again
+for n, line in enumerate(todo):
     if n % parts != part: continue
     chunks, scores = [np.zeros(int(.1 * m.sr), np.float32)], []
     for s in [x for x in re.split(r"(?<=[.!?:])\s+", line["text"]) if x]:
