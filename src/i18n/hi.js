@@ -740,6 +740,8 @@ export default {
   "None yet.": "अभी नहीं।",
   "Not a scientific survey. One vote per device a day.": "यह वैज्ञानिक सर्वेक्षण नहीं है। एक डिवाइस से दिन में एक वोट।",
   "On air": "प्रसारण पर",
+  "The studio's programme": "स्टूडियो का कार्यक्रम",
+  "(what is recorded or on air)": "(जो रिकॉर्ड या प्रसारित हो रहा है)",
   "On air now": "अभी प्रसारण पर",
   "One big, two small": "एक बड़ा, दो छोटे",
   "Only": "सिर्फ़",

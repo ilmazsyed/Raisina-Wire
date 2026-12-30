@@ -3076,6 +3076,8 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     let gfx = "", ovl = "";
     const c = st.ctl || {}, L = c.layers || { bug: true, live: true, clock: true, lower: true, ticker: true, ad: true, weather: true }, s = st.tv || {};
     const sc = st.current?.scene, fullGfx = stage.classList.contains("full-gfx"), exOn = fullGfx && (stage.classList.contains("ex-on") || stage.classList.contains("byte-on"));
+    // The recording studio live on air brings its own logo, straps and ticker: nothing on top.
+    if (sc?.clean) { const bug = $(".tv-bug-fixed"); if (bug) bug.hidden = true; marketTicker(false); autoLband(sc, false, L); drawSplit(null); put(".tvp-gfx", ""); put(".tvp-ovl", ""); return; }
     // The channel's logo stays on screen throughout: videos, graphics, bulletins, the weather and
     // market updates, intro cards and breaking news (the control room can still turn it off).
     { const bug = $(".tv-bug-fixed"); if (bug) bug.hidden = L.bug === false; }

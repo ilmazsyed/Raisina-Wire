@@ -1,6 +1,7 @@
 // Scenes: what a channel shows at one moment. Shared by the Worker (rundown items → scenes) and
 // the screens (the program engine draws them). A scene is
 //   { layout, sources: [source…], graphic, lower, ticker, label, dur }
+//   (clean: true — the recording studio live on air — shows no logo, ticker or strap on top)
 // layouts: full, pip, 2up, 1big2, 3eq, host4, grid6, lband, graphic
 // sources: { kind: "yt", id, in, out } · { kind: "clip", url, in, out } · { kind: "hls", url }
 //          { kind: "whep", url } · { kind: "vdo", url } · { kind: "guest", id, name, title }
