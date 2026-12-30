@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { ASK, FIT } from "./facts.js";
+import { CALL, LINES } from "./call.js";
 
 // The first is the usual one; the second is the backup when it is slow or down.
 const MODELS = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/mistralai/mistral-small-3.1-24b-instruct"];
@@ -22,15 +23,76 @@ export class Limits extends DurableObject {
     this.recent.set(who, [...mine, now]);
     return "ok";
   }
+  // Voice conversations: five minutes each, a few an hour per visitor, and a total per day.
+  async openCall(who, max) {
+    const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+    for (const [k, v] of await this.ctx.storage.list({ prefix: "call:" })) if (now - v.at > 3600000) await this.ctx.storage.delete(k);
+    const mine = [...(await this.ctx.storage.list({ prefix: "call:" })).values()].filter((v) => v.who === who).length;
+    if (mine >= 5) return { error: "slow" };
+    const saved = await this.ctx.storage.get("calls"), n = saved?.day === day ? saved.n : 0;
+    if (n >= max) return { error: "full" };
+    await this.ctx.storage.put("calls", { day, n: n + 1 });
+    const id = crypto.randomUUID(); await this.ctx.storage.put("call:" + id, { at: now, who, turns: 0 });
+    return { id };
+  }
+  async turn(id) {
+    const c = await this.ctx.storage.get("call:" + id);
+    if (!c || Date.now() - c.at > 315000 || c.turns >= 45) return false;
+    await this.ctx.storage.put("call:" + id, { ...c, turns: c.turns + 1 }); return true;
+  }
+}
+
+// Money is refused before the AI is asked, so no wording can talk it into a price.
+const MONEY = /\b(price|prices|pricing|priced|cost|costs|costing|fee|fees|charges?|charging|quote|quotation|budget|discount|salary|ctc|stipend|remuneration|package|payment|how much (?:do|does|is|are|would|will|for|to)|per (?:hour|month|day|project)|rupees?|dollars?|rate card|your rates?|hourly rate|day rate|kitna|kitne|paisa|paise|daam|dam koto|koto taka|taka)\b|[₹$€£]|कीमत|कितन[ाे] (?:पैस|रुप|चार्ज)|फीस|वेतन|দাম|কত টাকা|খরচ|বেতন|মূল্য/i;
+
+async function call(req, env, url) {
+  const raw = await req.text();
+  if (raw.length > 1500000) return say("That was too long. Try a shorter question.", 413);
+  let b; try { b = JSON.parse(raw); } catch { return say("That did not arrive properly. Try again.", 400); }
+  const box = env.LIMITS.get(env.LIMITS.idFromName("all"));
+  if (url.pathname === "/api/call") {
+    // Visitors are told apart by a one-way code made from their address, kept for an hour at most.
+    const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("call|" + new Date().toISOString().slice(0, 10) + "|" + (req.headers.get("cf-connecting-ip") || "?")));
+    const c = await box.openCall([...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16)).join(""), Number(env.DAILY_CALLS) || 60);
+    if (c.error === "slow") return say("You have had a few conversations this hour. Please come back a little later, or email ilmazsyed@gmail.com.", 429);
+    if (c.error) return say("Today's conversations are all taken. Please come back tomorrow, or email ilmazsyed@gmail.com.", 429);
+    return Response.json({ id: c.id, seconds: 300 }, { headers: { "cache-control": "no-store" } });
+  }
+  if (typeof b.id !== "string" || !(await box.turn(b.id.slice(0, 40)))) return say("This conversation has ended.", 410);
+  let heard = typeof b.text === "string" ? b.text.trim().slice(0, 500) : "";
+  if (!heard && typeof b.audio === "string") {
+    try {
+      const o = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: b.audio, vad_filter: true, initial_prompt: "A conversation with Ilmaz Syed about Rashtrix, Calibrex, Raisina Wire, DefNet, OnAir, NRCS, OSINT, Jai Jawan and The Big Story." });
+      heard = String(o?.text || "").trim().slice(0, 500);
+    } catch (e) { console.error("hearing failed", e?.message); return say("I could not hear that. Please type it instead.", 503); }
+  }
+  const out = (ids) => Response.json({ heard, say: ids }, { headers: { "cache-control": "no-store" } });
+  if (heard.replace(/[^\p{L}\p{N}]/gu, "").length < 2) return out(["again"]);
+  if (MONEY.test(heard)) return out(["price"]);
+  const used = (Array.isArray(b.used) ? b.used : []).filter((x) => LINES[x]).slice(-12);
+  const past = (Array.isArray(b.past) ? b.past : []).slice(-3).map((x) => "Visitor: " + String(x?.q || "").slice(0, 200) + "\nYou said: " + (Array.isArray(x?.a) ? x.a : []).filter((y) => LINES[y]).join(", ")).join("\n");
+  const messages = [{ role: "system", content: CALL }, { role: "user", content: `${past ? "Earlier:\n" + past + "\n\n" : ""}Already used: ${used.join(", ") || "none"}\n\nThe visitor says: """${heard.replace(/"""/g, "")}"""\n\nIds:` }];
+  const pickIds = async (m) => {
+    const o = await env.AI.run(m, { messages, temperature: 0, max_tokens: 30 });
+    const ids = [...new Set((String(o?.choices?.[0]?.message?.content ?? o?.response ?? "").match(/[a-z0-9-]+/g) || []).filter((x) => LINES[x]))].slice(0, 2);
+    if (!ids.length) throw new Error("no line chosen"); return ids;
+  };
+  try {
+    const first = pickIds(MODELS[0]), late = new Promise((go) => { const t = setTimeout(go, 1200); first.then(() => clearTimeout(t), () => { clearTimeout(t); go(); }); });
+    return out(await Promise.any([first, late.then(() => pickIds(MODELS[1]))]));
+  } catch (e) { console.error("choosing failed", e?.message); return out(["unknown"]); }
 }
 
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
-    if (url.pathname !== "/api/ask") return say("Not found.", 404);
+    const isCall = url.pathname === "/api/call" || url.pathname === "/api/turn";
+    if (url.pathname !== "/api/ask" && !isCall) return say("Not found.", 404);
     if (req.method !== "POST") return say("Send a question with POST.", 405);
     if (req.headers.get("origin") !== url.origin) return say("Ask from the website.", 403);
+
+    if (isCall) return call(req, env, url);
 
     let b;
     const raw = await req.text();

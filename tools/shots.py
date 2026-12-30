@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     for n,w,h in(('d',1440,900),('m',390,844)):
         g=b.new_page(viewport={'width':w,'height':h},has_touch=n=='m'); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.on('console',lambda m:er.append(m.text) if m.type=='error' else None)
-        g.goto('http://localhost:8787/',wait_until='load'); g.wait_for_timeout(6000); g.screenshot(path=f'/tmp/{n}0.png')
+        g.goto('http://localhost:8787/',wait_until='load'); g.wait_for_timeout(3500); g.screenshot(path=f'/tmp/{n}0.png')
         H=g.evaluate('document.documentElement.scrollHeight'); print(n,'width',g.evaluate('[document.documentElement.scrollWidth,innerWidth]'),'height',H)
         y=0;k=1
         while y<H-h:

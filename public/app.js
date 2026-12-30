@@ -1,9 +1,8 @@
-import { portrait } from "/portrait.js";
+import { chrome } from "/chrome.js";
 const $ = (i) => document.getElementById(i), all = (s) => document.querySelectorAll(s);
 document.documentElement.classList.add("js");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let face = null;
-portrait(document.querySelector(".face"), $("face"), "/img/portrait.webp").then((f) => (face = f)).catch(() => {});
+const face = chrome($("chrome"));
 
 /* Hiring lens */
 const LENS = {
@@ -47,7 +46,7 @@ let busy = false, talk = false;
 const state = (s, on) => { $("state").textContent = s; chat.classList.toggle("busy", on); face?.speak(on); };
 /* His voice: recorded answers in an AI version of it. The portrait moves with the real sound. */
 const lines = fetch("/voice/lines.json").then((r) => r.json()).catch(() => []);
-lines.then((l) => { $("hello").hidden = $("voice").hidden = !l.length; });
+lines.then((l) => { $("voice").hidden = !l.length; });
 const sound = new Audio(); sound.preload = "none";
 let meter = null, loop = 0, btn = null;
 function hush() { sound.pause(); cancelAnimationFrame(loop); if (btn) { btn.classList.remove("on"); btn.lastElementChild.textContent = btn.dataset.label; btn = null; } $("ava").style.transform = ""; if (!busy) state("Ready", false); }
@@ -57,13 +56,12 @@ function play(id, b) {
   sound.src = `/voice/${id}.mp3`;
   try { if (!meter) { const c = new AudioContext(), n = c.createAnalyser(); n.fftSize = 512; c.createMediaElementSource(sound).connect(n); n.connect(c.destination); meter = { c, n, d: new Uint8Array(512) }; } meter.c.resume(); } catch { meter = null; }
   state("Speaking", true); let v = 0;
-  const f = () => { if (meter) { meter.n.getByteTimeDomainData(meter.d); let e = 0; for (const x of meter.d) e += (x - 128) ** 2; v += (Math.min(.99, Math.sqrt(e / 512) / 26) - v) * .3; if (!calm) { face?.speak(Math.max(.02, v)); $("ava").style.transform = `scale(${1 + v * .1})`; } } loop = requestAnimationFrame(f); };
+  const f = () => { if (meter) { meter.n.getByteTimeDomainData(meter.d); let e = 0; for (const x of meter.d) e += (x - 128) ** 2; v += (Math.min(.99, Math.sqrt(e / 512) / 26) - v) * .3; if (!calm) { face?.speak(v * 1.6); $("ava").style.transform = `scale(${1 + v * .1})`; } } loop = requestAnimationFrame(f); };
   sound.play().then(f).catch((e) => { if (e.name === "AbortError") return; hush(); if (e.name !== "NotAllowedError") state("The recording would not play here", false); });
 }
 sound.addEventListener("ended", hush);
 const hearButton = (id) => { const b = el("button", null, "hear"); b.type = "button"; b.append(el("i"), el("span", "Hear this in my voice")); b.onclick = () => play(id, b); return b; };
 const voiceOn = (v) => { talk = v; $("voice").setAttribute("aria-pressed", v); $("voice").textContent = v ? "Voice on" : "Voice off"; };
-$("hello").addEventListener("click", () => { voiceOn(true); play("hello", $("hello")); });
 async function ask(q) {
   q = q.trim(); if (!q || busy) return;
   if (!chat.open) chat.showModal(); hush(); busy = true; $("more").hidden = true;
@@ -132,3 +130,6 @@ const link = new URLSearchParams(location.search), asked = (link.get("ask") || "
 if (asked || brief) history.replaceState(null, "", location.pathname + location.hash);
 if (asked) ask(asked);
 else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").requestSubmit(); }
+
+/* Talk to me: loaded only when someone starts a conversation */
+all("[data-call]").forEach((b) => b.addEventListener("click", async () => { hush(); if (chat.open) chat.close(); $("call").showModal(); try { (await import("/call.js")).start(); } catch { $("cstate").textContent = "The conversation could not load. Check your connection."; } }));
