@@ -1,0 +1,10 @@
+const s = [...document.querySelectorAll(".s")], $ = (i) => document.getElementById(i);
+let n = 0, x0 = null;
+document.documentElement.classList.add("play");
+const fit = () => document.documentElement.style.setProperty("--z", Math.min(innerWidth / 1600, (innerHeight - 58) / 900));
+const go = (i) => { n = Math.max(0, Math.min(s.length - 1, i)); s.forEach((e, j) => { e.classList.toggle("on", j === n); e.inert = j !== n; }); $("pos").textContent = `${n + 1} of ${s.length}`; };
+const quit = () => { if (parent !== window) parent.postMessage("close-deck", location.origin); else location.href = "/"; };
+$("prev").onclick = () => go(n - 1); $("next").onclick = () => go(n + 1); $("quit").onclick = quit;
+addEventListener("keydown", (e) => { const onBtn = /^(A|BUTTON)$/.test(document.activeElement.tagName); if (["ArrowRight", "ArrowDown", "PageDown"].includes(e.key) || (e.key === " " && !onBtn)) { e.preventDefault(); go(n + 1); } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); go(n - 1); } else if (e.key === "Home") go(0); else if (e.key === "End") go(s.length - 1); else if (e.key === "Escape") quit(); });
+addEventListener("pointerdown", (e) => { x0 = e.clientX; }); addEventListener("pointerup", (e) => { const d = e.clientX - x0; if (x0 != null && Math.abs(d) > 50) go(n + (d < 0 ? 1 : -1)); x0 = null; });
+addEventListener("resize", fit); fit(); go(0); focus();

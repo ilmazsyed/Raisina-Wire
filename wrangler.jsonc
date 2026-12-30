@@ -1,0 +1,14 @@
+{
+  // ilmazsyed.calibrex.org: the personal site of Ilmaz Syed. Deployed from the `portfolio` branch.
+  "name": "ilmazsyed-portfolio",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-16",
+  "workers_dev": false,
+  "routes": [{ "pattern": "ilmazsyed.calibrex.org", "custom_domain": true }],
+  "ai": { "binding": "AI" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "Limits" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limits"] }],
+  // AI answers allowed per day across all visitors. Raise it if the site gets busy.
+  "vars": { "DAILY_ANSWERS": "300" }
+}

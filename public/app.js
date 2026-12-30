@@ -1,0 +1,114 @@
+import { portrait } from "/portrait.js";
+const $ = (i) => document.getElementById(i), all = (s) => document.querySelectorAll(s);
+document.documentElement.classList.add("js");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let face = null;
+portrait(document.querySelector(".face"), $("face"), "/img/portrait.webp").then((f) => (face = f)).catch(() => {});
+
+/* Hiring lens */
+const LENS = {
+  lead: ["He has run the desk, the studio and the company.", [["Founder and Editor-in-Chief", "of Rashtrix, a Bengali-first digital channel launched in June 2026"], ["Executive Editor", "at Calcutta News, across broadcast and digital, July 2025 to May 2026"], ["Ten years", "producing and anchoring at TV18 Broadcast (News18 Bangla)"]], "#career", "See the career", "Tell me about his newsroom leadership experience."],
+  ai: ["He builds AI that has to work on deadline.", [["Four working products", "at Calibrex, from open-source research to broadcast to HR"], ["Human approval by design:", "editors and managers check what the AI drafts"], ["In use now:", "OnAir runs three news brands he edits, and NRCS runs a live newsroom"]], "#ai", "See the products", "What AI products has he built, and how do they keep people in control?"],
+  def: ["He has stood on the border, then checked the open sources.", [["Border reporting", "from the LAC, the Myanmar border, Nagaland and Kashmir"], ["Certified in OSINT", "by the Basel Institute on Governance, Switzerland"], ["NCC ‘C’ Certificate", "and Best Army Cadet, West Bengal and Sikkim, 2009"]], "#field", "See the reporting", "What is his defence and OSINT experience?"],
+  brand: ["He grows an audience that answers back.", [["112.9 million views", "for Rashtrix, June to December 2026, as reported by Meta and Google"], ["0.97% Facebook engagement,", "against 0.030% for the next best of six Bengali pages (Rival IQ, July 2026)"], ["Channel and brand promotion", "at Star, 2014 to 2016, before founding his own brands"]], "#news", "See the numbers", "What has he done in brand and audience growth?"],
+};
+const el = (t, x, c) => { const n = document.createElement(t); if (x != null) n.textContent = x; if (c) n.className = c; return n; };
+const tabs = [...all("[role=tab]")];
+function pick(tab) {
+  tabs.forEach((t) => { const s = t === tab; t.setAttribute("aria-selected", s); t.tabIndex = s ? 0 : -1; });
+  const [claim, proof, href, link, q] = LENS[tab.dataset.l], box = $("lens"), ul = el("ul", null, "proof"), n = el("div", null, "next"), a = el("a", link), b = el("button", "Ask about this");
+  proof.forEach(([s, r]) => { const li = el("li"); li.append(el("b", s), " " + r); ul.append(li); });
+  a.href = href; b.type = "button"; b.dataset.q = q; n.append(a, b);
+  box.setAttribute("aria-labelledby", tab.id); box.replaceChildren(el("p", claim, "claim"), ul, n); box.classList.remove("swap"); void box.offsetWidth; box.classList.add("swap");
+}
+tabs.forEach((t, i) => { t.addEventListener("click", () => pick(t)); t.addEventListener("keydown", (e) => { const s = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); const n = tabs[(i + s + 4) % 4]; n.focus(); pick(n); } }); });
+
+/* Answers: small, safe formatting built as text nodes */
+function render(box, text) {
+  const out = []; let ul = null;
+  for (const raw of text.split("\n")) {
+    const l = raw.trim(); if (!l) { ul = null; continue; }
+    const h = l.match(/^(?:#+\s*)?\*\*(.+?)\*\*:?$/), li = l.match(/^(?:[-•*]|\d+\.)\s+(.*)/);
+    if (h) { ul = null; out.push(el("h4", h[1])); continue; }
+    const n = el(li ? "li" : "p"); (li ? li[1] : l).split(/\*\*(.+?)\*\*/).forEach((s, i) => s && n.append(i % 2 ? el("b", s) : s.replace(/\*\*/g, "")));
+    if (li) { if (!ul) { ul = el("ul"); out.push(ul); } ul.append(n); } else { ul = null; out.push(n); }
+  }
+  box.replaceChildren(...out);
+}
+async function stream(body, onText) {
+  const r = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "Live answers are not working right now. Email ilmazsyed@gmail.com.");
+  const rd = r.body.getReader(), d = new TextDecoder(); let t = "";
+  for (;;) { const { done, value } = await rd.read(); if (done) break; t += d.decode(value, { stream: true }); onText(t); }
+  if (!t.trim()) throw new Error("No answer came back. Try asking again.");
+  return t.trim();
+}
+
+const hist = [], log = $("log"), chat = $("chat"), PLACES = [[/calibrex|onair|nrcs|studio|\bAI\b/i, "#ai", "See the AI products"], [/border|tawang|osint|ncc|jai jawan|big story|defence|kashmir/i, "#field", "See the reporting"], [/rashtrix|raisina|views|engagement|audience/i, "#news", "See the numbers"], [/editor|anchor|producer|career|nktv|star/i, "#career", "See the career"]];
+let busy = false, talk = false;
+const state = (s, on) => { $("state").textContent = s; chat.classList.toggle("busy", on); face?.speak(on); };
+function speak(t) {
+  if (!talk || !("speechSynthesis" in window)) return;
+  speechSynthesis.cancel(); const s = new SpeechSynthesisUtterance(t.replace(/[*#]/g, "")); s.lang = /[\u0980-\u09ff]/.test(t) ? "bn-IN" : /[\u0900-\u097f]/.test(t) ? "hi-IN" : "en-IN";
+  s.onstart = () => state("Speaking", true); s.onend = s.onerror = () => { if (!busy) state("Ready", false); }; speechSynthesis.speak(s);
+}
+async function ask(q) {
+  q = q.trim(); if (!q || busy) return;
+  if (!chat.open) chat.showModal(); busy = true; if ("speechSynthesis" in window) speechSynthesis.cancel(); $("more").hidden = true;
+  const me = el("p", q, "msg u"), it = el("div", null, "msg a"); log.append(me, it); log.setAttribute("aria-busy", "true"); state("Reading the record", true); log.scrollTop = log.scrollHeight;
+  try {
+    const a = await stream({ text: q, history: hist }, (t) => { state("Answering", true); render(it, t); log.scrollTop = Math.max(0, me.offsetTop - log.offsetTop - 12); });
+    hist.push({ role: "user", content: q }, { role: "assistant", content: a });
+    const go = el("div", null, "go"); PLACES.filter(([r]) => r.test(a)).slice(0, 2).forEach(([, h, x]) => { const l = el("a", x); l.href = h; l.onclick = () => chat.close(); go.append(l); }); it.append(go);
+    state("Ready", false); speak(a);
+  } catch (e) { render(it, e instanceof TypeError ? "The connection dropped. Check your network and ask again." : e.message); state("Ready", false); }
+  busy = false; log.removeAttribute("aria-busy");
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (b) ask(b.dataset.q); });
+all("[data-ask]").forEach((f) => f.addEventListener("submit", (e) => { e.preventDefault(); const i = f.elements.q; if (!i.value.trim()) return i.focus(); if (busy) return; const v = i.value; i.value = ""; ask(v); }));
+$("fab").addEventListener("click", () => { chat.showModal(); if (innerWidth > 900) $("q1").focus(); });
+$("shut").addEventListener("click", () => chat.close());
+chat.addEventListener("click", (e) => { if (e.target === chat) chat.close(); });
+chat.addEventListener("close", () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); if (!busy) state("Ready", false); });
+if (!("speechSynthesis" in window)) $("voice").hidden = true;
+$("voice").addEventListener("click", () => { talk = !talk; $("voice").setAttribute("aria-pressed", talk); $("voice").textContent = talk ? "Voice on" : "Voice off"; if (!talk) speechSynthesis.cancel(); else { const l = hist.at(-1); if (l) speak(l.content); } });
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) { $("mic").hidden = false; $("mic").addEventListener("click", () => { const r = new SR(); r.lang = "en-IN"; r.interimResults = true; state("Listening", true); r.onresult = (e) => { $("q1").value = [...e.results].map((x) => x[0].transcript).join(""); if (e.results[e.results.length - 1].isFinal) { const v = $("q1").value; $("q1").value = ""; ask(v); } }; r.onerror = () => state("Could not hear that. Type it instead.", false); r.onend = () => { if (!busy && $("state").textContent === "Listening") state("Ready", false); }; try { r.start(); } catch { state("Ready", false); } }); }
+new IntersectionObserver(([e]) => $("fab").classList.toggle("off", e.isIntersecting), { threshold: .35 }).observe(document.querySelector(".hero"));
+
+/* Fit check */
+$("jd").addEventListener("submit", async (e) => {
+  e.preventDefault(); const v = $("brief").value.trim(), m = $("jdmsg"), o = $("jdout"), b = e.submitter || e.target.querySelector("[type=submit]");
+  if (v.length < 40) { m.textContent = "Paste a little more of the brief first."; $("brief").focus(); return; }
+  if (b.disabled) return; b.disabled = true; m.textContent = "Comparing with his record"; o.hidden = true;
+  try { await stream({ mode: "fit", text: v }, (t) => { o.hidden = false; render(o, t); }); m.textContent = "Done. Check it against the PDF before you decide."; }
+  catch (x) { m.textContent = x instanceof TypeError ? "The connection dropped. Try again." : x.message; }
+  b.disabled = false;
+});
+
+/* Story flow */
+const arts = [...all(".steps article")], pics = [...all(".stage img")];
+const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const i = +e.target.dataset.s; arts.forEach((a, n) => a.classList.toggle("on", n === i)); pics.forEach((p, n) => p.classList.toggle("on", n === i)); } }), { rootMargin: "-48% 0px -48% 0px" });
+arts[0].classList.add("on"); arts.forEach((a) => so.observe(a));
+
+/* Career bars on one 2013 to 2027 scale */
+all("#line li").forEach((li) => { const s = el("div", null, "span"), i = el("i"), A = 2013, W = 14; s.setAttribute("aria-hidden", "true"); i.style.left = (li.dataset.a - A) / W * 100 + "%"; i.style.width = (li.dataset.b - li.dataset.a) / W * 100 + "%"; s.append(i); li.append(s); });
+
+/* Count up once */
+const num = document.querySelector("[data-count]");
+if (!calm) new IntersectionObserver(([e], o) => { if (!e.isIntersecting) return; o.disconnect(); const t0 = performance.now(), end = 112.9; const f = (t) => { const p = Math.min(1, (t - t0) / 1500); num.textContent = (end * (1 - Math.pow(1 - p, 4))).toFixed(1); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); }, { threshold: .6 }).observe(num);
+
+/* Episodes, loaded only when opened */
+const film = $("film");
+all("[data-v]").forEach((b) => b.addEventListener("click", () => { const f = el("iframe"); f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.v}?autoplay=1`; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.referrerPolicy = "strict-origin-when-cross-origin"; f.title = b.querySelector("b").textContent; $("fbox").replaceChildren(f); $("fyt").href = "https://www.youtube.com/watch?v=" + b.dataset.v; film.showModal(); }));
+film.addEventListener("close", () => $("fbox").replaceChildren()); $("fshut").addEventListener("click", () => film.close()); film.addEventListener("click", (e) => { if (e.target === film) film.close(); });
+
+/* Present mode */
+const deck = $("deck");
+all("[data-present]").forEach((b) => b.addEventListener("click", () => { $("dframe").src = "/deck"; deck.showModal(); deck.requestFullscreen?.().catch(() => {}); }));
+addEventListener("message", (e) => { if (e.origin === location.origin && e.data === "close-deck") deck.close(); });
+deck.addEventListener("close", () => { $("dframe").removeAttribute("src"); if (document.fullscreenElement) document.exitFullscreen(); });
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && deck.open && innerWidth > 900) deck.close(); });
+
+$("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText("ilmazsyed@gmail.com"); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Select the address to copy"; } setTimeout(() => ($("copy").textContent = "Copy email"), 2500); });
+addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && !document.querySelector("dialog[open]")) { e.preventDefault(); chat.showModal(); $("q1").focus(); } });
