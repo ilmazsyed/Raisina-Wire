@@ -1,13 +1,13 @@
-import { wake, play as say, stop, level } from "/voice.js?v=df7c37575c";
+import { wake, play as say, stop, level } from "/voice.js?v=b604ac9f9a";
 const $ = (i) => document.getElementById(i), all = (s) => document.querySelectorAll(s);
 document.documentElement.classList.add("js");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* The scenery loads by itself: if any of it fails, the page, the photo and the conversation carry on */
-let face = null; import("/world.js?v=df7c37575c").then((m) => { face = m.world($("world")); if (!face) throw new Error("no 3D here"); }).catch(() => document.documentElement.classList.add("flat"));
+let face = null; import("/world.js?v=b604ac9f9a").then((m) => { face = m.world($("world")); if (!face) throw new Error("no 3D here"); }).catch(() => document.documentElement.classList.add("flat"));
 
 /* Hiring lens */
 const LENS = {
-  ai: ["I build AI that has to work on deadline.", [["Your workflow, rebuilt:", "research, scripting, publishing and broadcast, with people deciding"], ["Already running:", "OnAir runs three live news brands, NRCS a live newsroom"], ["Four working products", "at Calibrex to start from, instead of a blank page"]], "#ai", "See the tools", "What AI products has he built, and how do they keep people in control?"],
+  ai: ["I build AI that has to work on deadline.", [["Your workflow, rebuilt:", "research, scripting, publishing and broadcast, with people deciding"], ["Already running:", "OnAir runs three live news brands, NRCS a live newsroom"], ["Six products", "at Calibrex to start from, instead of a blank page"]], "#ai", "See the tools", "What AI products has he built, and how do they keep people in control?"],
   lead: ["I can take a channel from an idea to on air.", [["Done it for myself:", "I founded Rashtrix and lead three 24×7 brands"], ["Done it for others:", "Executive Editor at Calcutta News, Assistant Editor at NKTV"], ["Ten years", "producing and anchoring at TV18 Broadcast (News18 Bangla)"]], "#news", "See the channels", "Tell me about his newsroom leadership experience."],
   def: ["I’ve stood on the border, then checked the open sources.", [["Field reporting", "from the LAC, the Myanmar border, Nagaland and Kashmir"], ["Certified in OSINT", "by the Basel Institute on Governance, Switzerland"], ["NCC ‘C’ Certificate", "and Best Army Cadet, West Bengal and Sikkim, 2009"]], "#field", "See the reporting", "What is his defence and OSINT experience?"],
   brand: ["I grow audiences that answer back.", [["112.9 million views", "for Rashtrix in seven months, as reported by Meta and Google"], ["0.97% Facebook engagement,", "against 0.030% for the next best of six Bengali pages (Rival IQ, July 2026)"], ["Channel and brand promotion", "at Star, 2014 to 2016, before founding my own brands"]], "#news", "See the numbers", "What has he done in brand and audience growth?"],
@@ -54,7 +54,7 @@ const hist = [], log = $("log"), chat = $("chat"), PLACES = [[/calibrex|onair|nr
 let busy = false, talk = false;
 const state = (s, on) => { $("state").textContent = s; chat.classList.toggle("busy", on); face?.speak(on); };
 /* His voice: recorded answers in an AI version of it. The portrait moves with the real sound. */
-let kept = null; const lines = () => (kept ||= fetch("/lines.json?v=df7c37575c").then((r) => r.json()).catch(() => ((kept = null), [])));
+let kept = null; const lines = () => (kept ||= fetch("/lines.json?v=b604ac9f9a").then((r) => r.json()).catch(() => ((kept = null), [])));
 let loop = 0, btn = null, turn = 0;
 function hush() { turn++; stop(); cancelAnimationFrame(loop); if (btn) { btn.classList.remove("on"); btn.lastElementChild.textContent = btn.dataset.label; btn = null; } $("ava").style.transform = ""; if (!busy) state("Ready", false); }
 async function play(id, b) {
@@ -139,12 +139,12 @@ if (asked) ask(asked);
 else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").requestSubmit(); }
 
 /* Talk to me: loaded only when someone starts a conversation. Sound is woken inside the tap, as phones require */
-all("[data-call]").forEach((b) => { b.addEventListener("pointerenter", () => import("/call.js?v=df7c37575c").catch(() => {}), { once: true }); b.addEventListener("click", async () => { hush(); wake(true); if (chat.open) chat.close(); $("call").showModal(); face?.rest(true); try { (await import("/call.js?v=df7c37575c")).start(); } catch {
+all("[data-call]").forEach((b) => { b.addEventListener("pointerenter", () => import("/call.js?v=b604ac9f9a").catch(() => {}), { once: true }); b.addEventListener("click", async () => { hush(); wake(true); if (chat.open) chat.close(); $("call").showModal(); face?.rest(true); try { (await import("/call.js?v=b604ac9f9a")).start(); } catch {
   // a page left open across an update: load the new one once, and open the conversation again there
   let once = true; try { once = !sessionStorage.getItem("fresh"); sessionStorage.setItem("fresh", "1"); } catch { once = false; } if (once) return location.replace("/?talk=" + Date.now()); $("cstate").textContent = "The conversation could not load. Please refresh the page and try again."; } }); });
 $("call").addEventListener("close", () => face?.rest(false));
 
-if (!calm) import("/scenes.js?v=df7c37575c").then((m) => m.scenes((b) => face?.rest(b))).catch(() => document.documentElement.classList.add("rest")); else document.documentElement.classList.add("rest");
+if (!calm) import("/scenes.js?v=b604ac9f9a").then((m) => m.scenes((b) => face?.rest(b))).catch(() => document.documentElement.classList.add("rest")); else document.documentElement.classList.add("rest");
 new IntersectionObserver(([e]) => $("fab").classList.toggle("end-off", e.isIntersecting), { threshold: .5 }).observe($("contact"));
 /* Today's covers come from the live sites; a saved picture stands in if one is out of reach */
 all("[data-still]").forEach((i) => { const f = () => { i.onerror = null; i.src = i.dataset.still; }; i.onerror = f; if (i.complete && i.currentSrc && !i.naturalWidth) f(); });

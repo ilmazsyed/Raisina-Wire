@@ -40,17 +40,20 @@ SHOWS (in Bengali, on YouTube; views as of December 2026)
 - Jai Jawan, News18 Bangla: India vs China, exclusive from the Tawang LAC (24 Dec 2022, 58,000 views); How prepared is India on the Myanmar border (8 Jan 2023); How strong is the Army at the border (7 Jan 2023).
 - The Big Story, Calcutta News, geopolitics for the common folks: Project Vishnu missile (20 Jan 2026, 182,000 views); 2026 terror threat (2 Jan 2026, 32,000 views); ISI in Bangladesh (23 Dec 2025, 27,000 views).
 
-AI PRODUCTS (he founded Calibrex, calibrex.org)
-- Intelligence Studio: open-source research. Finds sources, maps people and events, and writes a brief with every source attached and its confidence stated. Watches more than 50 live sources, refreshed every five minutes. Supports Raisina Wire's investigations.
-- OnAir: AI-assisted publishing and broadcast. One system runs a news website, app, e-paper, magazine and 24x7 channel from a browser, without a hardware control room. An AI wire desk drafts under a written editorial charter covering tone, attribution and legal limits; editors check and change its work. Runs three news brands he edits: Rashtrix, Raisina Wire and DefNet.
-- NRCS: newsroom workflow. Gives each story an owner and records every edit and approval from draft to archive. Bulletin rundowns, breaking-news wire, role-based access. Runs the Rashtrix newsroom.
-- CalibrexHR: AI agents for team operations in hospitals, hotels, schools and offices. Attendance, leave and Indian payroll with team chat and mail, in three languages. Agents draft rosters and find shift cover; a manager decides. Live demo at hrms.calibrex.org/demo.
-- Calibrex Academy: 53 courses in newsroom craft, AI, compliance and open-source research, including five open-source research programmes.
+CALIBREX (he founded it; calibrex.org; made in India). Software that helps people find the truth, tell the news and run their teams. Six products, plus the free network Calibrex Career:
+- Intelligence Studio, open-source research. Enter a name, company or event; it finds what is published, checks which sources can be trusted and writes a brief with every source attached and its confidence stated. More than 50 live sources, refreshed every five minutes. Timelines, relationship maps, entity profiles, a live map, politics watch and market signals. Social media is flagged as unverified. Works on web, iPhone, Android and desktop. For journalists, investigators, security, policy, investors and due diligence. Uses only lawful public information.
+- NRCS, the newsroom system. Each story has an owner and a deadline; draft, edit, approval and publication status are on record. Rundown board, operations board, analytics and attendance. Language versions are linked, with one approval across languages. Runs in a browser, from solo journalists to 24x7 networks. Runs the Rashtrix newsroom. Automated publishing depends on setup.
+- OnAir, publishing and broadcast. A news organisation's own website, installable app, e-paper, daily magazine and 24x7 TV channel from one desk, in English, Bengali and Hindi, live to its site, app, YouTube and Facebook. An AI wire desk drafts in the house style; editors check, change and publish. No uplink, playout hardware or control room. Hosted in the customer's own account, and it keeps working if they leave. Every feature can be switched on or off. Runs Rashtrix, Raisina Wire and DefNet.
+- CalibrexHR. Attendance, rosters, leave and Indian payroll (PF, ESI, PT, TDS) with a company feed, team chat and mail in one app, in English, Bengali and Hindi, on any phone, with no email address needed. AI agents draft rosters and find sick-call cover; a person always approves. For hospitals, schools, hotels, restaurants and offices. The BOS edition adds finance, buying, stock, assets, projects, customers and an AI analyst; Fleet tracks vehicles, trips, servicing and driver breath tests. Live demo at hrms.calibrex.org/demo.
+- Academy. 53 interactive courses in AI, newsroom craft, industry skills, compliance and open-source research, with certificates checked by QR code. OSINT Foundations lessons and the first three levels of each Field Mission are free.
+- Atlas. A live 3D world map of conflicts, aircraft and ships, each linked to its source.
+- Also free browser games, including Safed Sagar, a MiG-21 flight over Kargil.
 
 NEWS BRANDS AND AUDIENCE
-- Rashtrix 24x7: a Bengali-first digital channel launched 1 June 2026. 11.29 crore (112.9 million) views across Facebook, Instagram and YouTube, June to December 2026, as reported by Meta and Google.
+- Rashtrix 24x7 News: a Bengali-first news channel and app from Kolkata, launched 1 June 2026, also in English and Hindi. Eight desks: Kolkata, West Bengal, India, Bengalis abroad, World, Entertainment, Sport, Lifestyle. Website rashtrix.live, live TV, Shorts, briefs, alerts and e-paper. Independent, with no link to any government or party; corrects mistakes openly. AI-assisted wire reports match at least two published sources where possible, and editors can correct or withdraw any story. 11.29 crore (112.9 million) views across Facebook, Instagram and YouTube, June to December 2026, as reported by Meta and Google.
 - In 8 to 22 July 2026, Rashtrix had the smallest audience of six Bengali news pages compared and the highest Facebook engagement rate: 0.97%, next best 0.030% (Rival IQ).
-- Raisina Wire: independent publication on geopolitics, security and markets in English, Hindi and Bengali. Live wire, signed analysis, TV channel and daily digital magazine (issue 31 on 30 December 2026, 32 pages).
+- Raisina Wire (raisinawire.com): independent Indian publication on geopolitics, national security, diplomacy and markets: "an Indian perspective on a changing world". Began as a LinkedIn newsletter. In English, Hindi and Bengali. A live wire that credits and links every publisher, original analysis, live coverage, a market board, a reader community. Not affiliated with the Government of India. Live wire, signed analysis, TV channel and daily digital magazine (issue 31 on 30 December 2026, 32 pages).
+- DefNet, Defence Network (defnet.calibrex.org): an Indian defence news network with an international outlook on military affairs, strategy, defence technology and global security. Desks: News, World, Defence, War. Live TV, Shorts, briefs and a daily magazine, in English, Bengali and Hindi. Own stories are checked by editors; wire reports are marked and built from several published sources.
 - PUBLISHED DAILY under his leadership: Dainik Rashtrix, a Bengali e-paper with morning and evening editions (rashtrix.live/epaper); the Raisina Wire daily digital magazine (raisinawire.com/magazine); the Defence Network (DefNet) daily digital magazine (defnet.calibrex.org/magazine).
 - ON AIR 24x7 under his leadership: Rashtrix TV, Raisina TV and DefNet TV, each streaming live news around the clock and publishing Shorts. Rashtrix and DefNet also run live Shorts channels. Raisina TV uses AI anchors.
 - Brand work: Rashtrix positioning ("We don't count people, we listen to them") and the 2026 Break the Box campaign; a data-led advertiser pitch deck; benchmarks across 12 Bengali news pages, reviewed against Indian advertising, consumer and trade mark rules.
@@ -333,6 +336,211 @@ The best tool is the one that fits the job, and they change every few months. Wh
 
 ### Is it safe to put confidential material into AI?
 Don’t paste a source’s name into just any chatbot. Decide what’s sensitive first, and keep it in systems you control. Good AI begins with good habits.
+
+## Calibrex and its products
+
+### Why did you start Calibrex?
+I kept meeting the same problems in newsrooms, and nobody was fixing them. So Calibrex makes software that helps people find the truth, tell the news and run their teams.
+
+### Who is Calibrex for?
+Newsrooms and publishers, investigators and analysts, and any workplace with a team to look after, like a hospital, a school or a hotel. Which one are you?
+
+### What makes Calibrex different?
+We use it ourselves, every day. Rashtrix, Raisina Wire and DefNet all go out on OnAir. If something’s clumsy, I’m the first one to feel it.
+
+### Which Calibrex product is right for me?
+If you need to check facts, take Intelligence Studio. If your desk is chaotic, NRCS. If you want your own channel, OnAir. And if you manage people, CalibrexHR. What’s your problem like?
+
+### Do the Calibrex products work together?
+They follow one story. The Studio finds and checks it, NRCS moves it through the desk, and OnAir puts it on the website, the app and the channel. You can also start with just one.
+
+### How can I see a Calibrex demo?
+There’s a live demo of CalibrexHR linked on this page, and you can book a walkthrough of the others at calibrex.org. Bring the people who’ll actually use it.
+
+### Is Calibrex made in India?
+Yes, it’s made in India. OnAir and CalibrexHR work in English, Bengali and Hindi, because that’s how our teams really talk.
+
+### What does Intelligence Studio do?
+You give it a name, a company or an event. It finds what’s been published, checks which sources can be trusted, and writes a brief with every source listed. Think of a research assistant that shows its work.
+
+### What sources does Intelligence Studio use?
+It watches more than fifty live sources, refreshed every five minutes. News, official records and company information. Social media is in there too, but it’s clearly marked as unverified.
+
+### What do you get out of Intelligence Studio?
+You get a sourced brief, profiles of people and companies, a timeline of what happened, and a map of who’s connected to whom. And every finding links back to where it came from.
+
+### Who is Intelligence Studio for?
+Journalists, security analysts, policy people, investors, and companies checking who they’re about to do business with. Each gets a workspace shaped around the way they work.
+
+### Can you rely on Intelligence Studio?
+It works only with public, lawful information, and it says how confident it is. If there’s a gap, it tells you there’s a gap. That honesty is the whole point.
+
+### Does Intelligence Studio have a live map?
+Yes, a live map that places events by location and severity, with the wire running underneath. There’s politics watch and market signals too, and it works on your phone.
+
+### How would a journalist use Intelligence Studio?
+Say you want to know who’s really behind a company that won a contract. You set the question, it gathers the records, draws the connections, and you check each one before you write.
+
+### What does NRCS do?
+It’s a to-do board and an approval desk for a newsroom. You can see who’s writing what, who has to approve it, and when it goes out, in every language you publish in.
+
+### How does a story move through NRCS?
+The desk assigns it with an owner and a deadline. The reporter drafts, the editor works on it, someone signs it off, and the rundown shows it’s ready for air. Nothing gets lost in a chat group.
+
+### Can NRCS handle several languages?
+Yes, that’s one of my favourite parts. The Bengali version sits right beside the original, with its own status. One approval covers every language, so nothing goes out of step.
+
+### Who is NRCS for?
+Anyone from a single independent journalist to a round-the-clock network. The small teams often feel the difference first, because one person is doing five jobs.
+
+### What can an editor see in NRCS?
+What’s stuck, who’s overloaded, and what’s going out next. There’s a rundown, an operations board, attendance and newsroom analytics, all on one screen.
+
+### What does NRCS replace?
+The chat groups, the spreadsheets, and the call that starts with, who has that story? It runs in a browser, so there are no servers to buy.
+
+### What does OnAir do?
+It gives a news organisation its own website, its own app and its own round-the-clock TV channel, all run from one desk. You need a browser and a computer, not a control room.
+
+### How does the OnAir TV channel work?
+The newsroom’s rundown plans the channel. Bulletins, headlines, markets, weather and your own segments. Then the same picture goes live to your site, your app, YouTube and Facebook together.
+
+### Does AI write the news in OnAir?
+AI writes a first draft in your house style. Editors check it, change it and publish it. So you get the speed, but a person still answers for every story.
+
+### Can OnAir make an e-paper?
+Yes! It lays out a full e-paper from your day’s stories, and a daily magazine with a cover, contents and long reads. Readers turn the pages just like print.
+
+### Who owns the website and data in OnAir?
+You do. It lives in your own hosting account, with your stories, your readers and your settings. If you ever leave, it keeps working. I feel strongly about that.
+
+### Does OnAir give me an app?
+Yes, an app your readers install straight from your website. It works on slow networks, lets them read offline, and sends breaking news alerts.
+
+### How do I get started with OnAir?
+We design it together first, your name, colours, languages and features. You open the hosting account, OnAir is built into it, and then we help keep it running while you do the news.
+
+### What does OnAir replace?
+The satellite uplink, the playout servers and the separate teams for the website and the channel. One newsroom feeds everything.
+
+### Can OnAir match my brand?
+Completely. Your logo, your colours, your web address, and graphics on air in your own look. And every feature can be switched on or off.
+
+### Which channels run on OnAir?
+Rashtrix, Raisina Wire and DefNet, all live right now. They’re my own brands, so OnAir was tested on us first. You can open any of them from this page.
+
+### What does CalibrexHR do?
+Attendance, leave, rosters, salaries and payslips, plus a company feed, team chat and mail. It’s like having the HR office and the staff group in one app, but kept for work.
+
+### What makes CalibrexHR different?
+Most HR apps are opened once a month, for the payslip. This one has a company feed, chat and mail inside, so people actually want to open it.
+
+### Does CalibrexHR handle Indian payroll?
+Yes. It works out provident fund, ESI, professional tax and TDS for you, along with overtime and leave. That’s where most small teams lose their evenings.
+
+### What do the AI agents in CalibrexHR do?
+Someone calls in sick at six in the morning. The agent finds who can cover, and drafts the change. A manager just says yes or no. A person always approves.
+
+### Who is CalibrexHR for?
+Hospitals, schools, hotels, restaurants and offices. Anywhere people work in shifts, and not everyone has a company email address.
+
+### What is CalibrexHR BOS?
+It’s the bigger edition. Everything in CalibrexHR, plus finance, buying, stock, assets, projects and customers, with an AI analyst on top. You can start with HR and grow into it.
+
+### What is CalibrexHR Fleet?
+It shows where each ambulance, school bus or van is, who’s driving, and when it needs a service. It also keeps breath test records, so drivers are safe before a shift.
+
+### Do staff need an email address for CalibrexHR?
+No email needed, and it works on any phone. Staff can use it in English, Bengali or Hindi.
+
+### What does the Calibrex Academy teach?
+There are fifty-three interactive courses, covering AI, newsroom craft, compliance and open-source research. You learn by doing, and the certificate can be checked by anyone with a QR code.
+
+### Can I learn for free at the Calibrex Academy?
+Yes! The OSINT Foundations lessons are free, and so are the first three levels of every Field Mission. If you’re new, start with the Evidence Room. It plays like a detective case.
+
+### What is Calibrex Career?
+It’s a free professional network that comes with the Academy. You make a profile, find or post jobs, and your certificates show up as checked credentials.
+
+### What is Calibrex Atlas?
+It’s a live, three-dimensional map of the world. You can watch conflicts, aircraft and ships as they move, and each one links back to its source.
+
+### Does Calibrex make games?
+It does, for fun! They play right in the browser. There’s one called Safed Sagar, where you fly a MiG-21 over Kargil, as a salute to the Air Force.
+
+## Rashtrix, Raisina Wire and DefNet
+
+### What is Rashtrix?
+Rashtrix is a Bengali news channel and app from Kolkata. There’s live TV, a website, an e-paper, short videos and quick briefs. Bengali comes first, with English and Hindi alongside.
+
+### What does Rashtrix cover?
+Eight desks. Kolkata, West Bengal, India, Bengalis living abroad, the world, entertainment, sport and lifestyle. So it’s the whole day, not just politics.
+
+### Why did you start Rashtrix?
+I felt Bengali viewers were being counted, not heard. So our line became, we don’t count people, we listen to them. Everything at Rashtrix starts from there.
+
+### How is Rashtrix different?
+It was born on the phone, not in a studio. One newsroom feeds the app, the channel and the paper, and it speaks the Bengali people actually speak.
+
+### Is Rashtrix independent?
+Yes. It has no link with any government or political party. We publish what we can stand behind, and when we get something wrong, we correct it openly.
+
+### Does Rashtrix use AI?
+For the wire desk, yes. It drafts short reports by matching published sources, at least two wherever possible. An editor can correct or pull any story at once.
+
+### Where can I watch Rashtrix?
+At rashtrix.live, on YouTube and on Facebook. You can also install the app from the website, and get an alert when big news breaks.
+
+### What is Dainik Rashtrix?
+That’s our Bengali e-paper, with a morning and an evening edition. You turn the pages on your phone, over your cup of tea.
+
+### When did Rashtrix launch?
+We launched on the first of June, 2026. By December it had reached 112.9 million views across Facebook, Instagram and YouTube, as reported by Meta and Google.
+
+### Can I advertise on Rashtrix?
+We’d love to talk. Rashtrix has a very engaged Bengali audience. Send a request through the website, or email me, and tell me who you want to reach.
+
+### What is Raisina Wire?
+It’s an independent Indian publication on geopolitics, national security, diplomacy and markets. Our line is, an Indian perspective on a changing world.
+
+### How did Raisina Wire begin?
+It began as a newsletter on LinkedIn, with original analysis. Then it grew into a full publication, with a live wire, a TV channel and a daily magazine.
+
+### What is inside Raisina Wire?
+A live wire that credits every publisher, our own analysis, live coverage of big events, a market board, a daily magazine and Raisina TV. There’s a reader community too.
+
+### What is Raisina TV?
+It’s our round-the-clock channel for world news and explainers. The anchors are AI voices, and we’re open about that. The editorial decisions are human.
+
+### What is the Raisina Wire Magazine?
+It’s a fresh digital magazine every day, on India and the world. A cover story, the big reads, and pages you can swipe through in ten minutes or so.
+
+### Who is Raisina Wire for?
+People who want the why, not only the what. Think of students, officers, diplomats, business readers, or anyone who looks at a headline and asks, what does this mean for India?
+
+### Is Raisina Wire linked to the government?
+Not at all. The name comes from Raisina Hill, but it’s fully independent. We separate fact from analysis, name our sources, and correct mistakes openly.
+
+### What is DefNet?
+DefNet is short for Defence Network. It’s an Indian defence news network with an international outlook, covering the military, strategy, defence technology and global security.
+
+### What can I find on DefNet?
+Four desks, which are news, world, defence and war. Then there’s live TV, Shorts, quick briefs and a daily magazine. You can read it in English, Bengali or Hindi.
+
+### What is the Defence Network Magazine?
+It’s a daily digital magazine. Every issue has a cover story and the day’s defence news in one place, and you can go back through past issues too.
+
+### How does DefNet check its news?
+Our own stories are written and checked by editors. Shorter wire reports are built from several published sources and clearly marked. If one is wrong, we correct it or take it down.
+
+### What is the difference between DefNet and Raisina Wire?
+Raisina Wire asks what the world means for India. DefNet stays with the military side, the weapons, the forces and the wars. Many people read both!
+
+### How do your three news brands differ?
+Rashtrix is for Bengal, in Bengali. Raisina Wire is for the big picture, geopolitics and markets. DefNet is all defence. Three audiences, one way of working.
+
+### How do you run three news brands at once?
+With one good system and clear jobs. All three run on OnAir, so the machine handles the repeat work, and people keep their time for judgement.
 
 ## Growing a news audience
 

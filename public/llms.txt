@@ -6,11 +6,13 @@
 
 - [Profile](https://ilmazsyed.calibrex.org/about): career, border reporting, credentials and news brands
 - [Work with me](https://ilmazsyed.calibrex.org/work-with-me): what he solves and how to start
-- [Answers](https://ilmazsyed.calibrex.org/answers): over 100 short answers in five topics
+- [Answers](https://ilmazsyed.calibrex.org/answers): over 150 short answers in seven topics
 - [Defence and borders](https://ilmazsyed.calibrex.org/answers/defence): Short, plain answers on the LAC, LoC, Tawang, BrahMos, drones, air defence and the armed forces, from defence journalist Ilmaz Syed.
 - [OSINT and verification](https://ilmazsyed.calibrex.org/answers/osint): How to check a viral video, geolocate a photo, spot a deepfake and start in open-source intelligence, from certified OSINT journalist Ilmaz Syed.
 - [Journalism and television](https://ilmazsyed.calibrex.org/answers/journalism): How to become a journalist, verify news, write for TV, interview and run a newsroom. Short answers from editor Ilmaz Syed.
 - [AI in newsrooms](https://ilmazsyed.calibrex.org/answers/ai-in-newsrooms): Will AI replace journalists? Where should a newsroom start? Short answers from Ilmaz Syed, who builds AI systems for live news brands.
+- [Calibrex and its products](https://ilmazsyed.calibrex.org/answers/calibrex-products): What each Calibrex product does and who it is for: Intelligence Studio, NRCS, OnAir, CalibrexHR, the Academy and Atlas, from founder Ilmaz Syed.
+- [Rashtrix, Raisina Wire and DefNet](https://ilmazsyed.calibrex.org/answers/news-brands): What Rashtrix, Raisina Wire and DefNet cover, how they work and where to watch or read them. Short answers from their editor, Ilmaz Syed.
 - [Growing a news audience](https://ilmazsyed.calibrex.org/answers/audience-growth): Practical answers on growing YouTube and Facebook news pages, building a brand and running a 24×7 channel, from Rashtrix founder Ilmaz Syed.
 - [Bengali profile](https://ilmazsyed.calibrex.org/bn)
 - [Hindi profile](https://ilmazsyed.calibrex.org/hi)
