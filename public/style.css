@@ -1,5 +1,4 @@
 @font-face{font-family:Manrope;src:url(/fonts/Manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
-@font-face{font-family:Newsreader;src:url(/fonts/Newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
 :root{--ink:#0b1526;--ink2:#14233d;--sky:#1f5cc4;--ice:#a9cbff;--snow:#eef3fa;--flag:#f4bb44;--on:#eef3fb;--dim:#b3c1d8;--mute:#4a586e;--ease:cubic-bezier(.2,.7,.2,1);--pad:max(5.5vw,20px)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:var(--ink);font:400 17px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
@@ -110,3 +109,4 @@ a,.steps .k,#lens .next button,.next>a:not(.solid,.quiet),.next>button:not(.soli
 .call:not(.ended) .bars:before,.call:not(.ended) .bars:after{content:"";position:absolute;z-index:2;left:0;right:0;height:0;background:#000}@media(min-width:900px){.call:not(.ended) .bars:before{top:0;height:3.4vh}.call:not(.ended) .bars:after{bottom:0;height:3.4vh}.ctop{padding-top:calc(3.4vh + 16px)}.cbot{padding-bottom:calc(3.4vh + 20px)}}
 @media(max-width:560px){.talk{gap:14px}.big-talk{padding-right:24px}#ccap{font-size:20px}}
 .flat{background:#05070c url(/img/chrome-dim.jpg) center/cover fixed}
+.roles{margin-top:8px}.jd textarea{min-height:76px;font-size:18px}

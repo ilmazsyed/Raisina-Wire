@@ -126,7 +126,7 @@ export default {
 
     // Start the first model; if it is slow or fails, start the second too, and use whichever answers first.
     const run = async (model) => {
-      const out = await env.AI.run(model, { messages, temperature: 0.2, max_tokens: fit ? 520 : 500 });
+      const out = await env.AI.run(model, { messages, temperature: 0.2, max_tokens: fit ? 260 : 400 });
       const answer = String(out?.choices?.[0]?.message?.content ?? out?.response ?? "").trim();
       if (!answer) throw new Error("empty answer");
       return answer;
@@ -134,7 +134,7 @@ export default {
     try {
       let settled = false;
       const first = run(MODELS[0]).then((a) => { settled = true; return a; });
-      const late = new Promise((go) => { const t = setTimeout(go, fit ? 4000 : 900); first.catch(() => { clearTimeout(t); go(); }); });
+      const late = new Promise((go) => { const t = setTimeout(go, fit ? 700 : 600); first.catch(() => { clearTimeout(t); go(); }); });
       const second = late.then(() => settled ? new Promise(() => {}) : run(MODELS[1]));
       const answer = await Promise.any([first, second]);
       if (key) ctx.waitUntil(caches.default.put(key, new Response(answer, { headers: { "cache-control": "max-age=86400" } })));

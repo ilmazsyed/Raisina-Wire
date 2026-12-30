@@ -92,9 +92,9 @@ new IntersectionObserver(([e]) => $("fab").classList.toggle("off", e.isIntersect
 /* Fit check */
 $("jd").addEventListener("submit", async (e) => {
   e.preventDefault(); const v = $("brief").value.trim(), m = $("jdmsg"), o = $("jdout"), b = e.submitter || e.target.querySelector("[type=submit]");
-  if (v.length < 40) { m.textContent = "Paste a little more of the brief first."; $("brief").focus(); return; }
-  if (b.disabled) return; b.disabled = true; m.textContent = "Comparing with his record"; o.hidden = true;
-  try { const t = await getAnswer({ mode: "fit", text: v }); o.hidden = false; render(o, t); m.textContent = "Done. Check it against the PDF before you decide."; }
+  if (v.length < 2) { m.textContent = "Type a role first, even just a job title."; $("brief").focus(); return; }
+  if (b.disabled) return; b.disabled = true; m.textContent = "One moment"; o.hidden = true;
+  try { const t = await getAnswer({ mode: "fit", text: v }); o.hidden = false; render(o, t); m.textContent = ""; }
   catch (x) { m.textContent = x instanceof TypeError ? "The connection dropped. Try again." : x.message; }
   b.disabled = false;
 });
@@ -134,3 +134,5 @@ else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").re
 
 /* Talk to me: loaded only when someone starts a conversation */
 all("[data-call]").forEach((b) => b.addEventListener("click", async () => { hush(); if (chat.open) chat.close(); $("call").showModal(); try { (await import("/call.js")).start(); } catch { $("cstate").textContent = "The conversation could not load. Check your connection."; } }));
+all("[data-role]").forEach((b) => b.addEventListener("click", () => { $("brief").value = b.dataset.role; $("jd").requestSubmit(); }));
+$("brief").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("jd").requestSubmit(); } });
