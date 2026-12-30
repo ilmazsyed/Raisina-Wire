@@ -1,11 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { ASK, FIT } from "./facts.js";
 
-// Tried in order; the second answers if the first is unavailable. The first is the fastest good one.
-const MODELS = [
-  ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", {}],
-  ["@cf/mistralai/mistral-small-3.1-24b-instruct", {}],
-];
+// The first is the usual one; the second is the backup when it is slow or down.
+const MODELS = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/mistralai/mistral-small-3.1-24b-instruct"];
 const HEAD = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const say = (message, status) => Response.json({ message }, { status, headers: { "cache-control": "no-store" } });
 
@@ -65,16 +62,23 @@ export default {
     if (gate === "slow") return say("That was a lot of questions in a minute. Give it a moment and ask again.", 429);
     if (gate === "full") return say("The live answers have reached today's limit. The PDF has the full record, or email ilmazsyed@gmail.com.", 429);
 
-    for (const [model, opts] of MODELS) {
-      try {
-        const out = await env.AI.run(model, { messages, temperature: 0.2, max_tokens: fit ? 520 : 500, ...opts });
-        const answer = String(out?.choices?.[0]?.message?.content ?? out?.response ?? "").trim();
-        if (!answer) throw new Error("empty answer");
-        if (key) ctx.waitUntil(caches.default.put(key, new Response(answer, { headers: { "cache-control": "max-age=86400" } })));
-        return new Response(answer, { headers: HEAD });
-      } catch (e) {
-        console.error("ask failed", model, e?.message);
-      }
+    // Start the first model; if it is slow or fails, start the second too, and use whichever answers first.
+    const run = async (model) => {
+      const out = await env.AI.run(model, { messages, temperature: 0.2, max_tokens: fit ? 520 : 500 });
+      const answer = String(out?.choices?.[0]?.message?.content ?? out?.response ?? "").trim();
+      if (!answer) throw new Error("empty answer");
+      return answer;
+    };
+    try {
+      let settled = false;
+      const first = run(MODELS[0]).then((a) => { settled = true; return a; });
+      const late = new Promise((go) => { const t = setTimeout(go, fit ? 5000 : 1500); first.catch(() => { clearTimeout(t); go(); }); });
+      const second = late.then(() => settled ? new Promise(() => {}) : run(MODELS[1]));
+      const answer = await Promise.any([first, second]);
+      if (key) ctx.waitUntil(caches.default.put(key, new Response(answer, { headers: { "cache-control": "max-age=86400" } })));
+      return new Response(answer, { headers: HEAD });
+    } catch (e) {
+      console.error("ask failed", e?.errors?.map((x) => x?.message) || e?.message);
     }
     return say("Live answers are not working right now. The PDF has the full record, or email ilmazsyed@gmail.com.", 503);
   },
