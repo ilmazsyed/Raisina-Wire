@@ -28,7 +28,7 @@ export const PROOF = {
   border: "Defence journalist since 2011, with reporting from the LAC at Tawang and the Myanmar border",
   conflict: "Has covered the insurgency in Nagaland and counter-terror operations in Kashmir",
   osint: "Certified OSINT journalist, Basel Institute on Governance, Switzerland",
-  ncc: "NCC cadet from 2006 to 2009, and Best Army Cadet for West Bengal and Sikkim",
+  ncc: "Commanded the West Bengal and Sikkim NCC contingent at the 2009 Republic Day Parade, and was named Best Army Cadet",
   analysis: "Thirteen signed defence and strategy analyses in Raisina Wire, January to March 2026",
   views: "Rashtrix reached 112.9 million views from June to December 2026, as reported by Meta and Google",
   engagement: "0.97% Facebook engagement, against 0.030% for the next best of six Bengali pages (Rival IQ, July 2026)",

@@ -983,5 +983,20 @@
 {
 "id": "f-right",
 "text": "Well, let me put it this way."
+},
+{
+"id": "ncc-parade",
+"text": "In 2009 I commanded the West Bengal and Sikkim contingent of the NCC at the Republic Day Parade in New Delhi.",
+"for": "Republic Day Parade, New Delhi, Rajpath, contingent commander"
+},
+{
+"id": "ncc-rank",
+"text": "I was a Senior Under Officer in Alpha Company, 20 Bengal Battalion NCC. In 2008 I led our contingent at the National Integration Camp in Srinagar, and in 2009 the Republic Day Parade contingent in New Delhi.",
+"for": "his NCC rank, battalion, NCC leadership, camps, Srinagar camp"
+},
+{
+"id": "ncc-ssb",
+"text": "In 2009 I did the Service Selection Board Orientation Course at the Officers Training Academy in Kamptee.",
+"for": "SSB, officer selection training, OTA Kamptee"
 }
 ]
