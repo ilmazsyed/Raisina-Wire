@@ -1,0 +1,25 @@
+# Tells Bing, Yandex and the other IndexNow search engines (which also feed several AI assistants) that pages changed.
+name: Portfolio search ping
+on:
+  push:
+    branches: [portfolio]
+    paths: ["public/sitemap.xml"]
+permissions: { contents: read }
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sleep 150   # wait for the new version to be live
+          curl -s -o /dev/null -w "home %{http_code}\n" https://ilmazsyed.calibrex.org/
+          for b in Googlebot/2.1 bingbot/2.0 GPTBot/1.2 OAI-SearchBot/1.0 ClaudeBot/1.0 PerplexityBot/1.0; do for p in / /about /answers/defence /robots.txt /sitemap.xml /llms.txt; do curl -s -o /dev/null -A "Mozilla/5.0 (compatible; $b)" -w "$b $p %{http_code} %{content_type} %{time_total}s\n" https://ilmazsyed.calibrex.org$p; done; done
+          curl -s -o /dev/null -w "missing page %{http_code}\n" https://ilmazsyed.calibrex.org/nothing-here
+          curl -s -o /dev/null -w "share image %{http_code} %{size_download}\n" https://ilmazsyed.calibrex.org/img/share-v5.jpg
+          python3 - <<'P' > body.json
+          import re, json
+          u = re.findall(r"<loc>(https://ilmazsyed[^<]+)</loc>", open("public/sitemap.xml").read())
+          print(json.dumps({"host": "ilmazsyed.calibrex.org", "key": "7c1f0a3e9b5d4c2e8a6f1b3d5e7092ac", "keyLocation": "https://ilmazsyed.calibrex.org/7c1f0a3e9b5d4c2e8a6f1b3d5e7092ac.txt", "urlList": u}))
+          P
+          cat body.json; curl -s -X POST https://api.indexnow.org/indexnow -H "content-type: application/json; charset=utf-8" --data @body.json -w "\nIndexNow %{http_code}\n"

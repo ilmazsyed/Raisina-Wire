@@ -1,0 +1,25 @@
+# Ilmaz Syed
+
+> Ilmaz Syed is a defence journalist, newsroom leader and AI product builder in Kolkata, India. He is Founder and Editor-in-Chief of Rashtrix, founder of Calibrex and Raisina Wire, and editor of DefNet. He takes on freelance, consulting and project work, and is open to full-time if the fit is right. Contact: ilmazsyed@gmail.com
+
+## Pages
+
+- [Profile](https://ilmazsyed.calibrex.org/about): career, border reporting, credentials and news brands
+- [Work with me](https://ilmazsyed.calibrex.org/work-with-me): what he solves and how to start
+- [Answers](https://ilmazsyed.calibrex.org/answers): over 100 short answers in five topics
+- [Defence and borders](https://ilmazsyed.calibrex.org/answers/defence): Short, plain answers on the LAC, LoC, Tawang, BrahMos, drones, air defence and the armed forces, from defence journalist Ilmaz Syed.
+- [OSINT and verification](https://ilmazsyed.calibrex.org/answers/osint): How to check a viral video, geolocate a photo, spot a deepfake and start in open-source intelligence, from certified OSINT journalist Ilmaz Syed.
+- [Journalism and television](https://ilmazsyed.calibrex.org/answers/journalism): How to become a journalist, verify news, write for TV, interview and run a newsroom. Short answers from editor Ilmaz Syed.
+- [AI in newsrooms](https://ilmazsyed.calibrex.org/answers/ai-in-newsrooms): Will AI replace journalists? Where should a newsroom start? Short answers from Ilmaz Syed, who builds AI systems for live news brands.
+- [Growing a news audience](https://ilmazsyed.calibrex.org/answers/audience-growth): Practical answers on growing YouTube and Facebook news pages, building a brand and running a 24×7 channel, from Rashtrix founder Ilmaz Syed.
+- [Bengali profile](https://ilmazsyed.calibrex.org/bn)
+- [Hindi profile](https://ilmazsyed.calibrex.org/hi)
+- [Full record as text](https://ilmazsyed.calibrex.org/llms-full.txt)
+- [Portfolio PDF](https://ilmazsyed.calibrex.org/Ilmaz-Syed-Portfolio.pdf)
+
+## His work elsewhere
+
+- [Rashtrix](https://rashtrix.live/): Bengali-first news channel
+- [Raisina Wire](https://raisinawire.com/author/ilmaz-syed): signed analysis
+- [DefNet](https://defnet.calibrex.org/): defence news and daily magazine
+- [Calibrex](https://calibrex.org/): AI products

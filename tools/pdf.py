@@ -6,7 +6,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(); g=b.new_page(viewport={'width':1600,'height':900}); g.goto('http://localhost:8787/deck',wait_until='networkidle'); g.evaluate('document.fonts.ready')
     g.pdf(path=P+'Ilmaz-Syed-Portfolio.pdf',width='1600px',height='900px',print_background=True,tagged=True,outline=True)
     g.add_style_tag(content='#ctl{display:none!important}.play{--z:1!important}.s{transition:none!important}'); g.evaluate("document.documentElement.style.setProperty('--z',1)"); g.screenshot(path='/tmp/share.png'); b.close()
-i=Image.open('/tmp/share.png').convert('RGB'); i.crop((0,30,1600,870)).resize((1200,630),Image.LANCZOS).save(P+'img/share.jpg',quality=88)
+i=Image.open('/tmp/share.png').convert('RGB'); pass
 Image.open(P+'img/avatar.webp').crop((0,0,360,360)).resize((180,180),Image.LANCZOS).save(P+'img/icon.png')
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import RectangleObject

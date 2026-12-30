@@ -1,4 +1,5 @@
 // The illusions. Each chapter has one, driven by scrolling, and each is only "true" from one place.
+import { dust } from "/dust.js";
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, x) => a + (b - a) * x, soft = (x) => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 const seed = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 const $ = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)];
@@ -135,7 +136,7 @@ export function scenes(rest) {
     if (gap > 25 && gap < 400) { if (++heavy > 45 && q > .55) { q *= .85; heavy = 0; } } else if (heavy > 0) heavy -= .5;   // fewer pixels before fewer frames
     look.x += (look.tx - look.x) * ez(.07); look.y += (look.ty - look.y) * ez(.07); for (const j of jobs) j(now);
   }, go = (f) => { try { f(); } catch (e) { console.warn(e); } };
-  go(() => zoom($("#field"), Z)); go(() => stairs($("#stairs"), $("#ai .climb"))); go(() => lights($("#lights"), $("#news .count"))); go(() => ring($("#onair")));
+  go(() => { if (!dust($("#field"), { state: Z, touch, look, through, near, ez, jobs, step: () => dt, q: () => q })) zoom($("#field"), Z); }); go(() => stairs($("#stairs"), $("#ai .climb"))); go(() => lights($("#lights"), $("#news .count"))); go(() => ring($("#onair")));
   const bar = $(".top"), pale = all(".light"), solid = [...pale, $("#news .count")], field = $("#field"); let was = null;
   jobs.push(() => {
     const on = pale.some((e) => { const b = e.getBoundingClientRect(); return b.top < 40 && b.bottom > innerHeight * .75; }); if (on !== was) bar.classList.toggle("ink", (was = on));

@@ -9,3 +9,10 @@
   Cache-Control: public, max-age=3600
 /img/*
   Cache-Control: public, max-age=600, stale-while-revalidate=86400
+/check.js
+  X-Robots-Tag: noindex
+/deck
+  X-Robots-Tag: noindex
+/llms*.txt
+  X-Robots-Tag: noindex
+  Access-Control-Allow-Origin: *
