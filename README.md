@@ -92,6 +92,15 @@ Build brief and phases: `rashtrix/BRIEF.md`. Built so far: **Phase 1** (the Beng
   the L. **Break in now**: full-screen BREAKING NEWS with an original music sting made in the browser
   (nothing licensed). **News Update** every N videos (headline sets by desk), which becomes the
   **Bulletin** at the top of the hour.
+- **3D look** (`src/tv3d.js`, three.js, loaded only when needed): every jacket piece is a slab with
+  a glossy face, a bevel and a visible edge, and turns in in 3D (the time block folds down, the name
+  strap rises with its red block turning like a cube, the tickers fold up, the logo plate sways);
+  the jacket is updated in place, so nothing replays its entrance when the clock changes. Behind
+  every full-screen graphic runs a live 3D set (a floor of light to the horizon, a wireframe globe,
+  rings, beams, dust, a slow camera move) laid over the graphic's backdrop and under its words.
+  The titles are extruded and sway. Stingers alternate between turning 3D blinds and the logo band
+  wipe, and breaking news comes in behind the blinds. The light player (phones) keeps the flat
+  look; control-room monitors get the set at half size and the flat transitions.
 - **Vertical:** Shorts carry their own jacket, so our graphics sit in its safe zones: a headline flash
   over the left of the portrait strip, LIVE in the video's corner, the ticker at the bottom. Items the
   app makes (News Update, breaking) get an **app-drawn jacket** in the same positions as the Shorts
