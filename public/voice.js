@@ -25,7 +25,7 @@ export const context = () => ctx;
 /* Lines wait on the phone compressed, and only the few in use are unpacked, to keep memory low */
 const packed = new Map();
 function fetched(id) {
-  if (!packed.has(id)) { const get = (n) => fetch(`/voice/${id}.mp3`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { if (n) return new Promise((r) => setTimeout(r, 250)).then(() => get(n - 1)); throw e; }); const p = get(3); p.catch(() => packed.delete(id)); packed.set(id, p); }
+  if (!packed.has(id)) { const get = (n) => fetch(`/voice/${id}.mp3?v=2`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch((e) => { if (n) return new Promise((r) => setTimeout(r, 250)).then(() => get(n - 1)); throw e; }); const p = get(3); p.catch(() => packed.delete(id)); packed.set(id, p); }
   return packed.get(id);
 }
 export function load(id) {

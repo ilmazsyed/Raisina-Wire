@@ -59,7 +59,7 @@
 },
 {
 "id": "call-hello",
-"text": "Hello, I’m Ilmaz. Well, the AI version of me. We have five minutes together, so ask me anything about my work."
+"text": "Hello, I’m Ilmaz Syed. Well, the AI version of me. We have five minutes together, so ask me anything about my work."
 },
 {
 "id": "hi",
@@ -231,11 +231,7 @@
 },
 {
 "id": "awards",
-"text": "My record here lists one honour: Best Army Cadet for West Bengal and Sikkim, in 2009. It doesn’t list any journalism awards."
-},
-{
-"id": "gaps",
-"text": "That’s a fair question. My record here doesn’t show team sizes, budgets, or a programming background. Those are worth asking me about by email."
+"text": "Best Army Cadet for West Bengal and Sikkim, in 2009."
 },
 {
 "id": "why",

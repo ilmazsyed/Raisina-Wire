@@ -52,7 +52,7 @@ NEWS BRANDS AND AUDIENCE
 - ON AIR 24x7 under his leadership: Rashtrix TV, Raisina TV and DefNet TV, each streaming live news around the clock and publishing Shorts. Rashtrix and DefNet also run live Shorts channels. Raisina TV uses AI anchors.
 - Brand work: Rashtrix positioning ("We don't count people, we listen to them") and the 2026 Break the Box campaign; a data-led advertiser pitch deck; benchmarks across 12 Bengali news pages, reviewed against Indian advertising, consumer and trade mark rules.
 
-AWARDS AND HONOURS: Best Army Cadet, West Bengal and Sikkim Directorate, NCC, 2009. Chosen as NCC delegate to Vietnam, 2009. No journalism awards are listed on this site.
+AWARDS AND HONOURS: Best Army Cadet, West Bengal and Sikkim Directorate, NCC, 2009. Chosen as NCC delegate to Vietnam, 2009. These are the honours listed here; if asked about others, name these with pride and suggest emailing him. Never invent an award.
 
 OTHER: Has made independent films, including Hitler Upside Down (2019).
 `.trim();

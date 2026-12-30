@@ -12,3 +12,4 @@ The personal site of Ilmaz Syed. This branch (`portfolio`) is separate from `mai
 - `tools/`: `node tools/serve.mjs` previews on port 8787; `python3 tools/pdf.py` then rebuilds the PDF and share image
 
 Do not add photos with soldiers' faces or name tags visible.
+- His own recorded words: "Hello", "Ilmaz Syed", "Rashtrix" and "Calibrex" in the lines `hello`, `hi`, `call-hello`, `intro`, `summary`, `products` and `achievement` are cut from a recording he keeps private. Do not re-record those lines with `voice/make.py`, and never add that recording to this public repository.
