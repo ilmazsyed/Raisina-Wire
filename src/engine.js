@@ -992,14 +992,37 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       if (src.kind === "hls") playHls(v, src.url, st.ctl?.delay || 0).then(x => { extra = x; v.play().catch(() => {}); }).catch(() => {});
       if (src.kind === "whep") playWhep(v, src.url).then(x => { extra = x; }).catch(() => {});
       if (src.kind === "guest") {
-        const known = st.room?.guests?.[src.id]?.sessionId ? st.room.guests[src.id] : src.sessionId ? src : null;
-        // Rundown items know only the guest's id: ask for their tracks (or VDO.Ninja link).
-        const look = known ? Promise.resolve(known) : fetch(`/api/rtc/guest/${encodeURIComponent(src.id)}?${new URLSearchParams(auth)}`).then(r => r.ok ? r.json() : null);
-        look.then(g => {
-          if (!g || !st.alive || !el.isConnected) return;
-          if (g.vdo && !g.sessionId) { el.querySelector("video").outerHTML = `<iframe src="${esc(g.vdo)}" allow="autoplay; fullscreen" title=""></iframe>`; return; }
-          if (g.sessionId) pullGuest(v, g, auth).then(x => { extra = x; }).catch(() => {});
-        }).catch(() => {});
+        // A dropped connection is made again at once (well inside the ten seconds after which a
+        // stopped source would bring up the standby slate), with the guest's latest tracks.
+        let tries = 0, dropped = false;
+        const again = () => { dropped = true; if (st.alive && el.isConnected) setTimeout(connectG, Math.min(4000, 500 + 700 * tries++)); };
+        const connectG = () => {
+          if (!st.alive || (dropped && !el.isConnected)) return;
+          // (after a drop a guest has sent again on a new connection: ask the server for it; the
+          // recording studio's own programme is put on air again by the studio with its new one)
+          const fresh = dropped && !String(src.id).startsWith("studio-");
+          const known = fresh ? null : st.room?.guests?.[src.id]?.sessionId ? st.room.guests[src.id] : src.sessionId ? src : null;
+          // Rundown items know only the guest's id: ask for their tracks (or VDO.Ninja link).
+          const look = known ? Promise.resolve(known) : fetch(`/api/rtc/guest/${encodeURIComponent(src.id)}?${new URLSearchParams(auth)}`).then(r => r.ok ? r.json() : null);
+          look.then(g => {
+            if (!g || !st.alive || !el.isConnected) return g ? null : again();
+            if (g.vdo && !g.sessionId) { el.querySelector("video").outerHTML = `<iframe src="${esc(g.vdo)}" allow="autoplay; fullscreen" title=""></iframe>`; return; }
+            if (g.sessionId) pullGuest(v, g, auth).then(pc => {
+              if (!st.alive || !el.isConnected) return pc.close();
+              extra = pc; setTimeout(() => { if (extra === pc && pc.connectionState === "connected") tries = 0; }, 5000);
+              let cut = null;
+              pc.addEventListener("connectionstatechange", () => {
+                if (extra !== pc) return;
+                const s = pc.connectionState;
+                const drop = () => { if (extra !== pc) return; extra = null; try { pc.close(); } catch { /* gone */ } again(); };
+                if (s === "failed") drop();
+                else if (s === "disconnected") { clearTimeout(cut); cut = setTimeout(() => { if (["disconnected", "failed"].includes(pc.connectionState)) drop(); }, 3000); }
+                else clearTimeout(cut);
+              });
+            }).catch(again);
+          }).catch(again);
+        };
+        connectG();   // (the box is placed on the page just after this: it is checked once the tracks are known)
       }
       if (src.kind === "clip" && src.out) v.addEventListener("timeupdate", () => { if (v.currentTime >= src.out) v.pause(); });
       slot.destroy = () => { clearInterval(clipWd); try { extra?.destroy?.(); extra?.close?.(); } catch { /* none */ } v.pause(); v.removeAttribute("src"); v.srcObject = null; };

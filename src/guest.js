@@ -7,7 +7,7 @@ import "./control.css";
 import "./tv.css";
 import { initUiLang, langSwitch } from "./uilang.js";
 import { lang } from "./i18n.js";
-import { publish, pull, netStats } from "./rtc.js";
+import { publish, pull, netStats, watch, keepAwake } from "./rtc.js";
 import { mountTV } from "./engine.js";
 
 const $ = s => document.querySelector(s);
@@ -94,17 +94,31 @@ async function studio() {
     const v = $("#pgv"); if (v) { v.muted = !e.target.checked; v.play().catch(() => {}); return; }
     if (e.target.checked) G.ret?.unmute(); else { G.ret?.destroy(); G.ret = mountTV($("#ret"), { channel: G.info.room.channel, mode: "app", guestToken: t, muted: true }); }
   };
-  $("#leave").onclick = () => { if (confirm("Leave the studio?")) { G.stream?.getTracks().forEach(x => x.stop()); G.pub?.pc.close(); G.ws?.close(); main.innerHTML = `<div class="cr-denied"><h2>Thank you</h2><p>You have left the studio.</p></div>`; } };
+  G.awake = keepAwake();
+  $("#leave").onclick = () => { if (confirm("Leave the studio?")) { G.left = true; G.awake?.(); G.stream?.getTracks().forEach(x => x.stop()); G.pub?.pc.close(); G.ws?.close(); main.innerHTML = `<div class="cr-denied"><h2>Thank you</h2><p>You have left the studio.</p></div>`; } };
   $("#mic").onclick = () => setMic(!micOn());
   $("#reply").onsubmit = e => { e.preventDefault(); const v = e.target.text.value.trim(); if (!v || G.ws?.readyState !== 1) return; G.ws.send(JSON.stringify({ type: "reply", text: v })); addMsg(`You: ${v}`); e.target.reset(); };
   if (G.mode !== "vdo") {
     $("#me").srcObject = G.stream; meter();
-    try {
-      G.pub = await publish(G.stream, { t }, G.info.guest.id.slice(0, 8));
-      await fetch("/api/studio/guest/tracks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t, sessionId: G.pub.sessionId, tracks: G.pub.tracks }) });
-    } catch (e) { say(`Could not send your video: ${e.message}`, true); }
+    sendMe();
   } else G.stream?.getTracks().forEach(x => x.stop());   // VDO.Ninja takes the camera itself
   connect(); checks(); setInterval(checks, 10000);
+}
+// The guest's camera and microphone to the media relay. After a network drop it is sent again by
+// itself (every few seconds until it works), and the studio picks the new connection up.
+async function sendMe(tries = 0) {
+  if (G.left) return;
+  try {
+    const pub = await publish(G.stream, { t }, G.info.guest.id.slice(0, 8));
+    if (G.left) return pub.pc.close();
+    G.pub = pub;
+    await fetch("/api/studio/guest/tracks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t, sessionId: pub.sessionId, tracks: pub.tracks }) });
+    if (tries) say("Connected again.");
+    watch(pub.pc, () => { if (G.left || G.pub !== pub) return; try { pub.pc.close(); } catch { /* gone */ } say("The connection dropped. Connecting again…", true); setTimeout(() => sendMe(1), 800); });
+  } catch (e) {
+    if (!tries) say(`Could not send your video: ${e.message}. Trying again…`, true);
+    setTimeout(() => sendMe(tries + 1), Math.min(5000, 1500 * (tries + 1)));
+  }
 }
 const micOn = () => G.stream?.getAudioTracks()[0]?.enabled !== false;
 function setMic(on, byProducer = false) {
@@ -177,7 +191,9 @@ function showProgram(pg) {
   pull([{ sessionId: pg.sessionId, trackName: pg.tracks?.video }, { sessionId: pg.sessionId, trackName: pg.tracks?.audio }], { t }).then(x => {
     const v = $("#pgv"); if (!v || G.progKey !== `${pg.sessionId}:${pg.tracks?.video}`) return x.pc.close();
     G.prog = x; v.srcObject = x.stream; v.muted = !$("#hear")?.checked; v.play().catch(() => {});
-  }).catch(() => {});
+    // (a drop: pulled again from whatever the studio is sending then)
+    watch(x.pc, () => { if (G.prog !== x) return; G.progKey = ""; setTimeout(() => roomChanged(), 800); });
+  }).catch(() => { setTimeout(() => { if (G.progKey === `${pg.sessionId}:${pg.tracks?.video}`) { G.progKey = ""; roomChanged(); } }, 3000); });
 }
 function drawOthers() {
   const box = $("#others"); if (!box) return;

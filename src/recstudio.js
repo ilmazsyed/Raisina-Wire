@@ -11,7 +11,7 @@
 // canvas and the mix are recorded with the browser's recorder, written straight into a file the
 // producer chooses (Chrome or Edge on a computer), so a long recording does not fill the memory.
 import { api, toast, fail, esc, $, $$ } from "./crshell.js";
-import { pull, publish } from "./rtc.js";
+import { pull, publish, watch, keepAwake } from "./rtc.js";
 import { mountSfx, BED_NAMES } from "./recsfx.js";
 import { digits } from "./i18n.js";
 import { GFX, THEMES, SET3D, drawSetFx, drawHead, drawGfx, drawPointers, drawBackground, drawPerson, drawMedia, drawStraps, strapTop } from "./recgfx.js";
@@ -173,7 +173,9 @@ export function mountRecStudio(el) {
         v.srcObject = x.stream; v.play().catch(() => {});
         x.pc.addEventListener("track", () => feed(g.id, x.stream));
         feed(g.id, x.stream);
-      }).catch(() => { delete R.pulls[g.id]; });
+        // (a drop: pulled again at once; the picture holds its last frame meanwhile)
+        watch(x.pc, () => { if (R.pulls[g.id]?.pc !== x.pc) return; try { x.pc.close(); } catch { /* gone */ } delete R.pulls[g.id]; if (R.alive) setTimeout(pullAll, 500); });
+      }).catch(() => { delete R.pulls[g.id]; if (R.alive) setTimeout(pullAll, 3000); });
     }
   }
   function drawPeople() {
@@ -554,13 +556,18 @@ export function mountRecStudio(el) {
       const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...mix.stream.getAudioTracks()]);
       const pub = await publish(stream, {}, "studio", { maxBitrate: 6_000_000 });
       // (a dropped connection is made again by itself)
-      pub.pc.addEventListener("connectionstatechange", () => { if (pub.pc.connectionState === "failed" && R.feed?.pc === pub.pc) { const air = R.air; feedOff(); setTimeout(() => feedOn().then(f => { if (f && air) retake(air, f); }).catch(() => {}), 1000); } });
+      watch(pub.pc, () => { if (R.feed?.pc !== pub.pc) return; const air = R.air; feedOff(); refeed(air); });
       if (!R.alive || R.roomId !== rid) { stream.getVideoTracks().forEach(t => t.stop()); pub.pc.close(); return null; }
       R.feed = { ...pub, stream, roomId: rid };
       await api(`${roomPath(rid)}/program`, { method: "POST", body: { track: { sessionId: pub.sessionId, tracks: pub.tracks } } });
       return R.feed;
     })().catch(x => { R.feedP = null; throw x; });
   };
+  // (made again until it works; if the studio was live, the new connection goes on air)
+  const refeed = (air, tries = 0) => setTimeout(() => {
+    if (!R.alive) return;
+    feedOn().then(f => { if (f && air && R.air === air) retake(air, f).catch(() => {}); if (!f && air) refeed(air, tries + 1); }).catch(() => refeed(air, tries + 1));
+  }, Math.min(5000, 800 + 1000 * tries));
   const feedOff = () => {
     const f = R.feed; R.feed = null; R.feedP = null; if (!f) return;
     f.stream.getVideoTracks().forEach(t => t.stop()); try { f.pc.close(); } catch { /* none */ }
@@ -639,6 +646,7 @@ export function mountRecStudio(el) {
       : `The recording is made on this computer (Chrome or Edge), in HD: ${R.shape === "v" ? "1080×1920" : "1920×1080"}, 30 frames a second. Guests' pictures come at the quality their camera and network give (up to 1080p).`;
   };
 
+  R.awake = keepAwake();
   restore(); fill(); note(); pane("vis"); drawItems(); loadRooms().then(connect);
   const poll = setInterval(() => { if (!R.rec) loadRooms(); }, 20000);
   window.addEventListener("beforeunload", R.unload = e => { if (R.rec || R.air) { e.preventDefault(); e.returnValue = ""; } });
@@ -646,6 +654,7 @@ export function mountRecStudio(el) {
     destroy() {
       if (R.rec) { try { R.rec.mr.stop(); } catch { /* none */ } }
       if (R.air) ctlCmd(R.air, "auto").catch(() => {});
+      R.awake?.();
       feedOff(); R.alive = false; sfx.destroy(); G3?.dispose(); G3w?.dispose(); clearInterval(poll); tick.terminate(); R.ws?.close(); [...R.items].forEach(dropItem);
       Object.values(R.pulls).forEach(p => { try { p.pc?.close(); } catch { /* none */ } });
       window.removeEventListener("beforeunload", R.unload); ac.close().catch(() => {});
