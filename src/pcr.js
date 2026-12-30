@@ -365,6 +365,30 @@ async function companionDialog() {
   await draw(); d.showModal(); d.addEventListener("close", () => d.remove());
 }
 
+// Back up, restore or copy a channel's Live inputs and macros. Reuses the staff endpoints; the
+// running order, graphics and what is on air are never touched.
+async function channelSetupDialog() {
+  const d = document.createElement("dialog"); document.body.append(d);
+  const other = ch === "h" ? "v" : "h", otherName = other === "v" ? "Rashtrix Shorts" : "Rashtrix TV";
+  d.innerHTML = `<div class="stack"><h3>Channel setup — back up, restore, copy</h3>
+    <p class="muted">This channel's Live inputs and macros. Export a backup, restore one, or copy them to ${otherName}. The running order, graphics and what is on air are not touched.</p>
+    <div class="row"><button class="btn" id="suExport" type="button">⬇ Export backup (.json)</button><button class="btn" id="suImport" type="button">⬆ Restore from a backup…</button></div>
+    <div class="row"><button class="btn" id="suCopy" type="button">Copy inputs + macros to ${otherName}</button></div>
+    <input type="file" id="suFile" accept="application/json" hidden>
+    <div class="row"><button class="btn" id="suClose" type="button">Close</button></div></div>`;
+  d.showModal(); d.addEventListener("close", () => d.remove());
+  const gather = async c => ({ app: "rashtrix", kind: "channel-setup", channel: c, savedAt: new Date().toISOString(), inputs: (await api(`/api/admin/inputs/${c}`)).inputs || [], macros: ((await api("/api/admin/macros")).macros || []).filter(m => m.channel === c) });
+  $("#suExport", d).onclick = async () => { try { const data = await gather(ch); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); a.download = `rashtrix-${ch}-setup-${data.savedAt.slice(0, 10)}.json`; a.click(); toast("Backup downloaded."); } catch (e) { fail(e); } };
+  $("#suImport", d).onclick = () => $("#suFile", d).click();
+  $("#suFile", d).onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const data = JSON.parse(await f.text()); if (data.kind !== "channel-setup") throw new Error("That file is not a channel-setup backup."); await applySetup(ch, data); buildSources(); drawSources(); toast("Restored — inputs replaced, macros added."); d.close(); } catch (err) { fail(err.message || "Could not read that backup."); } };
+  $("#suCopy", d).onclick = async () => { if (!confirm(`Copy this channel's inputs and macros to ${otherName}? Its inputs are replaced; macros are added.`)) return; try { await applySetup(other, await gather(ch)); toast(`Copied to ${otherName}.`); } catch (e) { fail(e); } };
+  $("#suClose", d).onclick = () => d.close();
+}
+async function applySetup(target, data) {
+  if (Array.isArray(data.inputs)) await api(`/api/admin/inputs/${target}`, { method: "PUT", body: { inputs: data.inputs.map(x => ({ kind: x.kind, url: x.url, name: x.name })) } });
+  for (const m of (data.macros || [])) await api("/api/admin/macros", { method: "POST", body: { title: m.title, hotkey: "", channel: target, actions: m.actions || [], sort: m.sort || 0 } }).catch(() => {});
+}
+
 /* ---------- voice control (Web Speech API, Chrome/Edge; the operator's own voice) ---------- */
 const NUMWORD = { one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", won: "1", to: "2", too: "2", for: "4" };
 const normNums = s => s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|won|to|too|for)\b/g, w => NUMWORD[w]);
@@ -435,7 +459,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   const user = await shell(ch === "h" ? "PCR · Rashtrix TV" : "PCR · Rashtrix Shorts");
   if (!user) return;
   $("main").innerHTML = `<div class="pcr ${ch === "v" ? "vert" : ""}"><section>
-    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="camBtn" title="Phone, webcam or PTZ camera over the network">📷 Add camera</button><button class="btn sm" id="voiceBtn" title="Voice commands (Chrome/Edge): take, auto, next, cut, preview camera one…">🎤 Voice</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
+    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="camBtn" title="Phone, webcam or PTZ camera over the network">📷 Add camera</button><button class="btn sm" id="voiceBtn" title="Voice commands (Chrome/Edge): take, auto, next, cut, preview camera one…">🎤 Voice</button><button class="btn sm" id="setupBtn" title="Back up, restore or copy this channel's inputs and macros">⚙ Setup</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
@@ -476,7 +500,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $("#standby").onclick = () => cmd("standby", { on: !S.ctl?.standby?.on });
   // FREEZE holds what is on air on every screen (nothing new starts) until it is released.
   $("#freeze").onclick = () => cmd("freeze", { on: !S.ctl?.freeze?.on });
-  $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog; $("#mvBtn").onclick = openWall; $("#camBtn").onclick = cameraDialog; $("#voiceBtn").onclick = toggleVoice;
+  $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog; $("#mvBtn").onclick = openWall; $("#camBtn").onclick = cameraDialog; $("#voiceBtn").onclick = toggleVoice; $("#setupBtn").onclick = channelSetupDialog;
   $("#srcAdd").onclick = () => addSourceDialog(ch, S.D, () => { buildSources(); drawSources(); }, inputsDialog);
   $("#srcInputs").onclick = inputsDialog;
   $("#srcEdit").onclick = () => { S.edit = !S.edit; drawSources(); };
