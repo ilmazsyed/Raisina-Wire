@@ -112,8 +112,8 @@ const arts = [...all(".steps article")], pics = [...all(".stage img")];
 const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const i = +e.target.dataset.s; arts.forEach((a, n) => a.classList.toggle("on", n === i)); pics.forEach((p, n) => p.classList.toggle("on", n === i)); } }), { rootMargin: "-48% 0px -48% 0px" });
 arts[0].classList.add("on"); arts.forEach((a) => so.observe(a));
 
-/* Career bars on one 2013 to 2027 scale */
-all("#line li").forEach((li) => { const s = el("div", null, "span"), i = el("i"), A = 2013, W = 14; s.setAttribute("aria-hidden", "true"); i.style.left = (li.dataset.a - A) / W * 100 + "%"; i.style.width = (li.dataset.b - li.dataset.a) / W * 100 + "%"; s.append(i); li.append(s); });
+/* Career bars on one 2005 to 2027 scale */
+all("#line li").forEach((li) => { const s = el("div", null, "span"), i = el("i"), A = 2005, W = 22; s.setAttribute("aria-hidden", "true"); i.style.left = (li.dataset.a - A) / W * 100 + "%"; i.style.width = (li.dataset.b - li.dataset.a) / W * 100 + "%"; s.append(i); li.append(s); });
 
 /* Count up once */
 const num = document.querySelector("[data-count]");

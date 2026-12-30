@@ -2,7 +2,7 @@
 export const FACTS = `
 NAME: Ilmaz Syed. Based in Kolkata, India. Works in English, Hindi and Bengali.
 NAME IN OTHER SCRIPTS: Bengali ইলমাজ সৈয়দ. Hindi इल्माज़ सैयद.
-SUMMARY: Defence journalist, newsroom leader and AI product builder. In newsrooms since 2013.
+SUMMARY: Defence journalist, newsroom leader and AI product builder. More than 15 years in newsrooms; first worked as a cub reporter in 2005.
 CONTACT: ilmazsyed@gmail.com. LinkedIn linkedin.com/in/ilmaz-syed. X @syedilmaz.
 WELCOMES CONTACT ABOUT: editorial leadership, defence and OSINT work, AI and newsroom projects, product demos and partnerships.
 
@@ -19,7 +19,9 @@ CAREER
 - August 2023 to July 2025: Assistant Editor, NKTV.
 - May 2013 to May 2023: Senior News Producer and Anchor, TV18 Broadcast (News18 Bangla). Presented Jai Jawan, a series on the Indian Army, and a 30-minute live primetime ground debate.
 - April 2014 to June 2016: Channel and Brand Promotion, Star.
-- Also worked with: ETV News Bangla, NewsX, News Time, The Statesman.
+- 2010 to 2012: Zee Akash Bangla.
+- 2005 to 2008: Cub reporter, The Statesman Voices.
+- Also worked with: ETV News Bangla, NewsX, News Time.
 - Education: Journalism, St. Xavier's College, Kolkata.
 
 DEFENCE, CONFLICT AND OSINT
