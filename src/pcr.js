@@ -299,7 +299,7 @@ async function cameraDialog() {
       <div class="row"><input id="camName" class="full" placeholder="Name on the grid (e.g. Studio Cam 1, PTZ left, Reporter Howrah)"><button class="btn green" id="camMake" type="button">Make camera link</button></div>
       <div id="camNew">${made ? `<div class="stack" style="margin:8px 0;padding:10px;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.14)"><b>Link ready — open it in the browser of the device with the camera:</b><input readonly value="${esc(made)}" onclick="this.select()"><div class="row"><button class="btn sm" id="camCopy" type="button">Copy</button><button class="btn sm" id="camOpen" type="button">Open here</button></div></div>` : ""}</div>
       <h4>Cameras on ${ch === "v" ? "Rashtrix Shorts" : "Rashtrix TV"}</h4>
-      <div class="clips-list">${cams.length ? cams.map(c => `<div class="clip"><span data-no-tr>${esc(c.name)}${c.live ? ` <span class="tag green">live</span>` : ` <span class="muted">${esc(c.state)}</span>`}</span><span class="row"><button class="btn sm" data-copy="${esc(c.link)}">Copy link</button><button class="btn sm" data-open="${esc(c.link)}">Open</button><button class="btn sm red" data-del="${c.id}">Remove</button></span></div>`).join("") : `<p class="muted">None yet. Make one above.</p>`}</div>
+      <div class="clips-list">${cams.length ? cams.map(c => `<div class="clip"><span data-no-tr>${esc(c.name)}${c.live ? ` <span class="tag green">live</span>` : ` <span class="muted">${esc(c.state)}</span>`}</span><span class="row">${c.live && c.ptz ? `<button class="btn sm" data-ptz="${c.id}" title="Pan, tilt, zoom">PTZ</button>` : ""}<button class="btn sm" data-copy="${esc(c.link)}">Copy link</button><button class="btn sm" data-open="${esc(c.link)}">Open</button><button class="btn sm red" data-del="${c.id}">Remove</button></span></div>`).join("") : `<p class="muted">None yet. Make one above.</p>`}</div>
       <div class="row"><button class="btn" id="camClose" type="button">Close</button></div></div>`;
     $("#camMake", d).onclick = async () => {
       try { made = (await api(`/api/admin/studio/camera`, { method: "POST", body: { channel: ch, name: $("#camName", d).value.trim() } })).link; await draw(); toast("Camera link ready — open it on the camera's device."); } catch (e) { fail(e); }
@@ -308,9 +308,28 @@ async function cameraDialog() {
     $$("[data-copy]", d).forEach(b => b.onclick = () => navigator.clipboard?.writeText(b.dataset.copy).then(() => toast("Copied."), () => {}));
     $$("[data-open]", d).forEach(b => b.onclick = () => window.open(b.dataset.open, "_blank"));
     $$("[data-del]", d).forEach(b => b.onclick = async () => { try { await api(`/api/admin/studio/camera/${b.dataset.del}`, { method: "DELETE" }); if (made) made = null; await draw(); } catch (e) { fail(e); } });
+    $$("[data-ptz]", d).forEach(b => b.onclick = () => cameraPtzPanel(cams.find(c => c.id === b.dataset.ptz)));
     $("#camClose", d).onclick = () => d.close();
   };
   await draw(); d.showModal(); d.addEventListener("close", () => d.remove());
+}
+// Pan / tilt / zoom a camera from the gallery. The camera polls and applies it (src/camera.js).
+function cameraPtzPanel(cam) {
+  if (!cam?.ptz) return;
+  const d = document.createElement("dialog"); document.body.append(d);
+  const keys = ["pan", "tilt", "zoom"].filter(k => cam.ptz[k]);
+  const cur = {};
+  d.innerHTML = `<div class="stack"><h3>PTZ — <span data-no-tr>${esc(cam.name)}</span></h3><p class="muted">Pan, tilt and zoom the camera live; it follows within about a second.</p>
+    ${keys.map(k => { const c = cam.ptz[k]; return `<label class="win-row"><b style="width:64px">${k[0].toUpperCase() + k.slice(1)}</b><input type="range" data-p="${k}" min="${c.min}" max="${c.max}" step="${c.step || 1}" value="${k === "zoom" ? c.min : Math.round((c.min + c.max) / 2)}" style="flex:1"></label>`; }).join("")}
+    <div class="row"><button class="btn" id="ptzCenter" type="button">Center</button><button class="btn" id="ptzPClose" type="button">Close</button></div></div>`;
+  d.showModal(); d.addEventListener("close", () => d.remove());
+  let tmr = 0;
+  const read = () => $$("[data-p]", d).forEach(r => cur[r.dataset.p] = Number(r.value));
+  const send = () => { clearTimeout(tmr); tmr = setTimeout(() => api(`/api/admin/studio/camera/${cam.id}/ptz`, { method: "POST", body: cur }).catch(() => {}), 140); };
+  $$("[data-p]", d).forEach(r => r.oninput = () => { read(); send(); });
+  read();
+  $("#ptzCenter", d).onclick = () => { $$("[data-p]", d).forEach(r => r.value = r.dataset.p === "zoom" ? r.min : Math.round((Number(r.min) + Number(r.max)) / 2)); read(); send(); };
+  $("#ptzPClose", d).onclick = () => d.close();
 }
 function drawMacros() {
   $(".macros").innerHTML = S.macros.filter(m => m.channel === ch).map(m => `<button class="btn sm" data-macro="${m.id}" title="${esc(m.actions.map(a => a.cmd).join(" → "))}">${esc(m.title)}${m.hotkey ? ` <kbd>${esc(m.hotkey)}</kbd>` : ""}</button>`).join("") + `<button class="btn sm" id="macroNew">+ Macro</button>`;
