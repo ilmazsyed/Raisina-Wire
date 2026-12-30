@@ -338,6 +338,9 @@ export class TvControl {
       case "remove": delete room.guests[b.guestId]; this.toGuest(b.guestId, { type: "removed" }); break;
       // The producer's talkback microphone (a Realtime track); only the guest named in talkback hears it.
       case "talkback.track": room.talkbackTrack = b.track && b.track.sessionId ? { sessionId: String(b.track.sessionId).slice(0, 80), trackName: String(b.track.trackName || "").slice(0, 80) } : null; this.broadcast({ type: "room", state: room }, ["guest"]); break;
+      // The recording studio's finished picture and sound (a Realtime video and audio track), which
+      // the room's guests watch instead of the channel, and which the channel can put on air.
+      case "program.track": { const t = b.track; room.program = t && t.sessionId ? { sessionId: String(t.sessionId).slice(0, 80), tracks: { video: String(t.tracks?.video || "").slice(0, 80), audio: String(t.tracks?.audio || "").slice(0, 80) } } : null; break; }
       default: throw new Error("Unknown studio command.");
     }
     await this.ctx.storage.put("state", this.state);

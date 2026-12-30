@@ -81,14 +81,19 @@ async function studio() {
     <div id="cd" class="countdown" hidden></div>
     <div class="grid2" style="align-items:start"><div class="stack"><h3 style="margin:0">You</h3>${G.mode === "vdo" ? `<iframe id="vdo" src="${esc(G.vdo)}" allow="camera; microphone; autoplay; fullscreen; display-capture" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000"></iframe>` : `<video id="me" autoplay playsinline muted style="width:100%;background:#000;border-radius:10px;transform:scaleX(-1);aspect-ratio:16/9;object-fit:cover"></video><div class="bar" id="lvl"><i></i></div>`}
         <div class="row"><button class="btn" id="mic">🎤 Microphone on</button><button class="btn" id="leave">Leave</button></div><div id="checks" class="muted" style="font-size:13px"></div></div>
-      <div class="stack"><h3 style="margin:0">On air now <small class="muted">(return feed)</small></h3><div id="ret" data-no-tr></div><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="hear"> Hear the programme (only with headphones)</label></div></div>
+      <div class="stack"><h3 style="margin:0" id="retH">On air now <small class="muted">(return feed)</small></h3><div id="ret" data-no-tr></div><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="hear"> Hear the programme (only with headphones)</label></div></div>
     ${G.mode === "vdo" ? "" : `<h3 style="margin:0">With you in the studio</h3><div id="others" class="grid3"></div>`}
     <div class="panel"><h2>Messages from the producer</h2><div id="msgs" class="stack" style="max-height:30vh;overflow:auto"></div><form id="reply" class="row"><input name="text" placeholder="Reply to the producer" style="flex:1" data-no-tr><button class="btn">Send</button></form></div>
     <audio id="talk" autoplay></audio></div>`;
   $("#ls").append(langSwitch(false));
   // Return feed: what is on air (muted unless the guest asks).
-  G.ret = mountTV($("#ret"), { channel: G.info.room.channel, mode: "app", guestToken: t, muted: true });
-  $("#hear").onchange = e => { if (e.target.checked) { if (!G.headphones && !confirm("Are you wearing headphones? Without them everyone hears an echo.")) { e.target.checked = false; return; } G.ret.unmute(); } else { G.ret.destroy(); G.ret = mountTV($("#ret"), { channel: G.info.room.channel, mode: "app", guestToken: t, muted: true }); } };
+  // (a recording-studio room shows the studio's own programme instead: see showProgram)
+  if (!G.room.program?.sessionId) G.ret = mountTV($("#ret"), { channel: G.info.room.channel, mode: "app", guestToken: t, muted: true });
+  $("#hear").onchange = e => {
+    if (e.target.checked && !G.headphones && !confirm("Are you wearing headphones? Without them everyone hears an echo.")) { e.target.checked = false; return; }
+    const v = $("#pgv"); if (v) { v.muted = !e.target.checked; v.play().catch(() => {}); return; }
+    if (e.target.checked) G.ret?.unmute(); else { G.ret?.destroy(); G.ret = mountTV($("#ret"), { channel: G.info.room.channel, mode: "app", guestToken: t, muted: true }); }
+  };
   $("#leave").onclick = () => { if (confirm("Leave the studio?")) { G.stream?.getTracks().forEach(x => x.stop()); G.pub?.pc.close(); G.ws?.close(); main.innerHTML = `<div class="cr-denied"><h2>Thank you</h2><p>You have left the studio.</p></div>`; } };
   $("#mic").onclick = () => setMic(!micOn());
   $("#reply").onsubmit = e => { e.preventDefault(); const v = e.target.text.value.trim(); if (!v || G.ws?.readyState !== 1) return; G.ws.send(JSON.stringify({ type: "reply", text: v })); addMsg(`You: ${v}`); e.target.reset(); };
@@ -146,10 +151,30 @@ async function roomChanged() {
     for (const id of Object.keys(G.pulls)) if (!others.some(([x]) => x === id)) { G.pulls[id].pc?.close(); delete G.pulls[id]; }
     drawOthers();
   }
+  // A recording-studio room: the studio's own programme, in place of the channel.
+  const pg = G.room.program, pk = pg?.sessionId ? `${pg.sessionId}:${pg.tracks?.video}` : "";
+  if (pk !== (G.progKey || "")) { G.progKey = pk; showProgram(pg); }
   // Private talkback: only the guest the producer is talking to hears it.
   const tb = G.room.talkbackTrack, mine = G.room.talkback === G.info.guest.id;
   if (tb && mine && G.talk?.key !== tb.trackName) { G.talk?.pc?.close(); G.talk = { key: tb.trackName }; pull([tb], { t }).then(x => { G.talk = { ...x, key: tb.trackName }; $("#talk").srcObject = x.stream; $("#talk").play().catch(() => {}); say("The producer is talking to you (talkback).", false); }).catch(() => {}); }
   if (!mine && G.talk) { G.talk.pc?.close(); G.talk = null; $("#talk").srcObject = null; }
+}
+function showProgram(pg) {
+  const box = $("#ret"), head = $("#retH"); if (!box) return;
+  try { G.prog?.pc?.close(); } catch { /* none */ }
+  G.prog = null;
+  if (!pg?.sessionId) {   // back to the channel
+    if (head) head.innerHTML = `On air now <small class="muted">(return feed)</small>`;
+    if (!G.ret) { box.innerHTML = ""; G.ret = mountTV(box, { channel: G.info.room.channel, mode: "app", guestToken: t, muted: !$("#hear")?.checked }); }
+    return;
+  }
+  G.ret?.destroy(); G.ret = null;
+  if (head) head.innerHTML = `The studio's programme <small class="muted">(what is recorded or on air)</small>`;
+  box.innerHTML = `<video id="pgv" autoplay playsinline muted style="width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;object-fit:contain"></video>`;
+  pull([{ sessionId: pg.sessionId, trackName: pg.tracks?.video }, { sessionId: pg.sessionId, trackName: pg.tracks?.audio }], { t }).then(x => {
+    const v = $("#pgv"); if (!v || G.progKey !== `${pg.sessionId}:${pg.tracks?.video}`) return x.pc.close();
+    G.prog = x; v.srcObject = x.stream; v.muted = !$("#hear")?.checked; v.play().catch(() => {});
+  }).catch(() => {});
 }
 function drawOthers() {
   const box = $("#others"); if (!box) return;

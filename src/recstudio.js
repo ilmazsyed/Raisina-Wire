@@ -11,7 +11,7 @@
 // canvas and the mix are recorded with the browser's recorder, written straight into a file the
 // producer chooses (Chrome or Edge on a computer), so a long recording does not fill the memory.
 import { api, toast, fail, esc, $, $$ } from "./crshell.js";
-import { pull } from "./rtc.js";
+import { pull, publish } from "./rtc.js";
 import { mountSfx, BED_NAMES } from "./recsfx.js";
 import { digits } from "./i18n.js";
 import { GFX, THEMES, SET3D, drawSetFx, drawHead, drawGfx, drawPointers, drawBackground, drawPerson, drawMedia, drawStraps, strapTop } from "./recgfx.js";
@@ -56,7 +56,7 @@ export function mountRecStudio(el) {
   el.innerHTML = `<div class="rs">
     <div class="stack rs-left"><div class="panel rs-main">
       <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">Recording studio</h2>
-        <div class="row"><span id="rsTime" class="tag" data-no-tr>00:00</span><button class="btn" type="button" data-gfx="open" title="The show opener">▶ Opener</button><button class="btn" type="button" data-gfx="wipe" title="The programme wipe">⇄ Wipe</button><button class="btn red" id="rsRec" type="button">● Record</button><button class="btn" id="rsPause" type="button" hidden>Pause</button><button class="btn" id="rsStop" type="button" hidden>■ Stop and save</button></div></div>
+        <div class="row"><span id="rsTime" class="tag" data-no-tr>00:00</span><button class="btn" type="button" data-gfx="open" title="The show opener">▶ Opener</button><button class="btn" type="button" data-gfx="wipe" title="The programme wipe">⇄ Wipe</button><button class="btn" id="rsAir" type="button" title="Put this studio straight on the channel">📡 Go live on air</button><button class="btn red" id="rsAirOff" type="button" hidden>End live</button><button class="btn red" id="rsRec" type="button">● Record</button><button class="btn" id="rsPause" type="button" hidden>Pause</button><button class="btn" id="rsStop" type="button" hidden>■ Stop and save</button></div></div>
       <div class="rs-stage ${R.shape}"><canvas id="rsCv" width="1920" height="1080"></canvas></div>
       <div class="row" style="flex-wrap:wrap;margin-top:8px"><span class="muted">Layout:</span>${Object.entries(LAYOUTS).map(([k, n]) => `<button class="btn sm rs-lay" data-lay="${k}" type="button" title="${n}">${icon(k)}<span>${n}</span></button>`).join("")}
         <label id="rsWinBox" hidden style="font-size:13px">In the window <select id="rsWin">${Object.entries(WINS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
@@ -107,7 +107,9 @@ export function mountRecStudio(el) {
       <div class="panel stack"><h2>Room</h2>
         <div class="row"><select id="rsRoom" style="flex:1"></select></div>
         <form id="rsNew" class="row"><input name="title" placeholder="New room (e.g. সন্ধ্যার বিতর্ক)" required data-no-tr style="flex:1"><button class="btn sm">Make room</button></form>
-        <form id="rsInv" class="row" style="flex-wrap:wrap"><select name="role"><option value="host">Anchor</option><option value="guest">Guest</option></select><input name="name" placeholder="Name" data-no-tr style="flex:1;min-width:110px"><input name="title" placeholder="Title" data-no-tr style="flex:1;min-width:110px"><button class="btn sm green">Invite</button></form>
+        <div class="row" style="flex-wrap:wrap"><button class="btn sm green" type="button" data-inv="host">+ Invite the anchor</button><button class="btn sm green" type="button" data-inv="guest">+ Invite a guest</button></div>
+        <p class="muted" style="font-size:12px;margin:0">Each invitation is a new link for one person. They write their own name and title when they join.</p>
+        <div id="rsLink" class="clip stack" style="flex-direction:column;align-items:stretch" hidden></div>
         <div id="rsPeople" class="stack"></div></div>
     </div></div>`;
 
@@ -146,7 +148,7 @@ export function mountRecStudio(el) {
     R.ws?.close(); R.live = {};
     if (!R.roomId || !R.alive) return;
     const ws = R.ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws/room/${R.roomId}`);
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === "room") { R.live = m.state || {}; drawPeople(); pullAll(); } };
+    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === "room") { R.live = m.state || {}; drawPeople(); pullAll(); if (cast().some(g => g.online)) feedOn().catch(() => {}); } };
     ws.onclose = () => { if (R.ws === ws && R.alive) setTimeout(connect, 3000); };
   }
   // The people in the frame: the anchor first, then the guests in the order they were invited.
@@ -181,14 +183,25 @@ export function mountRecStudio(el) {
     box.innerHTML = list.map(g => {
       const p = R.people[g.id] ||= { mute: false, on: true };
       const state = !g.online ? `<span class="tag">Not joined</span>` : R.pulls[g.id]?.stream ? `<span class="tag green">In</span>` : `<span class="tag amber">Joining</span>`;
-      return `<div class="clip rs-p"><div style="flex:1;min-width:0"><b data-no-tr>${esc(g.name || "—")}</b> <small class="muted">${g.role === "host" ? "Anchor" : "Guest"}</small> ${state}<br><small data-no-tr class="muted">${esc(g.title || "")}</small>
-        <div class="row" style="margin-top:4px;flex-wrap:wrap"><label class="chk inl"><input type="checkbox" data-on="${g.id}" ${p.on ? "checked" : ""}> On screen</label><label class="chk inl"><input type="checkbox" data-mute="${g.id}" ${p.mute ? "checked" : ""}> Muted</label><button class="btn sm" type="button" data-solo="${g.id}">Alone</button><button class="btn sm" type="button" data-copy="${esc(g.link || "")}">Copy link</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`রাষ্ট্রিক্স ২৪×৭ নিউজ স্টুডিওর লিংক: ${g.link || ""}\nহেডফোন পরে, ফোনটি স্থির রেখে যোগ দিন।`)}">WhatsApp</a></div></div></div>`;
+      return `<div class="clip rs-p"><div style="flex:1;min-width:0"><b data-no-tr>${esc(g.name || (g.role === "host" ? "Anchor" : "Guest"))}</b> <small class="muted">${g.role === "host" ? "Anchor" : "Guest"}</small> ${state}<br><small data-no-tr class="muted">${esc(g.title || "")}</small>
+        <div class="row" style="margin-top:4px;flex-wrap:wrap"><label class="chk inl"><input type="checkbox" data-on="${g.id}" ${p.on ? "checked" : ""}> On screen</label><label class="chk inl"><input type="checkbox" data-mute="${g.id}" ${p.mute ? "checked" : ""}> Muted</label><button class="btn sm" type="button" data-solo="${g.id}">Alone</button><button class="btn sm red" type="button" data-rm="${g.id}" title="Take them out; their link stops working">Remove</button><button class="btn sm" type="button" data-copy="${esc(g.link || "")}">Copy link</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`রাষ্ট্রিক্স ২৪×৭ নিউজ স্টুডিওর লিংক: ${g.link || ""}\nহেডফোন পরে, ফোনটি স্থির রেখে যোগ দিন।`)}">WhatsApp</a></div></div></div>`;
     }).join("") || `<p class="muted">Invite the anchor (as Anchor) and up to four guests. Each gets a link for their phone or computer.</p>`;
+    const stale = list.filter(g => !g.online);
+    if (stale.length) box.insertAdjacentHTML("beforeend", `<button class="btn sm" type="button" id="rsRmStale">Remove all who are not in the room (${digits(String(stale.length))})</button>`);
+    $("#rsRmStale", box)?.addEventListener("click", async () => {
+      if (!confirm("Remove everyone who is not in the room now? Their links stop working.")) return;
+      await Promise.all(stale.map(g => api(`${roomPath(R.roomId)}/guests/${g.id}/cmd`, { method: "POST", body: { cmd: "remove" } }).then(() => drop(g.id)).catch(() => {})));
+      await loadRooms(); toast("Removed.");
+    });
     if ((r?.guests.filter(g => g.state !== "left").length || 0) > MAX) box.insertAdjacentHTML("beforeend", `<p class="muted">Only the anchor and four guests fit in the frame.</p>`);
     $$("[data-on]", box).forEach(c => c.onchange = () => { R.people[c.dataset.on].on = c.checked; });
     $$("[data-mute]", box).forEach(c => c.onchange = () => { const p = R.people[c.dataset.mute]; p.mute = c.checked; if (p.src) p.src.gain.gain.value = p.mute ? 0 : 1; });
     $$("[data-solo]", box).forEach(b => b.onclick = () => { R.solo = b.dataset.solo; R.layout = "solo"; marks(); });
     people();
+    $$("[data-rm]", box).forEach(b => b.onclick = async () => {
+      const g = cast().find(x => x.id === b.dataset.rm); if (!g || !confirm(`Remove ${g.name || "this person"} from the studio? Their link stops working; to bring them back, send a new invitation.`)) return;
+      try { await api(`${roomPath(R.roomId)}/guests/${g.id}/cmd`, { method: "POST", body: { cmd: "remove" } }); drop(g.id); await loadRooms(); toast("Removed. Their link no longer works."); } catch (x) { fail(x); }
+    });
     $$("[data-copy]", box).forEach(b => b.onclick = () => navigator.clipboard?.writeText(b.dataset.copy).then(() => toast("Link copied.")).catch(() => prompt("The link:", b.dataset.copy)));
   }
 
@@ -501,15 +514,71 @@ export function mountRecStudio(el) {
   $("#rsOv", el).onchange = e => pic(e.target.files[0], i => { R.overlay = i; $("#rsOvOff", el).hidden = false; });
   $("#rsOvOff", el).onclick = () => { R.overlay = null; $("#rsOvOff", el).hidden = true; };
   $("#rsListen", el).onchange = e => { R.listen = e.target.checked; ac.resume(); monitor.gain.value = R.listen ? 1 : 0; };
-  $("#rsRoom", el).onchange = e => { R.roomId = localStorage.recRoom = e.target.value; restore(); fill(); connect(); drawPeople(); pullAll(); };
+  $("#rsRoom", el).onchange = e => { if (R.air) { e.target.value = R.roomId; return toast("End live before changing the room.", true); } feedOff(); R.roomId = localStorage.recRoom = e.target.value; restore(); fill(); connect(); drawPeople(); pullAll(); };
   $("#rsNew", el).onsubmit = async e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
     try { const d = await api("/api/admin/studio/rooms", { method: "POST", body: { title: f.title, channel: "h", mode: "realtime" } }); R.roomId = localStorage.recRoom = d.id; e.target.reset(); restore(); await loadRooms(); fill(); connect(); toast("Room made. Invite the anchor and the guests."); } catch (x) { fail(x); }
   };
-  $("#rsInv", el).onsubmit = async e => {
-    e.preventDefault(); if (!R.roomId) return toast("Make a room first.");
-    const f = Object.fromEntries(new FormData(e.target));
-    try { const d = await api(`${roomPath(R.roomId)}/guests`, { method: "POST", body: f }); e.target.reset(); await navigator.clipboard?.writeText(d.link).catch(() => {}); toast("Invited. The link is copied: send it to them."); await loadRooms(); } catch (x) { fail(x); }
+  // Inviting: one click makes a new link for one person (a room is made if there is none).
+  $$("[data-inv]", el).forEach(b => b.onclick = async () => {
+    const role = b.dataset.inv; b.disabled = true;
+    try {
+      if (!R.roomId) { const d = await api("/api/admin/studio/rooms", { method: "POST", body: { title: `Studio ${new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}`, channel: "h", mode: "realtime" } }); R.roomId = localStorage.recRoom = d.id; restore(); fill(); connect(); }
+      const d = await api(`${roomPath(R.roomId)}/guests`, { method: "POST", body: { role } });
+      const who = role === "host" ? "the anchor" : "the guest", wa = `https://wa.me/?text=${encodeURIComponent(`রাষ্ট্রিক্স স্টুডিওতে যোগ দিতে এই লিঙ্কটি খুলুন: ${d.link}`)}`;
+      const box = $("#rsLink", el); box.hidden = false;
+      box.innerHTML = `<b>Link for ${who}</b><input readonly value="${esc(d.link)}" data-no-tr style="width:100%"><div class="row" style="flex-wrap:wrap"><button class="btn sm green" type="button" data-lk="copy">Copy</button><a class="btn sm" href="${esc(wa)}" target="_blank" rel="noopener">Send on WhatsApp</a><button class="btn sm" type="button" data-lk="close">Done</button></div>`;
+      $("[data-lk=copy]", box).onclick = () => navigator.clipboard?.writeText(d.link).then(() => toast("Link copied.")).catch(() => $("input", box).select());
+      $("[data-lk=close]", box).onclick = () => { box.hidden = true; box.innerHTML = ""; };
+      navigator.clipboard?.writeText(d.link).catch(() => {});
+      await loadRooms();
+    } catch (x) { fail(x); } finally { b.disabled = false; }
+  });
+  // Someone removed: their picture and sound go at once.
+  const drop = id => {
+    try { R.pulls[id]?.pc?.close(); } catch { /* none */ }
+    try { R.people[id]?.src?.node.disconnect(); } catch { /* none */ }
+    delete R.pulls[id]; delete R.vids[id]; delete R.people[id];
+    if (R.solo === id) { R.solo = null; R.layout = "auto"; marks(); }
+  };
+
+  /* ---------- the studio's programme: to the guests, and live on air ---------- */
+  // The finished picture and sound go to the media relay while anyone is in the room: guests
+  // watch the studio's own programme (not the channel), and the channel can put it on air.
+  const feedOn = () => {
+    if (R.feedP) return R.feedP;
+    const r = room(); if (!r || r.effectiveMode === "vdo") return Promise.resolve(null);
+    const rid = R.roomId;
+    return R.feedP = (async () => {
+      ac.resume();
+      const stream = new MediaStream([...cv.captureStream(25).getVideoTracks(), ...mix.stream.getAudioTracks()]);
+      const pub = await publish(stream, {}, "studio");
+      if (!R.alive || R.roomId !== rid) { stream.getVideoTracks().forEach(t => t.stop()); pub.pc.close(); return null; }
+      R.feed = { ...pub, stream, roomId: rid };
+      await api(`${roomPath(rid)}/program`, { method: "POST", body: { track: { sessionId: pub.sessionId, tracks: pub.tracks } } });
+      return R.feed;
+    })().catch(x => { R.feedP = null; throw x; });
+  };
+  const feedOff = () => {
+    const f = R.feed; R.feed = null; R.feedP = null; if (!f) return;
+    f.stream.getVideoTracks().forEach(t => t.stop()); try { f.pc.close(); } catch { /* none */ }
+    api(`${roomPath(f.roomId)}/program`, { method: "POST", body: { track: null } }).catch(() => {});
+  };
+  const ctlCmd = (ch, cmd, args = {}) => api(`/api/ctl/${ch}/cmd`, { method: "POST", body: { cmd, args } });
+  const airBtns = () => { $("#rsAir", el).hidden = !!R.air; $("#rsAirOff", el).hidden = !R.air; $("#rsAirOff", el).textContent = R.air ? `End live (${R.air === "v" ? "vertical" : "main"} channel)` : "End live"; };
+  $("#rsAir", el).onclick = async () => {
+    const ch = R.shape === "v" ? "v" : "h";
+    if (!R.roomId) return toast("Make a room and invite the anchor first.", true);
+    if (!confirm(`Put this studio live on the ${ch === "v" ? "vertical" : "main"} channel now? It replaces what is on air until you press "End live". The channel's own logo and ticker step aside: the studio's are used.`)) return;
+    try {
+      const f = await feedOn(); if (!f) return toast("This room cannot go on air: it needs Cloudflare Realtime (set in the Live studio).", true);
+      await ctlCmd(ch, "take", { scene: { layout: "full", sources: [{ kind: "guest", id: `studio-${f.roomId}`, sessionId: f.sessionId, tracks: f.tracks }], label: R.prog || showLabel() || "Recording studio", audio: 0, clean: true } });
+      R.air = ch; airBtns(); tellRoom("onair"); toast("Live on air.");
+    } catch (x) { fail(x); }
+  };
+  $("#rsAirOff", el).onclick = async () => {
+    const ch = R.air; if (!ch) return;
+    try { await ctlCmd(ch, "auto"); R.air = null; airBtns(); tellRoom("ready"); toast("Off air: the channel is back on its rundown."); } catch (x) { fail(x); }
   };
 
   /* ---------- recording into a file on this computer ---------- */
@@ -569,14 +638,15 @@ export function mountRecStudio(el) {
 
   restore(); fill(); note(); pane("vis"); drawItems(); loadRooms().then(connect);
   const poll = setInterval(() => { if (!R.rec) loadRooms(); }, 20000);
-  window.addEventListener("beforeunload", R.unload = e => { if (R.rec) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", R.unload = e => { if (R.rec || R.air) { e.preventDefault(); e.returnValue = ""; } });
   return {
     destroy() {
       if (R.rec) { try { R.rec.mr.stop(); } catch { /* none */ } }
-      R.alive = false; sfx.destroy(); G3?.dispose(); G3w?.dispose(); clearInterval(poll); tick.terminate(); R.ws?.close(); [...R.items].forEach(dropItem);
+      if (R.air) ctlCmd(R.air, "auto").catch(() => {});
+      feedOff(); R.alive = false; sfx.destroy(); G3?.dispose(); G3w?.dispose(); clearInterval(poll); tick.terminate(); R.ws?.close(); [...R.items].forEach(dropItem);
       Object.values(R.pulls).forEach(p => { try { p.pc?.close(); } catch { /* none */ } });
       window.removeEventListener("beforeunload", R.unload); ac.close().catch(() => {});
     },
-    recording: () => !!R.rec,
+    recording: () => !!R.rec || !!R.air,
   };
 }

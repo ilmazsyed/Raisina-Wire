@@ -289,6 +289,15 @@ straight into the bulletin at :00 and :30. Like the bulletin, it never cuts into
   secret never reaches a browser). Without its keys, or when a room is set to it, rooms use
   **VDO.Ninja** (free, no account). Last resort: put the guest on a Google Meet call and capture the
   window in OBS/vMix.
+- **Recording studio** (OnAir console → Recording studio): **+ Invite the anchor** / **+ Invite a
+  guest** makes a new link for one person in one click (copy it or send it on WhatsApp; they write
+  their own name and title). **Remove** takes a person out at once and ends their link: they need a
+  new invitation to come back (*Remove all who are not in the room* clears old invitations). While
+  anyone is in the room, the studio sends its finished picture and sound through Cloudflare Realtime,
+  and its guests watch that (not the channel) as their return feed. **Go live on air** puts the studio
+  straight on the main channel (the vertical one for a vertical studio) as a clean scene: the
+  channel's own logo, ticker and straps step aside, as the studio draws its own. **End live** hands
+  back to the rundown or the running order; keep the studio's window open while it is live.
 - **Studio stream for the app:** OBS sends the programme to a media server (MediaMTX) on an Oracle
   Cloud Always Free VM; set its HLS or WHEP address in control room → TV channels → *App live stream*,
   and the app plays it during live-studio segments instead of connecting each viewer to each guest.

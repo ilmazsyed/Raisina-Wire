@@ -834,6 +834,8 @@ export default {
   "None yet.": "এখনও নেই।",
   "Not a scientific survey. One vote per device a day.": "এটি বৈজ্ঞানিক সমীক্ষা নয়। একটি ডিভাইস থেকে দিনে একটি ভোট।",
   "On air": "সম্প্রচারে",
+  "The studio's programme": "স্টুডিওর অনুষ্ঠান",
+  "(what is recorded or on air)": "(যা রেকর্ড বা সম্প্রচার হচ্ছে)",
   "On air now": "এখন সম্প্রচারে",
   "One big, two small": "একটি বড়, দু’টি ছোট",
   "Only": "শুধু",

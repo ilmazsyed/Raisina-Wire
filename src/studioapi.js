@@ -198,6 +198,7 @@ export async function handleStudio(request, env, url, { json, err, currentUser, 
       if (act === "strap" && m === "POST") return json(await control(env, room.channel, "lower", { name: g.name, title: g.title }, user.display_name || user.email));
       if (!act && m === "DELETE") { await roomCmd(env, id, { cmd: "remove", guestId: gid }).catch(() => {}); await env.DB.prepare("DELETE FROM studio_guests WHERE id=?").bind(gid).run(); return ok(); }
     }
+    if (sub === "program" && m === "POST") return json(await roomCmd(env, id, { cmd: "program.track", track: b.track || null }));
     if (sub === "talkback" && m === "POST") return json(await roomCmd(env, id, { cmd: "talkback.track", track: b.track || null }));
     if (sub === "countdown" && m === "POST") return json(await roomCmd(env, id, { cmd: "countdown", guestId: "*", seconds: b.seconds }));
   }
