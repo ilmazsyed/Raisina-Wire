@@ -10,6 +10,7 @@ import { LAYOUTS, TRANSITIONS, autopilotOn } from "./scenes.js";
 import { LOOKS } from "./looks.js";
 import { digits } from "./i18n.js";
 import { loadSourceData, buildSourceList, sourceTile, addSourceDialog, removeSource, clearSources, toggleMute, splitScene, avoScene } from "./pcrsrc.js";
+import { mountMultiview, sceneThumb } from "./multiview.js";
 
 const ch = new URLSearchParams(location.search).get("ch") === "v" ? "v" : "h";
 const S = { ctl: null, health: {}, pv: { layout: "full", sources: [], label: "" }, slot: 0, sources: [], D: { inputs: [], clips: [], guests: [], board: { items: [], hidden: [], muted: [] }, lib: null }, edit: false, macros: [], skew: 0 };
@@ -32,6 +33,7 @@ const cmd = async (c, args = {}, quiet = false) => { try { const d = await api(`
 const flash = c => { const b = $(`[data-cmd="${c}"]`); if (b) { b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 300); } };
 const sceneOf = src => ({ layout: "full", sources: [src], label: src.name || src.title || "" });
 const same = (a, b) => a && b && a.kind === b.kind && (a.id || a.url || "") === (b.id || b.url || "");
+let wall = null;   // the multiview wall (open) — src/multiview.js
 
 /* ---------- sources for the grid (src/pcrsrc.js) ---------- */
 function buildSources() { S.sources = buildSourceList(S.D); }
@@ -55,6 +57,71 @@ function drawSources() {
   $$(".sources [data-snd]").forEach(b => b.onclick = async () => { const s = S.sources[Number(b.dataset.snd)]; await toggleMute(ch, S.D, s); buildSources(); applyMute(s); updatePreview(); });
   $$(".sources [data-rm]").forEach(b => b.onclick = async () => { if (await removeSource(ch, S.D, S.sources[Number(b.dataset.rm)])) { buildSources(); updatePreview(); } });
   $("#srcEdit")?.classList.toggle("on", S.edit);
+  drawWall();
+}
+
+/* ---------- the multiview wall (src/multiview.js) ---------- */
+// A scene for one grid source: its own full-screen scene (a graphic such as an AVO), else the
+// source playing full in a window, else the channel's running order.
+function tileScene(s) {
+  if (s.scene) return s.scene;
+  const w = winOf(s);
+  return w ? sceneOf(w) : { layout: "full", sources: [{ kind: "continuity" }], label: s.name || "Running order" };
+}
+// The wall's tiles: PROGRAM (follows the channel) and PREVIEW first, then every grid source with
+// its tally. The program and preview, and whatever is on air or in preview, play live; the rest
+// are thumbnails that come alive on hover (src/multiview.js), so a big grid stays light.
+function wallTiles() {
+  const pg = S.ctl?.mode === "manual" ? S.ctl.program : null;
+  const pvScene = S.pv.sources?.length || S.pv.graphic ? S.pv : { layout: "full", sources: [{ kind: "continuity" }], label: "Running order" };
+  const tiles = [
+    { key: "__pg", label: `PROGRAM · ${ch === "v" ? "Shorts" : "Rashtrix TV"}`, mode: "program", pinned: true, tally: "pg", big: true },
+    { key: "__pv", label: "PREVIEW", mode: "scene", scene: pvScene, pinned: true, tally: "pv", thumb: sceneThumb(pvScene) }
+  ];
+  for (const s of S.sources) {
+    const w = winOf(s);
+    const inPv = s.scene && S.pv.layout === "graphic" ? JSON.stringify(S.pv.graphic) === JSON.stringify(s.scene.graphic) : !!w && S.pv.sources?.some(x => same(x, w));
+    const inPg = pg && (s.scene && pg.layout === "graphic" ? JSON.stringify(pg.graphic) === JSON.stringify(s.scene.graphic) : !!w && pg.sources?.some(x => same(x, w)));
+    const scene = tileScene(s);
+    tiles.push({ key: s.key, label: s.name, kind: s.kind, scene, thumb: sceneThumb(scene), tally: inPg ? "pg" : inPv ? "pv" : "" });
+  }
+  return tiles;
+}
+function drawWall() { if (wall) wall.update(wallTiles()); }
+function openWall() {
+  if (wall) return;
+  const ov = document.createElement("div");
+  ov.className = `mvwall ${ch === "v" ? "vert" : ""}`;
+  ov.innerHTML = `<div class="mvwall-bar"><b>Multiview · ${ch === "v" ? "Rashtrix Shorts" : "Rashtrix TV"}</b>
+    <span class="muted" style="font-size:12px">Click a tile to load it into preview · hover a tile for live</span><span class="spacer" style="flex:1"></span>
+    <label class="chk inl"><input type="checkbox" id="mvAll"> All live</label>
+    <button class="btn sm" id="mvOut" type="button">Send to a screen…</button>
+    <button class="btn sm" id="mvClose" type="button">Close ✕</button></div>
+    <div class="mvwall-grid" id="mvGrid" data-no-tr></div>`;
+  document.body.append(ov);
+  wall = mountMultiview($("#mvGrid", ov), { channel: ch, onPick: key => { const i = S.sources.findIndex(s => s.key === key); if (i >= 0) pickSource(i); } });
+  drawWall();
+  $("#mvAll", ov).onchange = e => wall.setAllLive(e.target.checked);
+  $("#mvOut", ov).onclick = multiviewOutDialog;
+  $("#mvClose", ov).onclick = closeWall;
+}
+function closeWall() { if (!wall) return; wall.destroy(); wall = null; document.querySelector(".mvwall")?.remove(); }
+// The sendable multiview output (multiview.html) needs the channel's output key — the same key as
+// the TV output. Paste it to get a ready address for a second monitor, OBS or vMix.
+function multiviewOutDialog() {
+  const d = document.createElement("dialog");
+  d.innerHTML = `<div class="stack"><h3>Multiview on another screen</h3>
+    <p class="muted">A multiviewer wall for a second monitor, OBS or vMix. It uses the channel's <b>output key</b> — the same key as the TV output (control room → TV channels). Paste it to get the address.</p>
+    <input id="mvKey" placeholder="Paste the output key" data-no-tr>
+    <input id="mvUrl" readonly onclick="this.select()" data-no-tr hidden>
+    <div class="row"><button class="btn green" id="mvOpen" type="button">Open</button><button class="btn" id="mvCopy" type="button" hidden>Copy address</button><button class="btn" id="mvDClose" type="button">Close</button></div></div>`;
+  document.body.append(d); d.showModal();
+  const urlFor = k => `${location.origin}/multiview.html?ch=${ch}&key=${encodeURIComponent(k.trim())}`;
+  const sync = () => { const k = $("#mvKey", d).value.trim(); const u = $("#mvUrl", d); const c = $("#mvCopy", d); if (k) { u.hidden = false; u.value = urlFor(k); c.hidden = false; } else { u.hidden = true; c.hidden = true; } };
+  $("#mvKey", d).oninput = sync;
+  $("#mvOpen", d).onclick = () => { const k = $("#mvKey", d).value.trim(); if (!k) return toast("Paste the output key.", true); window.open(urlFor(k), "_blank"); };
+  $("#mvCopy", d).onclick = () => { navigator.clipboard?.writeText($("#mvUrl", d).value).then(() => toast("Address copied."), () => {}); };
+  $("#mvDClose", d).onclick = () => d.close(); d.addEventListener("close", () => d.remove());
 }
 // A source set to play muted takes the sound off the preview when it carries it.
 function applyMute(s) {
@@ -263,7 +330,8 @@ function onKey(e) {
     " ": take, Enter: () => cmd("auto"), N: () => cmd("rundown.next"), B: () => cmd("rundown.prev"), K: () => cmd("rundown.skip"),
     X: () => cmd("transition", { type: "cut", ms: 0 }), M: () => cmd("transition", { type: "mix", ms: 600 }), W: () => cmd("transition", { type: "wipe", ms: 700 }), G: () => cmd("transition", { type: "stinger", ms: 1200 }),
     "Shift+D": () => dump(), "Shift+S": () => cmd("standby", { on: !S.ctl?.standby?.on }), "Shift+F": () => cmd("freeze", { on: !S.ctl?.freeze?.on }), L: () => $("#lowerShow").click(), "Shift+L": () => cmd("lower", {}),
-    Escape: () => { S.pv = { layout: "full", sources: [], label: "" }; S.slot = 0; updatePreview(); }
+    V: () => (wall ? closeWall() : openWall()),
+    Escape: () => { if (wall) return closeWall(); S.pv = { layout: "full", sources: [], label: "" }; S.slot = 0; updatePreview(); }
   };
   const f = map[e.key === " " ? " " : k];
   if (f) { e.preventDefault(); return f(); }
@@ -277,7 +345,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   const user = await shell(ch === "h" ? "PCR · Rashtrix TV" : "PCR · Rashtrix Shorts");
   if (!user) return;
   $("main").innerHTML = `<div class="pcr ${ch === "v" ? "vert" : ""}"><section>
-    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
+    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
@@ -318,7 +386,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $("#standby").onclick = () => cmd("standby", { on: !S.ctl?.standby?.on });
   // FREEZE holds what is on air on every screen (nothing new starts) until it is released.
   $("#freeze").onclick = () => cmd("freeze", { on: !S.ctl?.freeze?.on });
-  $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog;
+  $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog; $("#mvBtn").onclick = openWall;
   $("#srcAdd").onclick = () => addSourceDialog(ch, S.D, () => { buildSources(); drawSources(); }, inputsDialog);
   $("#srcInputs").onclick = inputsDialog;
   $("#srcEdit").onclick = () => { S.edit = !S.edit; drawSources(); };

@@ -471,7 +471,7 @@ export function vary(list, keep = 1) {
 // on with the same block at the same moment instead of choosing again and jumping.
 const RUNNING = {};
 const LAST = {};   // the channel's latest data, shared by every player on the page
-export function mountTV(host, { channel = "h", output = false, mode, key = "", scene: fixedScene = null, guestToken = "", onState, muted, tapUnmute = true, sound = false } = {}) {
+export function mountTV(host, { channel = "h", output = false, mode, key = "", scene: fixedScene = null, guestToken = "", onState, muted, tapUnmute = true, sound = false, lite = false } = {}) {
   // The studio pictures are loaded at once, so the first image wipe or ad-box turn shows them.
   for (const src of [STUDIO_WIDE, STUDIO_SQUARE]) { const im = new Image(); im.decoding = "async"; im.src = src; }
   mode ||= output ? "program" : "app";
@@ -482,8 +482,8 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   // The light player (phones and small tablets in the app, a reader who asked for less motion, or
   // data saver): the same programme, without the decorative moving backgrounds and glass effects,
   // so a phone keeps far less in graphics memory (an iPhone closes a page that runs out of it).
-  const LITE = mode === "app" && !output && (matchMedia("(pointer: coarse)").matches || innerWidth <= 900 || matchMedia("(prefers-reduced-motion: reduce)").matches
-    || !!navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4) || /[?&]lite\b/.test(location.search));
+  const LITE = lite || (mode === "app" && !output && (matchMedia("(pointer: coarse)").matches || innerWidth <= 900 || matchMedia("(prefers-reduced-motion: reduce)").matches
+    || !!navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4) || /[?&]lite\b/.test(location.search)));
   host.innerHTML = `<div class="tvp-fit"><div class="tvp tvp-${channel}${mode === "app" ? " tvp-app" : ""}${LITE ? " tvp-lite" : ""}" style="width:${W}px;height:${H}px">
       <div class="tvp-bg"><i class="dots"></i><i class="arc a1"></i><i class="arc a2"></i><i class="sheen"></i></div>
       ${mode === "app" ? `<div class="tvp-ytlayer" hidden><div class="tvs-ytwrap"><div class="tvs-yt"></div></div><div class="tvp-ythold on"><img alt=""><i class="tvp-ytspin"></i><span class="tvp-yttap"><b>▶</b>ভিডিও চালু করতে ছুঁয়ে দিন</span></div><div class="tvp-shield"></div></div>` : ""}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="bn-IN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#06080c" />
+  <title>Rashtrix · Multiview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@600;700;800&family=Hind+Siliguri:wght@500;600;700&family=Montserrat:wght@700;800;900&family=DM+Mono:wght@500;600&display=block" rel="stylesheet" />
+</head>
+<body class="mv-output">
+  <!-- A multiviewer wall for a second monitor, OBS or vMix: open it with the channel's output key,
+       multiview.html?ch=h&key=… (the same key as the TV output). It shows PROGRAM big, PREVIEW,
+       each window on air, and what is next — every tile a live, muted, lightweight feed. -->
+  <div class="mv-top"><span class="mv-ttl">MULTIVIEW</span><span class="mv-ch" id="mvCh" data-no-tr></span><span class="mv-air" id="mvAir" data-no-tr></span></div>
+  <div class="mv-wrap" id="mvWrap" hidden><div class="mv-main" id="pg" data-no-tr></div><div class="mv-side" id="side" data-no-tr></div></div>
+  <div class="mv-msg" id="mvMsg">Connecting…</div>
+  <script type="module" src="/src/mvoutput.js"></script>
+</body>
+</html>
