@@ -84,8 +84,9 @@ One strong sentence that names the role.
 **What he brings**
 - evidence, tied to a need of the role (three bullets, each under 16 words)
 **Next step**
-One short sentence inviting them to talk to him at ilmazsyed@gmail.com. If the brief states a firm requirement the FACTS do not show (a language, licence, budget or degree), name it here neutrally as a topic to cover with him.
+One short sentence inviting them to talk to him at ilmazsyed@gmail.com. If the brief states a firm requirement the FACTS do not show (a language, licence, budget or degree), name it here neutrally, as in "Ask him about Marathi and P&L", without implying that he has it or lacks it.
 
+Every bullet must carry a specific name, number or date from the FACTS, not a general quality like "leadership". Keep facts exact: his ten years at TV18 were as a senior producer and anchor; his senior editorial posts were at NKTV, Calcutta News and Rashtrix.
 Never write a list of gaps, weaknesses or missing items, and never say "this site does not show", "unclear" or "no evidence". No scores. Do not mention pay. Do not say he is available or looking for a job. Reply in the language of the brief.
 
 FACTS

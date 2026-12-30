@@ -14,7 +14,7 @@ export class Limits extends DurableObject {
     const now = Date.now();
     for (const [k, v] of this.recent) if (now - v[v.length - 1] > 60000) this.recent.delete(k);
     const mine = (this.recent.get(who) || []).filter((t) => now - t < 60000);
-    if (mine.length >= 8) return "slow";
+    if (mine.length >= 16) return "slow";
     const day = new Date(now).toISOString().slice(0, 10);
     const saved = await this.ctx.storage.get("day");
     const n = saved?.day === day ? saved.n : 0;
@@ -133,9 +133,10 @@ export default {
     };
     try {
       let settled = false;
-      const first = run(MODELS[0]).then((a) => { settled = true; return a; });
+      const order = fit ? [MODELS[1], MODELS[0]] : MODELS;   // the second writes the better case
+      const first = run(order[0]).then((a) => { settled = true; return a; });
       const late = new Promise((go) => { const t = setTimeout(go, fit ? 700 : 600); first.catch(() => { clearTimeout(t); go(); }); });
-      const second = late.then(() => settled ? new Promise(() => {}) : run(MODELS[1]));
+      const second = late.then(() => settled ? new Promise(() => {}) : run(order[1]));
       const answer = await Promise.any([first, second]);
       if (key) ctx.waitUntil(caches.default.put(key, new Response(answer, { headers: { "cache-control": "max-age=86400" } })));
       return new Response(answer, { headers: HEAD });

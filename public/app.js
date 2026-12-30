@@ -35,7 +35,14 @@ function render(box, text) {
   }
   box.replaceChildren(...out);
 }
-async function getAnswer(body) {
+/* Answers start being prepared while someone is still typing, so they are often ready on the tap */
+const ready = new Map();
+function getAnswer(body) {
+  const k = JSON.stringify(body); if (!ready.has(k)) { const p = fetchAnswer(body); p.catch(() => ready.delete(k)); ready.set(k, p); if (ready.size > 30) ready.delete(ready.keys().next().value); }
+  return ready.get(k);
+}
+function early(input, make, min) { let t = 0, n = 0; input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { const v = input.value.trim(); if (v.length >= min && n < 6) { n++; getAnswer(make(v)).catch(() => {}); } }, 450); }); }
+async function fetchAnswer(body) {
   const r = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "Live answers are not working right now. Email ilmazsyed@gmail.com.");
   const t = (await r.text()).trim(); if (!t) throw new Error("No answer came back. Try asking again.");
@@ -89,12 +96,13 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) { $("mic").hidden = false; $("mic").addEventListener("click", () => { const r = new SR(); r.lang = "en-IN"; r.interimResults = true; state("Listening", true); r.onresult = (e) => { $("q1").value = [...e.results].map((x) => x[0].transcript).join(""); if (e.results[e.results.length - 1].isFinal) { const v = $("q1").value; $("q1").value = ""; ask(v); } }; r.onerror = () => state("Could not hear that. Type it instead.", false); r.onend = () => { if (!busy && $("state").textContent === "Listening") state("Ready", false); }; try { r.start(); } catch { state("Ready", false); } }); }
 new IntersectionObserver(([e]) => $("fab").classList.toggle("off", e.isIntersecting), { threshold: .35 }).observe(document.querySelector(".hero"));
 
-/* Fit check */
+/* Fit check: suggested roles have written answers, anything else goes to the AI */
+const ROLES = {"Head of AI for a newsroom": "**Why he fits**\nHe has already done this job: he built the AI systems his own newsrooms run on.\n**What he brings**\n- OnAir, his AI publishing and broadcast system, running three live news brands\n- NRCS, tracking every story, edit and approval in the Rashtrix newsroom\n- An editor’s judgement: AI drafts under a written charter, and people decide\n**Next step**\nTalk to him about your newsroom at ilmazsyed@gmail.com.", "Executive editor, TV news": "**Why he fits**\nHe has held the post, and he knows television from the producer’s desk to the anchor’s chair.\n**What he brings**\n- Executive Editor at Calcutta News, across broadcast and digital, July 2025 to May 2026\n- Ten years as senior producer and anchor at News18 Bangla\n- Founder of Rashtrix: 112.9 million views, June to December 2026, as reported by Meta and Google\n**Next step**\nTalk to him about your channel at ilmazsyed@gmail.com.", "Defence and OSINT analyst": "**Why he fits**\nHe has reported from the border and is certified in testing evidence from open sources.\n**What he brings**\n- Field reporting from the LAC at Tawang, the Myanmar border, Nagaland and Kashmir\n- OSINT certification from the Basel Institute on Governance, Switzerland\n- Builder of Intelligence Studio, which watches more than 50 live sources\n**Next step**\nTalk to him about your brief at ilmazsyed@gmail.com.", "Brand and audience growth lead, media": "**Why he fits**\nHe built a news brand from launch to 112.9 million views in seven months.\n**What he brings**\n- 0.97% Facebook engagement against 0.030% for the next best of six Bengali pages (Rival IQ, July 2026)\n- The Rashtrix brand line, the 2026 “Break the Box” campaign and the advertiser pitch\n- Channel and brand promotion at Star, 2014 to 2016\n**Next step**\nTalk to him about your audience at ilmazsyed@gmail.com."};
 $("jd").addEventListener("submit", async (e) => {
   e.preventDefault(); const v = $("brief").value.trim(), m = $("jdmsg"), o = $("jdout"), b = e.submitter || e.target.querySelector("[type=submit]");
   if (v.length < 2) { m.textContent = "Type a role first, even just a job title."; $("brief").focus(); return; }
   if (b.disabled) return; b.disabled = true; m.textContent = "One moment"; o.hidden = true;
-  try { const t = await getAnswer({ mode: "fit", text: v }); o.hidden = false; render(o, t); m.textContent = ""; }
+  try { const t = ROLES[v] || (await getAnswer({ mode: "fit", text: v })); o.hidden = false; render(o, t); m.textContent = ""; }
   catch (x) { m.textContent = x instanceof TypeError ? "The connection dropped. Try again." : x.message; }
   b.disabled = false;
 });
@@ -136,3 +144,5 @@ else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").re
 all("[data-call]").forEach((b) => b.addEventListener("click", async () => { hush(); if (chat.open) chat.close(); $("call").showModal(); try { (await import("/call.js")).start(); } catch { $("cstate").textContent = "The conversation could not load. Check your connection."; } }));
 all("[data-role]").forEach((b) => b.addEventListener("click", () => { $("brief").value = b.dataset.role; $("jd").requestSubmit(); }));
 $("brief").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("jd").requestSubmit(); } });
+early($("brief"), (v) => ({ mode: "fit", text: v }), 8);
+all("[data-ask] input").forEach((i) => early(i, (v) => ({ text: v, history: hist }), 14));
