@@ -40,6 +40,10 @@
     @keyframes cblink{50%{opacity:.25}}
     .c-note{color:#8b97a6;font-size:13px;margin:8px 0}
     iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#000}
+    .c-tally{margin:0 0 10px;padding:14px;border-radius:12px;text-align:center;font:900 22px Montserrat,sans-serif;letter-spacing:2px;background:#222c38;color:#8b97a6;transition:background .15s}
+    .c-tally.air{background:var(--red);color:#fff}
+    .c-tally.pv{background:#19c25a;color:#07331a}
+    body.c-onair{box-shadow:inset 0 0 0 6px var(--red)}
   </style>
 </head>
 <body class="c-body">
@@ -64,7 +68,8 @@
     </section>
 
     <section id="onair" hidden>
-      <div class="c-live">ON AIR TO THE GALLERY</div>
+      <div class="c-tally" id="tally">STANDING BY</div>
+      <div class="c-live">LIVE TO THE GALLERY</div>
       <div class="c-note">Showing as <b id="liveName">Camera</b> on the control-room grid. The director puts it on preview, then air.</div>
       <video id="liveprev" autoplay muted playsinline></video>
       <iframe id="vdo" hidden allow="camera;microphone;autoplay"></iframe>
