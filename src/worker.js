@@ -1,7 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { ASK, FIT } from "./facts.js";
 
-const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+// Tried in order; the second answers if the first is unavailable.
+const MODELS = [
+  ["@cf/openai/gpt-oss-120b", { reasoning_effort: "low", max_tokens: 1400 }],
+  ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", { max_tokens: 600 }],
+];
 const say = (message, status) => Response.json({ message }, { status, headers: { "cache-control": "no-store" } });
 
 // Counts answers: a few a minute per visitor (memory only, never stored) and a total per day.
@@ -75,14 +79,16 @@ export default {
     if (gate === "slow") return say("That was a lot of questions in a minute. Give it a moment and ask again.", 429);
     if (gate === "full") return say("The live answers have reached today's limit. The PDF has the full record, or email ilmazsyed@gmail.com.", 429);
 
-    try {
-      const out = await env.AI.run(MODEL, { messages, stream: true, max_tokens: fit ? 520 : 320, temperature: 0.2 });
-      return new Response(plainText(out), {
-        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
-      });
-    } catch (e) {
-      console.error("ask failed", e?.message);
-      return say("Live answers are not working right now. The PDF has the full record, or email ilmazsyed@gmail.com.", 503);
+    for (const [model, opts] of MODELS) {
+      try {
+        const out = await env.AI.run(model, { messages, stream: true, temperature: 0.2, ...opts });
+        return new Response(plainText(out), {
+          headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+        });
+      } catch (e) {
+        console.error("ask failed", model, e?.message);
+      }
     }
+    return say("Live answers are not working right now. The PDF has the full record, or email ilmazsyed@gmail.com.", 503);
   },
 };
