@@ -8,7 +8,7 @@ vec3 sky(vec3 d3){float y=max(d3.y,0.),dawn=smoothstep(.45,1.,s);
  vec3 c=mix(mix(lo,mid,smoothstep(0.,.20,y)),hi,smoothstep(.12,.75,y));
  float a=max(dot(d3,sun),0.);c+=mix(vec3(.16,.24,.33),vec3(.62,.36,.2),dawn)*(pow(a,22.)*.34+pow(a,220.)*.4);c+=mix(vec3(.80,.90,1.),vec3(1.,.86,.70),dawn)*smoothstep(.99872,.99898,a)*mix(.62,.95,dawn);
  float mist=n2(vec2(atan(d3.x,d3.z)*5.+t*.018,y*24.))*.6+n2(vec2(atan(d3.x,d3.z)*11.-t*.012,y*50.))*.4;c+=lo*mist*exp(-y*15.)*.42;
- vec2 g=floor(vec2(atan(d3.x,d3.z),d3.y)*170.);float st=step(.9972,h1(g))*(.5+.5*sin(t*.8+h1(g+3.)*40.));c+=st*(1.-dawn)*smoothstep(.10,.5,y)*.42;return c;}
+ vec2 sg=vec2(atan(d3.x,d3.z),d3.y)*150.,g=floor(sg);float sl=length(fract(sg)-.5);float st=step(.9965,h1(g))*(smoothstep(.20,.03,sl)+smoothstep(.5,.1,sl)*.18)*(.5+.5*sin(t*.8+h1(g+3.)*40.));c+=st*(1.-dawn)*smoothstep(.10,.5,y)*.42;return c;}
 /* pieces of the circle: each hangs at its own depth, sized to line up from one eye point */
 vec4 arcs(vec3 o,vec3 q,vec3 E,vec3 C,float R,float turn,inout float T){vec4 best=vec4(0.);
  for(int i=0;i<5;i++){float fi=float(i),kk=i==0?.60:i==1?1.55:i==2?.82:i==3?2.05:1.14;vec3 c=E+(C-E)*kk;float tt=(c.z-o.z)/q.z;if(tt<.15||tt>T)continue;vec3 p=o+q*tt;if(p.y<0.)continue;vec2 v=p.xy-c.xy;float rr=R*kk,w=max(.050*kk,tt/(r.y*f)*2.4),l=length(v),e=abs(l-rr)/w;
