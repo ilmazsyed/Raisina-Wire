@@ -21,12 +21,14 @@ function draw() {
   $("main").innerHTML = `<div class="pr sd">
     <aside class="panel"><h2>Rooms</h2>${S.rooms.map(x => `<button class="rd" data-room="${x.id}" ${x.id === S.room ? 'aria-current="true"' : ""} style="display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:8px;color:inherit"><b data-no-tr>${esc(x.title)}</b><small style="display:block;color:var(--mute)">${x.channel === "h" ? "Rashtrix TV" : "Rashtrix Shorts"} · ${x.effectiveMode === "vdo" ? "VDO.Ninja" : "Cloudflare Realtime"} · ${digits(x.guests.length)} guests${x.status === "closed" ? " · closed" : ""}</small></button>`).join("") || `<p class="muted">No rooms yet.</p>`}
       <form id="newRoom" class="stack" style="margin-top:10px"><input name="title" placeholder="Room name (e.g. সন্ধ্যার আলোচনা)" required data-no-tr><div class="grid2"><select name="channel"><option value="h">Rashtrix TV</option><option value="v">Rashtrix Shorts</option></select><select name="mode"><option value="auto">Automatic</option><option value="realtime">Cloudflare Realtime</option><option value="vdo">VDO.Ninja</option></select></div><button class="btn green">+ New room</button></form>
+      <button class="btn sm" id="ledgerBtn" type="button" style="margin-top:8px;width:100%">⚖ Consent &amp; rights ledger</button>
       <p class="muted" style="font-size:12px;margin-top:10px">${S.realtime ? `Cloudflare Realtime is set up${S.turn ? " (with TURN)" : " (no TURN key: some office networks may fail)"}.` : "Cloudflare Realtime is not set up yet, so rooms use VDO.Ninja (free, no account). Add the Realtime keys to switch (README)."} Last resort: put the guest on a Google Meet call and capture the window in OBS.</p></aside>
     <section class="panel">${r ? roomView(r) : `<div class="pr-empty">Make a room, then invite guests.</div>`}</section>
     <aside class="panel stack"><h2>Guest directory</h2><input id="dirQ" placeholder="Search names" data-no-tr><div id="dirList" class="clips-list"></div>
       <form id="dirAdd" class="stack"><input name="name" placeholder="Name" required data-no-tr><input name="title" placeholder="Title" data-no-tr><div class="grid2"><input name="phone" placeholder="Phone (WhatsApp)"><input name="email" placeholder="Email"></div><button class="btn">+ Add to directory</button></form></aside></div>`;
   $$("[data-room]").forEach(b => b.onclick = () => { S.room = b.dataset.room; connect(); draw(); });
   $("#newRoom").onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); try { const d = await api("/api/admin/studio/rooms", { method: "POST", body: f }); S.room = d.id; await load(); connect(); } catch (x) { fail(x); } };
+  $("#ledgerBtn").onclick = consentLedgerDialog;
   $("#dirQ").oninput = e => loadDir(e.target.value);
   $("#dirAdd").onsubmit = async e => { e.preventDefault(); try { await api("/api/admin/studio/directory", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); e.target.reset(); loadDir(); } catch (x) { fail(x); } };
   drawDir();
@@ -113,6 +115,34 @@ function drawDir() {
   L.innerHTML = S.dir.map(g => `<div class="clip"><div><b data-no-tr>${esc(g.name)}</b><br><small data-no-tr>${esc(g.title)}</small><br><small>${g.appearances ? `${digits(g.appearances)} appearances` : "Not on air yet"}${g.phone ? ` · ${esc(g.phone)}` : ""}</small></div><div class="row">${room()?.status === "open" ? `<button class="btn sm" data-inv="${g.id}">Invite</button>` : ""}<button class="btn sm" data-ddel="${g.id}">✕</button></div></div>`).join("") || `<p class="muted">No one yet. Guests are added when they join.</p>`;
   $$("[data-inv]", L).forEach(b => b.onclick = async () => { try { const d = await api(`/api/admin/studio/rooms/${S.room}/guests`, { method: "POST", body: { directoryId: b.dataset.inv } }); await navigator.clipboard?.writeText(d.link).catch(() => {}); toast("Invited. The link is copied."); load(); } catch (x) { fail(x); } });
   $$("[data-ddel]", L).forEach(b => b.onclick = async () => { if (!confirm("Delete this person from the directory?")) return; await api(`/api/admin/studio/directory/${b.dataset.ddel}`, { method: "DELETE" }).catch(fail); loadDir(); });
+}
+
+// The consent & rights ledger: every guest's recorded broadcast consent, with the exact wording,
+// filterable by date and exportable as CSV for compliance. Proof-of-play lives on the on-air desk.
+async function consentLedgerDialog() {
+  const d = document.createElement("dialog"); document.body.append(d);
+  d.innerHTML = `<style>.lg{width:100%;border-collapse:collapse;font-size:13px}.lg th,.lg td{border-bottom:1px solid var(--line,#2a2f3a);padding:6px 8px;text-align:left;vertical-align:top}.lg th{color:var(--mute,#8b97a6)}</style>
+    <div class="stack"><h3>Consent &amp; rights ledger</h3>
+    <p class="muted">Every guest's recorded broadcast consent — who agreed, when, and the exact wording they agreed to. Cameras are newsroom hardware and carry no personal consent. For proof-of-play (what aired, with sponsors) see the on-air desk.</p>
+    <div class="row"><label>From <input type="date" id="lgFrom"></label><label>To <input type="date" id="lgTo"></label><button class="btn sm" id="lgGo" type="button">Show</button><button class="btn sm" id="lgCsv" type="button">⬇ CSV</button><button class="btn sm" id="lgClose" type="button">Close</button></div>
+    <div id="lgList" style="max-height:60vh;overflow:auto"></div></div>`;
+  d.showModal(); d.addEventListener("close", () => d.remove());
+  let rows = [];
+  const show = async () => {
+    const qs = new URLSearchParams(), f = $("#lgFrom", d).value, t = $("#lgTo", d).value;
+    if (f) qs.set("from", f); if (t) qs.set("to", t);
+    try { rows = (await api(`/api/admin/studio/consent?${qs}`)).records; } catch (e) { return fail(e); }
+    $("#lgList", d).innerHTML = rows.length
+      ? `<table class="lg"><thead><tr><th>When</th><th>Name</th><th>Role</th><th>Channel</th><th>Room</th><th>Consented to</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc((r.consentAt || "").replace("T", " ").slice(0, 16))}</td><td data-no-tr>${esc(r.name || "—")}${r.title ? `<br><small>${esc(r.title)}</small>` : ""}</td><td>${esc(r.role)}</td><td>${r.channel === "v" ? "Shorts" : "TV"}</td><td data-no-tr>${esc(r.room || "")}</td><td data-no-tr><small>${esc(r.consentText || "")}</small></td></tr>`).join("")}</tbody></table>`
+      : `<p class="muted">No consent records in this range.</p>`;
+  };
+  $("#lgGo", d).onclick = show; $("#lgClose", d).onclick = () => d.close();
+  $("#lgCsv", d).onclick = () => {
+    const q = s => `"${String(s == null ? "" : s).replace(/"/g, '""')}"`;
+    const csv = ["When,Name,Title,Role,Consent,Channel,Room,ConsentText", ...rows.map(r => [r.consentAt, r.name, r.title, r.role, r.consent ? "yes" : "no", r.channel, r.room, r.consentText].map(q).join(","))].join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `rashtrix-consent-ledger-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+  show();
 }
 
 (async () => {
