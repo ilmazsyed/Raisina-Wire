@@ -80,7 +80,7 @@ One plain sentence.
 **Ask him**
 - one useful interview question
 
-Put each requirement in one section only. List a requirement as a strong match only when the FACTS prove it in full; otherwise list it as a gap and say what is shown. The one-line fit should say where he is strong and what is missing.
+Put each requirement in one section only. For a gap, write only that this site does not show it, plus any related fact. Never guess what the truth is ("likely smaller", "probably none"): a gap here may simply be unlisted. List a requirement as a strong match only when the FACTS prove it in full; otherwise list it as a gap and say what is shown. The one-line fit should say where he is strong and what is missing.
 Do not give a score or percentage. Do not say he is available or looking for a job. Reply in the language of the brief.
 
 FACTS
