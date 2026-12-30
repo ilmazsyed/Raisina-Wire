@@ -93,18 +93,24 @@ async function trim(cacheName, max) {
 }
 
 // Network first; on failure serve the last good copy, flagged so the page can say it is offline.
-async function networkFirst(request, cacheName, { wait = 6000, max = 40 } = {}) {
+// An answer that comes after the wait is still kept (it used to be dropped, so a phone whose
+// network was slow on waking kept showing the same old copy for days).
+async function networkFirst(request, cacheName, { wait = 6000, max = 40, event } = {}) {
   const cache = await caches.open(cacheName);
+  const keep = async response => {
+    if (!response.ok) return;
+    const copy = new Response(await response.clone().blob(), { status: response.status, headers: new Headers(response.headers) });
+    copy.headers.set("x-rw-cached-at", new Date().toISOString());
+    await cache.put(request, copy);
+    trim(cacheName, max);
+  };
+  const net = fetch(request);
   try {
-    const response = await Promise.race([fetch(request), timeout(wait)]);
-    if (response.ok) {
-      const copy = new Response(await response.clone().blob(), { status: response.status, headers: new Headers(response.headers) });
-      copy.headers.set("x-rw-cached-at", new Date().toISOString());
-      await cache.put(request, copy);
-      trim(cacheName, max);
-    }
+    const response = await Promise.race([net, timeout(wait)]);
+    await keep(response);
     return response;
   } catch {
+    event?.waitUntil(net.then(keep).catch(() => {}));
     const cached = await cache.match(request) || await caches.match(request, { cacheName: SAVED_CACHE });
     if (!cached) return new Response(JSON.stringify({ error: "offline", offline: true }), { status: 503, headers: { "content-type": "application/json", "x-rw-offline": "1" } });
     const headers = new Headers(cached.headers); headers.set("x-rw-offline", "1");
@@ -147,8 +153,8 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
 
   if (url.pathname.startsWith("/api/")) {
-    if (url.pathname.startsWith("/api/articles/")) event.respondWith(networkFirst(request, READ_CACHE, { wait: 8000, max: 80 }));
-    else if (LIVE_DATA.includes(url.pathname) || url.pathname.startsWith("/api/live/")) event.respondWith(networkFirst(request, DATA_CACHE, { wait: 6000, max: 40 }));
+    if (url.pathname.startsWith("/api/articles/")) event.respondWith(networkFirst(request, READ_CACHE, { wait: 8000, max: 80, event }));
+    else if (LIVE_DATA.includes(url.pathname) || url.pathname.startsWith("/api/live/")) event.respondWith(networkFirst(request, DATA_CACHE, { wait: 6000, max: 40, event }));
     return; // accounts and admin always go to the network
   }
 
