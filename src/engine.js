@@ -496,6 +496,12 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     </div>${mode === "app" ? `<button class="tvp-fs-exit" type="button" aria-label="Exit full screen">✕</button>` : ""}</div>${mode === "app" ? `<button class="tvp-sound" type="button" hidden>🔇 শব্দ চালু করতে ট্যাপ করুন</button><span class="tvp-taphint" hidden>▶ ভিডিওতে একবার ট্যাপ করুন</span>
       <div class="tvp-bar"><button type="button" class="tvp-fsb" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg><b>ফুল স্ক্রিন</b></button><button type="button" class="tvp-like" aria-label="Like" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 5 6.4 5c2 0 3.3 1.1 4.1 2.3h1C12.3 6.1 13.6 5 15.6 5 19 5 21.1 8.4 19.6 11.8 17.5 16.4 12 21 12 21z"/></svg><b>ভালো লাগা</b><span>০</span></button><button type="button" class="tvp-share" aria-label="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16a3 3 0 0 0-2.4 1.2l-6.8-3.4a3 3 0 0 0 0-1.6l6.8-3.4A3 3 0 1 0 15 7l-6.8 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z"/></svg><b>শেয়ার করুন</b></button></div>` : ""}`;
   const fit = host.querySelector(".tvp-fit"), stage = host.querySelector(".tvp");
+  // The 3D set and transitions (src/tv3d.js): not in the light player; the flat versions stay
+  // until it has loaded, and when the browser cannot draw WebGL. The control room's monitors
+  // (several on a page) get the set at half size and keep the flat transitions, so a page never
+  // runs short of WebGL contexts.
+  let T3 = null;
+  if (!LITE) import("./tv3d.js").then(m => { if (!st.alive) return; T3 = m.mountTV3D(stage, { W, H, scale: output ? 1 : mode === "app" ? 0.6 : 0.5 }); if (!T3) return; stage.classList.add("has3d"); T3.scene(st.current?.scene, st.current?.box); if (output || mode === "app") T3.preload(); }).catch(() => {});
   const $ = s => stage.querySelector(s);
   // Text on screen is never cut with a "…": a headline or line set in a box of a few lines (CSS
   // line-clamp) that runs longer is set smaller, step by step, until it fits whole.
@@ -1693,14 +1699,21 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       }, 80);
     }
     else if (!old || t.type === "cut" || mode === "scene") finish();
+    // The 3D transitions: breaking news always comes in behind the turning blinds; the logo
+    // stingers alternate between the blinds and the logo band wipe.
+    else if ((t.type === "stinger" || sc?.graphic?.kind === "breaking") && T3?.ready && (sc?.graphic?.kind === "breaking" || !studioWipeNext(t, sc, old))
+      && T3.sting(sc?.graphic?.kind === "breaking" || (st.stingN || 0) % 2 ? "stinger" : "wipe", () => { box.style.visibility = ""; finish(); }, { prog: "রাষ্ট্রিক্স" })) {
+      st.stingN = (st.stingN || 0) + 1; box.style.visibility = "hidden";
+      if (!st.muted) stingerSound(st.audio);
+    }
     else if (t.type === "mix") { box.style.animation = `tvmix ${t.ms}ms ease both`; setTimeout(finish, t.ms); }
     else if (t.type === "wipe" || t.type === "stinger") {
       const w = document.createElement("div"); w.className = t.type === "wipe" ? "tvp-wipe" : "tvp-stinger";
       // The studio image wipe takes some of the stingers: one in three in prime time (17–23, India
       // time), one in eight at other hours.
-      const primeNow = (h => h >= 17 && h < 23)(new Date(now() + 5.5 * 3600e3).getUTCHours());
+      const studio = studioWipeNext(t, sc, old);
       st.stingN = (st.stingN || 0) + 1;
-      if (t.type === "stinger" && st.stingN % (primeNow ? 3 : 8) === 0 && sc?.graphic?.kind !== "avo" && old?.scene?.graphic?.kind !== "avo") { w.className = "tvp-stinger tvp-studiowipe"; w.innerHTML = `<div class="sw-full"><img src="${channel === "v" ? STUDIO_SQUARE : STUDIO_WIDE}" alt=""><i class="sw-shine"></i></div><i class="sw-edge"></i>`; }
+      if (studio) { w.className = "tvp-stinger tvp-studiowipe"; w.innerHTML = `<div class="sw-full"><img src="${channel === "v" ? STUDIO_SQUARE : STUDIO_WIDE}" alt=""><i class="sw-shine"></i></div><i class="sw-edge"></i>`; }
       else if (t.type === "stinger") w.innerHTML = `<img src="${LOGO}" alt="">`;
       stage.append(w); box.style.visibility = "hidden";
       if (!st.muted) (t.type === "stinger" ? stingerSound : whoosh)(st.audio);
@@ -1708,6 +1721,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       setTimeout(() => w.remove(), t.type === "wipe" ? 1000 : 1400);
     }
     st.current = { key: sc?.key, scene: sc, box, slots, drawnAt: Date.now() };
+    T3?.scene(sc, box);
     stage.classList.toggle("lband", sc?.layout === "lband");
     stage.classList.toggle("vid", !sc?.graphic && sc?.layout === "full" && (sc?.sources || []).length === 1);
     stage.classList.toggle("full-gfx", !!sc?.full || sc?.graphic?.kind === "promo" || sc?.graphic?.kind === "ads");
@@ -1715,6 +1729,13 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     stage.classList.toggle("ad-on", !!sc?.ad);
     stage.classList.toggle("wx-on", ["weather", "market"].includes(sc?.graphic?.kind));
     if (sc?.graphic?.kind !== "avo") stage.classList.remove("ex-on", "byte-on");
+  }
+
+  // Whether the next stinger is the studio image wipe: one in three in prime time (17–23, India
+  // time), one in eight at other hours, never next to an AVO story.
+  function studioWipeNext(t, sc, old) {
+    const primeNow = (h => h >= 17 && h < 23)(new Date(now() + 5.5 * 3600e3).getUTCHours());
+    return t.type === "stinger" && ((st.stingN || 0) + 1) % (primeNow ? 3 : 8) === 0 && sc?.graphic?.kind !== "avo" && old?.scene?.graphic?.kind !== "avo";
   }
 
   /* ---------- graphics ---------- */
@@ -2758,7 +2779,30 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     return `<div class="${full ? "poll-full" : "poll-bar"}"><div class="poll-q"><span>জনমত</span><b>${esc(p.question)}</b></div><div class="poll-opts">${p.options.map((o, i) => `<span><b>${esc(o)}</b><i style="width:${Math.round(100 * p.counts[i] / total)}%"></i><em>${bnDigits(Math.round(100 * p.counts[i] / total))}%</em></span>`).join("")}</div><small class="poll-note">অ্যাপে ভোট দিন · এটি বৈজ্ঞানিক সমীক্ষা নয় · মোট ${bnDigits(p.counts.reduce((a, b) => a + b, 0))} ভোট</small></div>`;
   }
   // Writes a layer only when its content changed, so its animations are not restarted.
-  const put = (sel, html) => { const el = $(sel); if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; } };
+  // The jacket and the overlays are updated in place: what is still there stays (so pieces on
+  // screen don't play their entrance again; the clock used to rebuild the whole jacket every
+  // minute), and only what changed is replaced. The slots other code fills (the ad box, the
+  // weather) keep what is in them; a new headline in the strap comes in with its wipe.
+  const sync = (a, b) => {
+    const an = [...a.childNodes], bn = [...b.childNodes];
+    if (an.length !== bn.length) { a.replaceChildren(...bn); return; }
+    an.forEach((x, i) => {
+      const y = bn[i];
+      if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { x.replaceWith(y); return; }
+      if (x.nodeType === 3) { if (x.data !== y.data) x.data = y.data; return; }
+      if (x.nodeType !== 1) return;
+      if (x.className !== y.className || (x.classList.contains("lt-text") && x.innerHTML !== y.innerHTML)) { x.replaceWith(y); return; }
+      for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+      for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+      if (!/slot\b/.test(x.className)) sync(x, y);
+    });
+  };
+  const put = (sel, html) => {
+    const el = $(sel); if (!el || el.__html === html) return;
+    if (el.__html && (sel === ".tvp-gfx" || sel === ".tvp-ovl")) { const t = document.createElement("template"); t.innerHTML = html; sync(el, t.content); }
+    else el.innerHTML = html;
+    el.__html = html;
+  };
   // The horizontal channel's time and date: one slim bar at the top left with LIVE, the time, and
   // the date in English and in the Bengali calendar, side by side.
   const enDate = () => new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(",", "").toUpperCase();
@@ -3328,7 +3372,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   }
   const timers = [setInterval(loadTv, 15000), setInterval(tick, 500), setInterval(() => { st.flash++; }, 8000), setInterval(poll, 5000), setInterval(heartbeat, 5000), setInterval(audTick, 5000)];
   return {
-    destroy() { try { if (mode === "app" && !output) audSend(); } catch { /* gone */ } if (keepOrder && st.seq) RUNNING[channel] = { seq: st.seq, tv: st.tv, ctl: st.ctl, skew: st.skew, at: Date.now() }; st.alive = false; document.removeEventListener("visibilitychange", onVisible); st.offGesture?.(); try { st.wake?.release(); } catch { /* none */ } st.wake = null; st.bed?.(); st.bed = null; st.voice?.pause(); st.voice = null; try { st.audio?.close(); } catch { /* closed */ } document.removeEventListener("fullscreenchange", fsChange); document.removeEventListener("webkitfullscreenchange", fsChange); document.documentElement.classList.remove("tvp-fs-lock"); ["pointerdown", "keydown", "touchend", "click"].forEach(ev => document.removeEventListener(ev, firstTouch)); timers.forEach(clearInterval); ro.disconnect(); st.ws?.close(); st.current?.slots.forEach(s => s.destroy()); host.innerHTML = ""; },
+    destroy() { try { if (mode === "app" && !output) audSend(); } catch { /* gone */ } if (keepOrder && st.seq) RUNNING[channel] = { seq: st.seq, tv: st.tv, ctl: st.ctl, skew: st.skew, at: Date.now() }; st.alive = false; document.removeEventListener("visibilitychange", onVisible); st.offGesture?.(); try { st.wake?.release(); } catch { /* none */ } st.wake = null; st.bed?.(); st.bed = null; st.voice?.pause(); st.voice = null; try { st.audio?.close(); } catch { /* closed */ } document.removeEventListener("fullscreenchange", fsChange); document.removeEventListener("webkitfullscreenchange", fsChange); document.documentElement.classList.remove("tvp-fs-lock"); ["pointerdown", "keydown", "touchend", "click"].forEach(ev => document.removeEventListener(ev, firstTouch)); timers.forEach(clearInterval); ro.disconnect(); st.ws?.close(); st.current?.slots.forEach(s => s.destroy()); T3?.destroy(); host.innerHTML = ""; },
     unmute, setScene(sc) { fixedScene = sc; tick(); }, avoExtra: () => st.avoExtra?.ms || 0, get state() { return st.ctl; }, sceneDur: () => fixedScene?.graphic?.items || fixedScene?.graphic?.kind !== "seg" ? fixedScene?.dur || 0 : 0
   };
 }
