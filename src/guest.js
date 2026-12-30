@@ -7,7 +7,7 @@ import "./control.css";
 import "./tv.css";
 import { initUiLang, langSwitch } from "./uilang.js";
 import { lang } from "./i18n.js";
-import { publish, pull, netStats } from "./rtc.js";
+import { publish, pull, netStats, watch, keepAwake } from "./rtc.js";
 import { mountTV } from "./engine.js";
 
 const $ = s => document.querySelector(s);
@@ -25,7 +25,7 @@ const HEADPHONE = /head(phone|set)|earbud|earphone|airpods|buds|bluetooth|hands-
 
 async function camera(deviceId = {}) {
   G.stream?.getTracks().forEach(x => x.stop());
-  G.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user", ...(deviceId.video ? { deviceId: { exact: deviceId.video } } : {}) }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(deviceId.audio ? { deviceId: { exact: deviceId.audio } } : {}) } });
+  G.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 }, facingMode: "user", ...(deviceId.video ? { deviceId: { exact: deviceId.video } } : {}) }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(deviceId.audio ? { deviceId: { exact: deviceId.audio } } : {}) } });
   $("#me").srcObject = G.stream;
   meter();
   const devs = await navigator.mediaDevices.enumerateDevices();
@@ -82,7 +82,7 @@ async function studio() {
     <div class="grid2" style="align-items:start"><div class="stack"><h3 style="margin:0">You</h3>${G.mode === "vdo" ? `<iframe id="vdo" src="${esc(G.vdo)}" allow="camera; microphone; autoplay; fullscreen; display-capture" style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000"></iframe>` : `<video id="me" autoplay playsinline muted style="width:100%;background:#000;border-radius:10px;transform:scaleX(-1);aspect-ratio:16/9;object-fit:cover"></video><div class="bar" id="lvl"><i></i></div>`}
         <div class="row"><button class="btn" id="mic">🎤 Microphone on</button><button class="btn" id="leave">Leave</button></div><div id="checks" class="muted" style="font-size:13px"></div></div>
       <div class="stack"><h3 style="margin:0" id="retH">On air now <small class="muted">(return feed)</small></h3><div id="ret" data-no-tr></div><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="hear"> Hear the programme (only with headphones)</label></div></div>
-    ${G.mode === "vdo" ? "" : `<h3 style="margin:0">With you in the studio</h3><div id="others" class="grid3"></div>`}
+    ${G.mode === "vdo" ? "" : `<h3 style="margin:0" id="othersH">With you in the studio</h3><div id="others" class="grid3"></div>`}
     <div class="panel"><h2>Messages from the producer</h2><div id="msgs" class="stack" style="max-height:30vh;overflow:auto"></div><form id="reply" class="row"><input name="text" placeholder="Reply to the producer" style="flex:1" data-no-tr><button class="btn">Send</button></form></div>
     <audio id="talk" autoplay></audio></div>`;
   $("#ls").append(langSwitch(false));
@@ -94,17 +94,31 @@ async function studio() {
     const v = $("#pgv"); if (v) { v.muted = !e.target.checked; v.play().catch(() => {}); return; }
     if (e.target.checked) G.ret?.unmute(); else { G.ret?.destroy(); G.ret = mountTV($("#ret"), { channel: G.info.room.channel, mode: "app", guestToken: t, muted: true }); }
   };
-  $("#leave").onclick = () => { if (confirm("Leave the studio?")) { G.stream?.getTracks().forEach(x => x.stop()); G.pub?.pc.close(); G.ws?.close(); main.innerHTML = `<div class="cr-denied"><h2>Thank you</h2><p>You have left the studio.</p></div>`; } };
+  G.awake = keepAwake();
+  $("#leave").onclick = () => { if (confirm("Leave the studio?")) { G.left = true; G.awake?.(); G.stream?.getTracks().forEach(x => x.stop()); G.pub?.pc.close(); G.ws?.close(); main.innerHTML = `<div class="cr-denied"><h2>Thank you</h2><p>You have left the studio.</p></div>`; } };
   $("#mic").onclick = () => setMic(!micOn());
   $("#reply").onsubmit = e => { e.preventDefault(); const v = e.target.text.value.trim(); if (!v || G.ws?.readyState !== 1) return; G.ws.send(JSON.stringify({ type: "reply", text: v })); addMsg(`You: ${v}`); e.target.reset(); };
   if (G.mode !== "vdo") {
     $("#me").srcObject = G.stream; meter();
-    try {
-      G.pub = await publish(G.stream, { t }, G.info.guest.id.slice(0, 8));
-      await fetch("/api/studio/guest/tracks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t, sessionId: G.pub.sessionId, tracks: G.pub.tracks }) });
-    } catch (e) { say(`Could not send your video: ${e.message}`, true); }
+    sendMe();
   } else G.stream?.getTracks().forEach(x => x.stop());   // VDO.Ninja takes the camera itself
   connect(); checks(); setInterval(checks, 10000);
+}
+// The guest's camera and microphone to the media relay. After a network drop it is sent again by
+// itself (every few seconds until it works), and the studio picks the new connection up.
+async function sendMe(tries = 0) {
+  if (G.left) return;
+  try {
+    const pub = await publish(G.stream, { t }, G.info.guest.id.slice(0, 8));
+    if (G.left) return pub.pc.close();
+    G.pub = pub;
+    await fetch("/api/studio/guest/tracks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t, sessionId: pub.sessionId, tracks: pub.tracks }) });
+    if (tries) say("Connected again.");
+    watch(pub.pc, () => { if (G.left || G.pub !== pub) return; try { pub.pc.close(); } catch { /* gone */ } say("The connection dropped. Connecting again…", true); setTimeout(() => sendMe(1), 800); });
+  } catch (e) {
+    if (!tries) say(`Could not send your video: ${e.message}. Trying again…`, true);
+    setTimeout(() => sendMe(tries + 1), Math.min(5000, 1500 * (tries + 1)));
+  }
 }
 const micOn = () => G.stream?.getAudioTracks()[0]?.enabled !== false;
 function setMic(on, byProducer = false) {
@@ -142,13 +156,16 @@ async function roomChanged() {
   if (me?.state) setState(me.state);
   if (me && typeof me.muted === "boolean" && me.muted === micOn()) setMic(!me.muted);
   // Other guests (up to five), pulled from the media relay.
+  // (in a recording-studio room the studio's programme already shows everyone: pulling each
+  // guest's camera as well would only slow a phone down)
   if (G.mode !== "vdo") {
-    const others = Object.entries(G.room.guests || {}).filter(([id, g]) => id !== G.info.guest.id && g.sessionId && g.tracks?.video && g.state !== "left").slice(0, 5);
+    const others = G.room.program?.sessionId ? [] : Object.entries(G.room.guests || {}).filter(([id, g]) => id !== G.info.guest.id && g.sessionId && g.tracks?.video && g.state !== "left").slice(0, 5);
     for (const [id, g] of others) if (!G.pulls[id] || G.pulls[id].sessionId !== g.sessionId) {
       G.pulls[id] = { sessionId: g.sessionId };
       pull([{ sessionId: g.sessionId, trackName: g.tracks.video }, { sessionId: g.sessionId, trackName: g.tracks.audio }], { t }).then(x => { G.pulls[id] = { ...x, sessionId: g.sessionId }; drawOthers(); }).catch(() => {});
     }
     for (const id of Object.keys(G.pulls)) if (!others.some(([x]) => x === id)) { G.pulls[id].pc?.close(); delete G.pulls[id]; }
+    const oh = $("#othersH"); if (oh) oh.hidden = !!G.room.program?.sessionId;
     drawOthers();
   }
   // A recording-studio room: the studio's own programme, in place of the channel.
@@ -174,7 +191,9 @@ function showProgram(pg) {
   pull([{ sessionId: pg.sessionId, trackName: pg.tracks?.video }, { sessionId: pg.sessionId, trackName: pg.tracks?.audio }], { t }).then(x => {
     const v = $("#pgv"); if (!v || G.progKey !== `${pg.sessionId}:${pg.tracks?.video}`) return x.pc.close();
     G.prog = x; v.srcObject = x.stream; v.muted = !$("#hear")?.checked; v.play().catch(() => {});
-  }).catch(() => {});
+    // (a drop: pulled again from whatever the studio is sending then)
+    watch(x.pc, () => { if (G.prog !== x) return; G.progKey = ""; setTimeout(() => roomChanged(), 800); });
+  }).catch(() => { setTimeout(() => { if (G.progKey === `${pg.sessionId}:${pg.tracks?.video}`) { G.progKey = ""; roomChanged(); } }, 3000); });
 }
 function drawOthers() {
   const box = $("#others"); if (!box) return;
