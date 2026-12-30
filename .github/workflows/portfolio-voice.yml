@@ -1,0 +1,37 @@
+# Records the portfolio's spoken answers when voice/ changes on the portfolio branch, and puts them on the
+# branch portfolio-voice to be checked before they go live. Uses no secrets.
+name: Portfolio voice
+on:
+  push:
+    branches: [portfolio]
+    paths: ["voice/**", ".github/workflows/portfolio-voice.yml"]
+concurrency: { group: portfolio-voice, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { matrix: { part: [0, 1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: main, path: src-main, sparse-checkout: "anchors/sources" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: |
+          sudo apt-get update -qq >/dev/null && sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q torch==2.6.0 torchaudio==2.6.0 chatterbox-tts==0.1.7 faster-whisper soundfile --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: python voice/make.py ${{ matrix.part }} 4 src-main/anchors/sources/ilmaz-voice-sample.m4a
+      - uses: actions/upload-artifact@v4
+        with: { name: "voice-${{ matrix.part }}", path: out, retention-days: 3 }
+  collect:
+    needs: record
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "voice-*", merge-multiple: true, path: voice/out }
+      - run: |
+          git config user.name github-actions && git config user.email github-actions@github.com
+          git checkout -B portfolio-voice && git add -f voice/out && git commit -qm "Voice takes" && git push -f origin portfolio-voice
