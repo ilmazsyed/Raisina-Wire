@@ -38,13 +38,15 @@ export class Limits extends DurableObject {
   }
   async turn(id) {
     const c = await this.ctx.storage.get("call:" + id);
-    if (!c || Date.now() - c.at > 315000 || c.turns >= 45) return false;
+    if (!c || Date.now() - c.at > 315000 || c.turns >= 110) return false;
     await this.ctx.storage.put("call:" + id, { ...c, turns: c.turns + 1 }); return true;
   }
 }
 
 // Money is refused before the AI is asked, so no wording can talk it into a price.
 const MONEY = /\b(price|prices|pricing|priced|cost|costs|costing|fee|fees|charges?|charging|quote|quotation|budget|discount|salary|ctc|stipend|remuneration|package|payment|how much (?:do|does|is|are|would|will|for|to)|per (?:hour|month|day|project)|rupees?|dollars?|rate card|your rates?|hourly rate|day rate|kitna|kitne|paisa|paise|daam|dam koto|koto taka|taka)\b|[₹$€£]|कीमत|कितन[ाे] (?:पैस|रुप|चार्ज)|फीस|वेतन|দাম|কত টাকা|খরচ|বেতন|মূল্য/i;
+
+const QUICK = [[/^(hi|hello|hey|hi there|hello there|namaste|namaskar|nomoshkar|good (morning|afternoon|evening))( sir| ilmaz| syed)*$/, "hi"], [/^(hi |hello |hey )?(ilmaz )?how are you( doing)?( today)?$/, "fine"], [/^(ok |okay |great |all right )?(thanks|thank you)( so much| very much| a lot| ilmaz| sir)*$/, "welcome"], [/^(ok |okay )?(bye|goodbye|bye bye|see you)( ilmaz| sir)?$/, "bye"], [/^(who are you|tell me about yourself|introduce yourself|tell me something about yourself)$/, "summary"], [/^(are you (real|a robot|an ai|a bot|human)|is this (real|really you|an ai))$/, "real"], [/^(where are you (from|based)|where do you live)$/, "kolkata"], [/^(how (can|do) i (contact|reach) you|what is your email)$/, "contact"], [/^what is (your )?rashtrix$/, "rashtrix"], [/^what is (your )?calibrex$/, "calibrex"], [/^what is on ?air$/, "onair"], [/^what is nrcs$/, "nrcs"], [/^what is intelligence studio$/, "studio"], [/^what is (calibrex ?hr)$/, "hr"], [/^what is raisina wire$/, "raisina"], [/^what is def ?net$/, "defnet"], [/^which tv channels do you run$/, "channels"], [/^what do you publish every day$/, "papers"], [/^tell me about jai jawan$/, "jaijawan"], [/^what did you report on from the border$/, "border"]];
 
 async function call(req, env, url) {
   const raw = await req.text();
@@ -70,6 +72,9 @@ async function call(req, env, url) {
   const out = (ids) => Response.json({ heard, say: ids }, { headers: { "cache-control": "no-store" } });
   if (heard.replace(/[^\p{L}\p{N}]/gu, "").length < 2) return out(["again"]);
   if (MONEY.test(heard)) return out(["price"]);
+  // The commonest short things people say are answered without waiting for the AI.
+  const plain = heard.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+  for (const [re, line] of QUICK) if (re.test(plain) && LINES[line]) return out([line]);
   const used = (Array.isArray(b.used) ? b.used : []).filter((x) => LINES[x]).slice(-12);
   const past = (Array.isArray(b.past) ? b.past : []).slice(-3).map((x) => "Visitor: " + String(x?.q || "").slice(0, 200) + "\nYou said: " + (Array.isArray(x?.a) ? x.a : []).filter((y) => LINES[y]).join(", ")).join("\n");
   const messages = [{ role: "system", content: CALL }, { role: "user", content: `${past ? "Earlier:\n" + past + "\n\n" : ""}Already used: ${used.join(", ") || "none"}\n\nThe visitor says: """${heard.replace(/"""/g, "")}"""\n\nIds:` }];
@@ -79,7 +84,7 @@ async function call(req, env, url) {
     if (!ids.length) throw new Error("no line chosen"); return ids;
   };
   try {
-    const first = pickIds(MODELS[0]), late = new Promise((go) => { const t = setTimeout(go, 1200); first.then(() => clearTimeout(t), () => { clearTimeout(t); go(); }); });
+    const first = pickIds(MODELS[0]), late = new Promise((go) => { const t = setTimeout(go, 420); first.then(() => clearTimeout(t), () => { clearTimeout(t); go(); }); });
     return out(await Promise.any([first, late.then(() => pickIds(MODELS[1]))]));
   } catch (e) { console.error("choosing failed", e?.message); return out(["unknown"]); }
 }

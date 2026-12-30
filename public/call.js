@@ -1,87 +1,94 @@
-// Talk to Ilmaz: a five-minute voice conversation with the AI version of him.
-import { avatar } from "/avatar.js";
-const $ = (i) => document.getElementById(i), box = $("call");
-let face = null, ctx = null, out = null, ear = null, stream = null, id = null, ends = 0, tick = 0, turn = 0, phase = "off", said = [], past = [], warned = false, over = false, lines = {}, muted = false, queue = Promise.resolve();
-const buf = new Uint8Array(512), sound = new Audio(); sound.preload = "auto";
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const status = (t) => { $("cstate").textContent = t; };
-function level() {
-  if (!out) return { voice: 0, hiss: 0 };
-  out.getByteFrequencyData(buf); const hz = ctx.sampleRate / out.fftSize; let a = 0, n = 0, h = 0, m = 0;
-  for (let i = 1; i < buf.length; i++) { const f = i * hz; if (f > 180 && f < 1600) { a += buf[i]; n++; } else if (f > 4200 && f < 9000) { h += buf[i]; m++; } }
-  a = a / n / 255; h = h / m / 255; return { voice: Math.max(0, a - .16), hiss: Math.max(0, Math.min(1, (h - a * .55) * 4)) };
-}
-function caption(who, text) { const c = $("ccap"); c.className = who; c.textContent = text; }
-async function play(ids) {
-  const mine = ++turn; phase = "talk"; face?.mode("talk"); status("Speaking");
-  for (const k of ids) {
-    const l = lines[k]; if (!l || mine !== turn) break;
-    sound.src = `/voice/${k}.mp3`; said.push(k);
-    const parts = l.text.match(/[^.!?]+[.!?]+["”’]?\s*/g) || [l.text], total = l.text.length; let last = "";
-    const show = () => { if (mine !== turn) return; const p = (sound.currentTime || 0) / (sound.duration || 9) * total; let n = 0; for (const s of parts) { n += s.length; if (p <= n || s === parts[parts.length - 1]) { if (s !== last) { last = s; caption("mine", s.trim()); } break; } } };
-    show(); sound.ontimeupdate = show;
-    await new Promise((ok) => { sound.onended = ok; sound.onerror = ok; sound.onpause = () => { if (mine !== turn) ok(); }; sound.play().catch(ok); });
-    if (mine === turn) await wait(180);
-  }
-  if (mine === turn) face?.mode(""); return mine === turn;
-}
-const hush = () => { turn++; sound.pause(); face?.mode(""); };
+// Talk to Ilmaz: a five-minute voice conversation with the AI version of him, shown as light within his portrait.
+import { core } from "/core.js";
+import { wake, useMic, context, load, warm, play, stop, level, chime } from "/voice.js";
+const $ = (i) => document.getElementById(i), box = $("call"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let look = null, looking = null, mic = null, node = null, id = null, ends = 0, tick = 0, run = 0, phase = "off", said = [], past = [], warned = false, over = true, lines = {}, muted = false, ear = 0, talkId = 0;
+const FIRST = ["call-hello", "hi", "again", "price", "unknown", "offtopic", "real", "fine", "summary", "contact", "welcome", "warn", "border", "products", "why", "role", "work", "rashtrix", "channels", "onair", "osint", "bye", "timeup", "personal", "respect", "opinion"];
 
-/* Listening: wait for a voice above the room's own noise, stop after a short silence */
-let blocks = [], pre = [], voiced = 0, quiet = 0, floor = .006;
+/* What appears around him while he talks: picture, name, and what a tap asks */
+const H = { kameng: ["/img/field-kameng.webp", "West Kameng", "What did you report on from the border?"], troops: ["/img/field-troops.webp", "With the Army, LAC", "Tell me about Jai Jawan"], crew: ["/img/field-crew.webp", "North Eastern border", "What did you report on from the border?"], studio: ["/img/studio.webp", "Intelligence Studio", "What is Intelligence Studio?"], nrcs: ["/img/nrcs.webp", "NRCS", "What is NRCS?"], onair: ["/img/defnet.webp", "OnAir", "What is OnAir?"], hr: ["/img/hr.webp", "CalibrexHR", "What is CalibrexHR?"], paper: ["/img/print-rashtrix.webp", "Dainik Rashtrix", "What do you publish every day?"], mag: ["/img/print-raisina.webp", "Raisina Wire", "What is Raisina Wire?"], rtv: ["/img/tv-rashtrix.webp", "Rashtrix TV", "Which TV channels do you run?"], rwtv: ["/img/tv-raisina.webp", "Raisina TV", "Which TV channels do you run?"], dtv: ["/img/tv-defnet.webp", "DefNet TV", "What is DefNet?"] };
+const SHOW = { border: "kameng troops crew", defence: "troops kameng crew", osint: "studio kameng crew", jaijawan: "troops kameng", cert: "studio", ncc: "troops", studio: "studio", onair: "onair rwtv dtv", nrcs: "nrcs", hr: "hr", products: "studio nrcs onair hr", newsroom: "onair nrcs studio", control: "onair nrcs hr", calibrex: "studio onair nrcs hr", rashtrix: "rtv paper", views: "rtv paper", achievement: "rtv paper", brand: "rtv paper", raisina: "mag rwtv", defnet: "dtv onair", channels: "rtv rwtv dtv", papers: "paper mag", summary: "kameng rtv studio nrcs", intro: "rtv studio", unusual: "kameng rtv onair", why: "kameng rtv onair", leadership: "rtv nrcs", bigstory: "studio", news18: "troops", "call-hello": "kameng rtv studio nrcs" };
+let shown = "";
+function holo(k) {
+  const want = SHOW[k] || ""; if (want === shown) return; shown = want; const w = $("holo"); [...w.children].forEach((c) => { c.classList.add("out"); setTimeout(() => c.remove(), 700); });
+  want.split(" ").filter(Boolean).forEach((n, i) => { const [src, name, q] = H[n], b = document.createElement("button"), m = new Image(), s = document.createElement("span"); b.type = "button"; b.className = "h" + i; b.style.setProperty("--d", i * .16 + "s"); m.src = src; m.alt = ""; s.textContent = name; b.append(m, s); b.onclick = () => { if (over || !id) return; stop(); send({ text: q }); }; w.append(b); });
+}
+
+const status = (t) => { $("cstate").textContent = t; };
+const mode = (m, t) => { phase = m; look?.mode(m === "talk" ? "talk" : m === "listen" ? "listen" : m === "think" ? "think" : ""); box.dataset.phase = m; if (t) status(t); };
+const caption = (who, t) => { const c = $("ccap"); if (c.textContent !== t) { c.className = who; c.textContent = t; } };
+async function speak(ids) {
+  ids = ids.filter((k) => lines[k]); if (!ids.length) return true; const mine = ++talkId; said.push(...ids); mode("talk", "Speaking");
+  const parts = ids.map((k) => { const p = lines[k].text.match(/[^.!?]+[.!?]+["”’]?\s*/g) || [lines[k].text]; let n = 0; const all = lines[k].text.length; return p.map((x) => { n += x.length; return [n / all, x.trim()]; }); });
+  const done = await play(ids, (i, at, len) => { if (mine !== talkId) return; holo(ids[i]); caption("mine", (parts[i].find(([e]) => at / len < e) || parts[i][parts[i].length - 1])[1]); });
+  return done && mine === talkId && !over;
+}
+
+/* Listening. The phone's own echo and noise handling is off: it is what drops the volume of the voice. He does not
+   listen while he speaks, so there is no echo to remove. */
+let blocks = [], pre = [], voiced = 0, quiet = 0, floor = .002, early = null, openAt = 0;
 function hear(b) {
-  if (phase !== "listen" || muted) { pre = []; return; }
-  let e = 0; for (const x of b) e += x * x; e = Math.sqrt(e / b.length); const ms = b.length / ctx.sampleRate * 1000, loud = e > Math.max(.011, floor * 3.2);
-  $("cwave").style.setProperty("--l", Math.min(1, e * 14).toFixed(2));
-  if (!blocks.length) { if (!loud) floor += (e - floor) * .06; pre.push(b); if (pre.length > 8) pre.shift(); if (loud) { voiced += ms; if (voiced > 120) { blocks = pre; pre = []; quiet = 0; status("Listening"); } } else voiced = 0; return; }
-  blocks.push(b); if (loud) { quiet = 0; voiced += ms; } else quiet += ms;
-  const long = blocks.length * ms > 14000; if (quiet > 850 || long) { const t = blocks; blocks = []; const ok = voiced > 260; voiced = 0; if (ok) send({ audio: wav(t) }); }
+  let e = 0; for (const x of b) e += x * x; e = Math.sqrt(e / b.length); if (phase !== "listen" || muted || performance.now() < openAt) { ear = 0; pre = []; return; }
+  ear = Math.min(1, Math.max(0, e - floor * 1.5) * 16); const ms = b.length / context().sampleRate * 1000, loud = e > Math.max(.0042, floor * 3);
+  if (!blocks.length) { if (!loud) floor += (Math.min(e, .02) - floor) * .07; pre.push(b); if (pre.length > 9) pre.shift(); voiced = loud ? voiced + ms : 0; if (voiced > 110) { blocks = pre; pre = []; quiet = 0; status("Listening"); } return; }
+  blocks.push(b); if (loud) { quiet = 0; voiced += ms; if (early) { early.stop.abort(); early = null; } } else quiet += ms;
+  if (quiet > 330 && !early && voiced > 240) early = begin({ audio: wav(blocks) });                     // start working on the answer in the pause itself
+  if (quiet > 640 || blocks.length * ms > 15000) { const t = blocks, ok = voiced > 240, a = early; blocks = []; voiced = 0; early = null; if (ok) { chime(false); settle(a || begin({ audio: wav(t) }), true); } }
 }
 function wav(bs) {
-  const r = ctx.sampleRate / 16000, n = bs.reduce((a, b) => a + b.length, 0), a = new Float32Array(n); let o = 0; for (const b of bs) { a.set(b, o); o += b.length; }
-  const m = Math.floor(n / r), v = new DataView(new ArrayBuffer(44 + m * 2)), s = (p, t) => [...t].forEach((c, i) => v.setUint8(p + i, c.charCodeAt(0)));
+  const r = context().sampleRate / 16000, n = bs.reduce((a, b) => a + b.length, 0), a = new Float32Array(n); let o = 0, top = .01; for (const b of bs) { a.set(b, o); o += b.length; } for (const x of a) top = Math.max(top, Math.abs(x));
+  const k = Math.min(14, .9 / top), m = Math.floor(n / r), v = new DataView(new ArrayBuffer(44 + m * 2)), s = (p, t) => [...t].forEach((c, i) => v.setUint8(p + i, c.charCodeAt(0)));
   s(0, "RIFF"); v.setUint32(4, 36 + m * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, m * 2, true);
-  for (let i = 0; i < m; i++) { const from = Math.floor(i * r), to = Math.max(from + 1, Math.floor((i + 1) * r)); let x = 0; for (let j = from; j < to; j++) x += a[j] || 0; v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x / (to - from))) * 32767, true); }
+  for (let i = 0; i < m; i++) { const f = Math.floor(i * r), to = Math.max(f + 1, Math.floor((i + 1) * r)); let x = 0; for (let j = f; j < to; j++) x += a[j] || 0; v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x / (to - f) * k)) * 32767, true); }
   const u = new Uint8Array(v.buffer); let t = ""; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t);
 }
-function listen() { if (over || !id) return; phase = "listen"; blocks = []; pre = []; voiced = 0; face?.mode("listen"); status(!stream ? "Type your question" : muted ? "Microphone off" : "Your turn. Just speak"); box.classList.toggle("hearing", !!stream && !muted); }
-async function send(q) {
-  if (over) return; phase = "think"; box.classList.remove("hearing"); status("Thinking"); face?.mode("listen"); if (q.text) caption("theirs", q.text);
-  try {
-    const r = await fetch("/api/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ...q, used: said, past }) }), d = await r.json();
-    if (over) return; if (r.status === 410) return finish("timeup"); if (!r.ok) throw new Error(d.message);
-    if (d.heard) caption("theirs", d.heard); past.push({ q: d.heard, a: d.say }); await wait(d.heard && q.audio ? 350 : 0); if (over) return;
-    if (d.say.includes("bye")) return finish("bye"); if (await play(d.say)) { if (!warned && left() < 32) { warned = true; await play(["warn"]); } listen(); }
-  } catch (e) { caption("mine", e instanceof TypeError || !e.message ? "The connection dropped for a moment. Please ask again." : e.message); listen(); }
+function begin(q) {
+  const halt = new AbortController(), body = JSON.stringify({ id, ...q, used: said, past });
+  const go = (n) => fetch("/api/turn", { method: "POST", headers: { "content-type": "application/json" }, body, signal: halt.signal }).then(async (r) => ({ status: r.status, ...(await r.json()) })).catch((e) => { if (n && e.name !== "AbortError") return wait(350).then(() => go(n - 1)); throw e; });
+  const p = go(1).then((d) => { (d.say || []).forEach((k) => load(k).catch(() => {})); return d; }); p.catch(() => {}); return { p, stop: halt };
 }
+async function settle(job) {
+  if (over) return; const mine = ++run; mode("think", "Thinking");
+  try {
+    const d = await job.p; if (over || mine !== run) return; if (d.status === 410) return finish("timeup"); if (!d.say) throw new Error(d.message);
+    if (d.heard) caption("theirs", d.heard); past.push({ q: d.heard, a: d.say }); past = past.slice(-4); if (d.say.includes("bye")) return finish("bye");
+    if (await speak(d.say)) { if (!warned && left() < 32) { warned = true; await speak(["warn"]); } if (mine === run) listen(); }
+  } catch (e) { if (over || mine !== run) return; caption("mine", e instanceof TypeError || !e.message ? "The connection dropped for a moment. Please ask again." : e.message); listen(); }
+}
+const send = (q) => { if (over || !id) return; if (early) { early.stop.abort(); early = null; } blocks = []; caption("theirs", q.text); settle(begin(q)); };
+function listen() { if (over || !id) return; blocks = []; pre = []; voiced = 0; quiet = 0; openAt = performance.now() + 220; mode("listen", !mic ? "Type your question" : muted ? "Microphone off" : "Your turn. Just speak"); if (mic && !muted) chime(true); }
 const left = () => Math.max(0, (ends - performance.now()) / 1000);
 function clock() {
   const s = Math.ceil(left()); $("ctime").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; $("cring").style.setProperty("--p", left() / 300); box.classList.toggle("late", s <= 30);
-  if (s <= 0 && !over) finish("timeup"); else if (s <= 30 && !warned && phase === "listen" && !blocks.length) { warned = true; play(["warn"]).then((k) => k && listen()); }
+  if (s <= 0 && !over) { if (phase !== "talk" || s < -8) finish("timeup"); } else if (s <= 30 && !warned && phase === "listen" && !blocks.length) { warned = true; run++; speak(["warn"]).then((k) => k && listen()); }
+  if (mic && phase === "listen" && mic.getAudioTracks()[0]?.readyState === "ended") openMic();
 }
+async function openMic() {
+  const ask = (a) => navigator.mediaDevices.getUserMedia({ audio: a }); let s = null; if (!navigator.mediaDevices?.getUserMedia) return null;
+  useMic(true); try { s = await ask({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }); } catch (e) { if (e.name === "OverconstrainedError") s = await ask(true).catch(() => null); }
+  if (!s) { useMic(false); return null; }
+  try { const c = context(); await c.audioWorklet.addModule("/mic.js"); node?.disconnect(); const n = new AudioWorkletNode(c, "mic"), z = c.createGain(); z.gain.value = 0; n.port.onmessage = (e) => hear(e.data); c.createMediaStreamSource(s).connect(n); n.connect(z).connect(c.destination); node = n; mic = s; return s; } catch { s.getTracks().forEach((t) => t.stop()); useMic(false); return null; }
+}
+function closeMic() { node?.disconnect(); node = null; mic?.getTracks().forEach((t) => t.stop()); mic = null; ear = 0; useMic(false); }
 async function finish(line) {
-  if (over) return; over = true; clearInterval(tick); hush(); stopMic(); box.classList.remove("hearing"); if (line) { await play([line]); }
-  if (!box.open) return; face?.mode(""); status("Conversation ended"); caption("mine", ""); $("cend").hidden = false; box.classList.add("ended"); $("cagain").focus();
+  if (over) return; over = true; run++; clearInterval(tick); if (early) { early.stop.abort(); early = null; } closeMic(); stop();
+  if (line && lines[line]) { mode("talk", "Speaking"); caption("mine", lines[line].text); await play([line]); } if (!box.open) return;
+  mode("", "Conversation ended"); caption("mine", ""); holo(""); $("cend").hidden = false; box.classList.add("ended"); $("cagain").focus();
 }
-function stopMic() { ear?.disconnect(); ear = null; stream?.getTracks().forEach((t) => t.stop()); stream = null; }
 export async function start() {
-  if (!box.open) box.showModal(); box.classList.remove("ended", "late", "hearing"); $("cend").hidden = true; over = false; warned = false; said = []; past = []; id = null; muted = false; $("cmute").textContent = "Mute"; $("ctime").textContent = "5:00"; $("cring").style.setProperty("--p", 1); caption("mine", ""); status("Connecting");
-  const run = ++turn;
-  if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createAnalyser(); out.fftSize = 1024; out.smoothingTimeConstant = .25; ctx.createMediaElementSource(sound).connect(out); out.connect(ctx.destination); }
-  ctx.resume(); sound.src = "/voice/call-hello.mp3"; sound.muted = true; sound.play().then(() => { sound.pause(); sound.muted = false; sound.currentTime = 0; }).catch(() => { sound.muted = false; });   // lets phones play sound later
-  const ask = navigator.mediaDevices?.getUserMedia ? navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch(() => null) : Promise.resolve(null);
-  const [mic, look, ln, res] = await Promise.all([ask, face || avatar($("cface")).catch(() => null), fetch("/voice/lines.json").then((r) => r.json()).catch(() => []), fetch("/api/call", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(async (r) => ({ ok: r.ok, d: await r.json() })).catch(() => ({ ok: false, d: {} }))]);
-  if (!box.open || run !== turn) { mic?.getTracks().forEach((t) => t.stop()); return; }
-  face = look; box.classList.toggle("noface", !face); lines = Object.fromEntries(ln.map((l) => [l.id, l])); face?.start(level);
-  if (!res.ok) { mic?.getTracks().forEach((t) => t.stop()); caption("mine", res.d.message || "The conversation could not start. Check your connection and try again."); status("Not connected"); over = true; $("cend").hidden = false; box.classList.add("ended"); return; }
-  id = res.d.id; stream = mic; box.classList.toggle("typing", !mic); $("cmute").hidden = !mic;
-  if (mic) try { await ctx.audioWorklet.addModule("/mic.js"); ear = ctx.createMediaStreamSource(mic); const n = new AudioWorkletNode(ctx, "mic"); n.port.onmessage = (e) => hear(e.data); ear.connect(n); const z = ctx.createGain(); z.gain.value = 0; n.connect(z).connect(ctx.destination); } catch { stopMic(); box.classList.add("typing"); }
-  ends = performance.now() + res.d.seconds * 1000; clearInterval(tick); tick = setInterval(clock, 250);
-  await wait(900); if (over) return; if (await play(["call-hello"])) listen();
+  wake(true); if (!box.open) box.showModal(); box.classList.remove("ended", "late"); $("cend").hidden = true; over = false; warned = false; said = []; past = []; id = null; muted = false; early = null; $("cmute").textContent = "Mute"; $("ctime").textContent = "5:00"; $("cring").style.setProperty("--p", 1); caption("mine", ""); mode("", "Connecting"); const mine = ++run;
+  looking ||= core($("cface")).then((c) => (look = c)).catch(() => null); looking.then((c) => { box.classList.toggle("noface", !c); if (box.open) c?.start(level, () => ear); });
+  const lineup = fetch("/voice/lines.json").then((r) => r.json()).then((l) => { lines = Object.fromEntries(l.map((x) => [x.id, x])); }).catch(() => {}); load("call-hello").catch(() => {});
+  const [, res] = await Promise.all([openMic(), fetch("/api/call", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(async (r) => ({ ok: r.ok, d: await r.json() })).catch(() => ({ ok: false, d: {} })), lineup]);
+  if (!box.open || mine !== run) return closeMic();
+  if (!res.ok) { closeMic(); caption("mine", res.d.message || "The conversation could not start. Check your connection and try again."); status("Not connected"); over = true; $("cend").hidden = false; box.classList.add("ended"); return; }
+  id = res.d.id; box.classList.toggle("typing", !mic); $("cmute").hidden = !mic; ends = performance.now() + res.d.seconds * 1000; clearInterval(tick); tick = setInterval(clock, 250);
+  warm(navigator.connection?.saveData ? FIRST.slice(0, 8) : [...FIRST, ...Object.keys(lines)]);
+  await wait(500); if (over || mine !== run) return; if (await speak(["call-hello"])) listen();
 }
-$("cform").addEventListener("submit", (e) => { e.preventDefault(); const i = $("ctext"), v = i.value.trim(); if (!v || over || !id || phase === "think") return i.focus(); i.value = ""; hush(); send({ text: v }); });
-$("cface").addEventListener("click", () => { if (phase === "talk" && !over && id) { hush(); listen(); } });
+$("cform").addEventListener("submit", (e) => { e.preventDefault(); const i = $("ctext"), v = i.value.trim(); if (!v || over || !id || phase === "think") return i.focus(); i.value = ""; stop(); send({ text: v }); });
+$("cface").addEventListener("click", () => { if (phase === "talk" && !over && id) { run++; stop(); listen(); } });
 $("cmute").addEventListener("click", () => { muted = !muted; $("cmute").textContent = muted ? "Unmute" : "Mute"; $("cmute").setAttribute("aria-pressed", muted); if (phase === "listen") listen(); });
 $("ctype").addEventListener("click", () => { box.classList.add("typing"); $("ctext").focus(); });
 $("chang").addEventListener("click", () => (over ? box.close() : finish("bye"))); $("cclose").addEventListener("click", () => box.close()); $("cagain").addEventListener("click", start);
-box.addEventListener("close", () => { over = true; clearInterval(tick); hush(); stopMic(); face?.stop(); });
+box.addEventListener("close", () => { over = true; run++; clearInterval(tick); stop(); closeMic(); holo(""); look?.stop(); });

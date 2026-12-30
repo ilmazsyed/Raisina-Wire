@@ -13,8 +13,8 @@ vec3 sky(vec3 d3){float y=max(d3.y,0.),dawn=smoothstep(.45,1.,s);
 vec4 arcs(vec3 o,vec3 q,vec3 E,vec3 C,float R,float turn,inout float T){vec4 best=vec4(0.);
  for(int i=0;i<5;i++){float fi=float(i),kk=i==0?.60:i==1?1.55:i==2?.82:i==3?2.05:1.14;vec3 c=E+(C-E)*kk;float tt=(c.z-o.z)/q.z;if(tt<.15||tt>T)continue;vec3 p=o+q*tt;if(p.y<0.)continue;vec2 v=p.xy-c.xy;float rr=R*kk,w=max(.050*kk,tt/(r.y*f)*2.4),l=length(v),e=abs(l-rr)/w;
   float px=tt/(r.y*f)*2.2/w;float a=fract(atan(v.y,v.x)/6.28318+turn);float seg=smoothstep(-.0016,-.0002,a-fi*.2)*smoothstep(-.0016,-.0002,(fi+1.)*.2-a);if(i==0)seg=max(seg,smoothstep(.9984,.9998,a));if(i==4)seg=max(seg,smoothstep(.0016,.0002,a));float al=smoothstep(1.+px,1.-px,e)*seg;
-  float gl=exp(-max(abs(l-rr)-w,0.)*7./kk)*.10*seg;if(al<.01&&gl<.004)continue;float z=sqrt(max(0.,1.-e*e));vec3 N=normalize(vec3(v/l*(l-rr)/w,-z));float up=.5+.5*reflect(q,N).y;
-  vec3 col=mix(vec3(.10,.13,.17),vec3(1.,.97,.93),smoothstep(.25,.95,up*.55+z*.55));col*=1.+k*.5;if(E.z>1.){float sh2=smoothstep(.03,.2,s);al*=sh2;gl*=sh2;}vec4 x=vec4(col*al+vec3(.75,.86,1.)*gl*(1.-al)*(1.+k*2.),min(1.,al+gl*.6));best=best+x*(1.-best.a);}
+  float gs=smoothstep(-.02,.02,a-fi*.2)*smoothstep(-.02,.02,(fi+1.)*.2-a);if(i==0)gs=max(gs,smoothstep(.98,1.02,a));if(i==4)gs=max(gs,smoothstep(.02,-.02,a));float gl=exp(-max(abs(l-rr)-w,0.)*7./kk)*.10*gs;if(al<.01&&gl<.004)continue;float z=sqrt(max(0.,1.-e*e));vec3 N=normalize(vec3(v/l*(l-rr)/w,-z));float up=.5+.5*reflect(q,N).y;
+  vec3 col=mix(vec3(.10,.13,.17),vec3(1.,.97,.93),smoothstep(.25,.95,up*.55+z*.55));col*=1.+k*.5;{float sh2=E.z>1.?smoothstep(.03,.2,s):smoothstep(.03,.10,s);al*=sh2;gl*=sh2;}vec4 x=vec4(col*al+vec3(.75,.86,1.)*gl*(1.-al)*(1.+k*2.),min(1.,al+gl*.6));best=best+x*(1.-best.a);}
  return best;}
 float stone(vec3 o,vec3 q,vec3 c,vec3 e,out vec3 N){vec3 a=(o-c)/e,b=q/e;float A=dot(b,b),B=dot(a,b),D=B*B-A*(dot(a,a)-1.);if(D<0.)return 1e5;float x=(-B-sqrt(D))/A;N=normalize((a+b*x)/e);return x>.05?x:1e5;}
 vec3 look(vec3 o,vec3 q,out float T){vec3 c=sky(q);T=1e5;vec3 N,n;
@@ -29,7 +29,7 @@ void main(){vec2 p=(gl_FragCoord.xy*2.-r)/r.y-sh;vec3 q=normalize(V*vec3(p,f));f
  if(q.y<-.0008){float w=-ro.y/q.y;vec3 P=ro+q*w;float e=.02+w*.0025,h=wave(P.xz),fl=1./(1.+w*.05);vec3 N=normalize(vec3((h-wave(P.xz+vec2(e,0.)))/e*fl,1.,(h-wave(P.xz+vec2(0.,e)))/e*fl));vec3 R=reflect(q,N);R.y=abs(R.y)+.0005;float T2;c=look(P,R,T2);
   float F=.10+.86*pow(1.-max(dot(-q,N),0.),3.2);c=c*F+vec3(.006,.012,.020)*(1.-F);c=mix(sky(vec3(q.x,.004,q.z)),c,exp(-w*.016));vec3 z=look(ro,q,T);if(T<w)c=z;else{vec4 A=arcs(ro,q,vec3(0.,1.1,0.),vec3(0.,3.15,7.),2.75,.13,w);c=c*(1.-A.a)+A.rgb;A=arcs(ro,q,vec3(0.,1.25,17.),vec3(0.,3.2,24.),2.45,.31,w);c=c*(1.-A.a)+A.rgb;}}
  else c=look(ro,q,T);
- vec2 u=gl_FragCoord.xy/r-.5;c*=1.-dot(u,u)*.75;c*=d;c=c/(1.+c*.22);c=pow(max(c,0.),vec3(.86));c+=(h1(gl_FragCoord.xy+fract(t)*61.)-.5)*.014;gl_FragColor=vec4(c,1.);}`;
+ vec2 u=gl_FragCoord.xy/r-.5;c*=1.-dot(u,u)*.75;c*=d;c=c/(1.+c*.22);c=pow(max(c,0.),vec3(.86));c+=(h1(gl_FragCoord.xy)-.5)*.006;gl_FragColor=vec4(c,1.);}`;
 const mix = (a, b, x) => a + (b - a) * x, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * x * (x * (x * 6 - 15) + 10); };
 export function world(cv) {
   const gl = cv.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" }); if (!gl) return null;
