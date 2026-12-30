@@ -112,3 +112,9 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 
 $("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText("ilmazsyed@gmail.com"); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Select the address to copy"; } setTimeout(() => ($("copy").textContent = "Copy email"), 2500); });
 addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && !document.querySelector("dialog[open]")) { e.preventDefault(); chat.showModal(); $("q1").focus(); } });
+
+/* Shareable links: /?ask=a question opens with its answer, /?brief=text runs the fit check */
+const link = new URLSearchParams(location.search), asked = (link.get("ask") || "").slice(0, 600), brief = (link.get("brief") || "").slice(0, 6000);
+if (asked || brief) history.replaceState(null, "", location.pathname + location.hash);
+if (asked) ask(asked);
+else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").requestSubmit(); }
