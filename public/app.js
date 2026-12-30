@@ -1,8 +1,8 @@
-import { chrome } from "/chrome.js";
+import { world } from "/world.js";
 const $ = (i) => document.getElementById(i), all = (s) => document.querySelectorAll(s);
 document.documentElement.classList.add("js");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const face = chrome($("chrome"));
+const face = world($("world"));
 if (!face) document.documentElement.classList.add("flat");
 
 /* Hiring lens */
@@ -141,8 +141,17 @@ if (asked) ask(asked);
 else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").requestSubmit(); }
 
 /* Talk to me: loaded only when someone starts a conversation */
-all("[data-call]").forEach((b) => b.addEventListener("click", async () => { hush(); if (chat.open) chat.close(); $("call").showModal(); try { (await import("/call.js")).start(); } catch { $("cstate").textContent = "The conversation could not load. Check your connection."; } }));
+all("[data-call]").forEach((b) => b.addEventListener("click", async () => { hush(); if (chat.open) chat.close(); $("call").showModal(); face?.rest(true); try { (await import("/call.js")).start(); } catch { $("cstate").textContent = "The conversation could not load. Check your connection."; } }));
 all("[data-role]").forEach((b) => b.addEventListener("click", () => { $("brief").value = b.dataset.role; $("jd").requestSubmit(); }));
 $("brief").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("jd").requestSubmit(); } });
 early($("brief"), (v) => ({ mode: "fit", text: v }), 8);
 all("[data-ask] input").forEach((i) => early(i, (v) => ({ text: v, history: hist }), 14));
+$("call").addEventListener("close", () => face?.rest(false));
+
+/* Panels lean very slightly towards the pointer */
+if (!calm && matchMedia("(hover: hover)").matches) all(".jd, .race, .shots figure, .stage").forEach((e) => { e.classList.add("lean"); e.addEventListener("pointermove", (v) => { const b = e.getBoundingClientRect(); e.style.setProperty("--rx", ((.5 - (v.clientY - b.top) / b.height) * 5).toFixed(2) + "deg"); e.style.setProperty("--ry", (((v.clientX - b.left) / b.width - .5) * 6).toFixed(2) + "deg"); }); e.addEventListener("pointerleave", () => { e.style.setProperty("--rx", "0deg"); e.style.setProperty("--ry", "0deg"); }); });
+/* The portrait floats in front of the world */
+if (!calm) addEventListener("pointermove", (e) => { const m = document.querySelector(".me"); m.style.setProperty("--x", (e.clientX / innerWidth - .5) * -16 + "px"); m.style.setProperty("--y", (e.clientY / innerHeight - .5) * -9 + "px"); }, { passive: true });
+new IntersectionObserver(([e]) => $("fab").classList.toggle("end-off", e.isIntersecting), { threshold: .5 }).observe($("contact"));
+/* Today's covers come from the live sites; a saved picture stands in if one is out of reach */
+all("[data-still]").forEach((i) => { const f = () => { i.onerror = null; i.src = i.dataset.still; }; i.onerror = f; if (i.complete && i.currentSrc && !i.naturalWidth) f(); });

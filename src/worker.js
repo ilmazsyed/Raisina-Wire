@@ -84,11 +84,27 @@ async function call(req, env, url) {
   } catch (e) { console.error("choosing failed", e?.message); return out(["unknown"]); }
 }
 
+// Today's magazine cover, read from the magazine's own page and kept for an hour.
+const MAGS = { raisina: "https://raisinawire.com/magazine", defnet: "https://defnet.calibrex.org/magazine" };
+async function cover(url, ctx) {
+  const page = MAGS[url.pathname.split("/").pop()]; if (!page) return say("Not found.", 404);
+  const key = new Request(url.origin + url.pathname), hit = await caches.default.match(key); if (hit) return hit;
+  try {
+    const html = await (await fetch(page, { signal: AbortSignal.timeout(6000) })).text();
+    const tag = (html.match(/<meta[^>]+property=["']og:image["'][^>]*>/i) || [])[0] || "", src = new URL((tag.match(/content=["']([^"']+)/i) || [])[1].replace(/&amp;/g, "&"), page);
+    if (src.protocol !== "https:" || !/(^|\.)(raisinawire\.com|calibrex\.org)$/.test(src.hostname)) throw new Error("unexpected picture address");
+    const r = await fetch(src, { signal: AbortSignal.timeout(6000) }); if (!r.ok || !/^image\/(jpeg|png|webp)/.test(r.headers.get("content-type") || "")) throw new Error("no picture");
+    const out = new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
+    ctx.waitUntil(caches.default.put(key, out.clone())); return out;
+  } catch (e) { console.error("cover failed", e?.message); return say("No cover right now.", 502); }
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     const isCall = url.pathname === "/api/call" || url.pathname === "/api/turn";
+    if (url.pathname.startsWith("/api/cover/")) return cover(url, ctx);
     if (url.pathname !== "/api/ask" && !isCall) return say("Not found.", 404);
     if (req.method !== "POST") return say("Send a question with POST.", 405);
     if (req.headers.get("origin") !== url.origin) return say("Ask from the website.", 403);

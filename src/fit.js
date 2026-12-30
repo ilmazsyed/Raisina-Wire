@@ -36,6 +36,8 @@ export const PROOF = {
   star: "Channel and brand promotion at Star, 2014 to 2016",
   compliance: "Benchmarked 12 Bengali news pages, reviewed against Indian advertising, consumer and trade mark rules",
   raisina: "Founder and editor of Raisina Wire, on geopolitics, security and markets, in three languages",
+  channels: "Leads three 24×7 live TV channels with Shorts: Rashtrix TV, Raisina TV and DefNet TV",
+  papers: "Publishes a daily Bengali e-paper and two daily digital magazines, Raisina Wire and Defence Network",
   languages: "Works in English, Hindi and Bengali",
   academy: "The Calibrex Academy offers 53 courses in newsroom craft, AI, compliance and open-source research",
 };
@@ -46,7 +48,7 @@ H: one headline id
 E: three evidence ids, strongest first for this role, separated by commas
 T: up to three short requirements copied word for word from the brief that are firm (a language, licence, degree, budget or team size; never a place) and that none of the evidence covers, separated by semicolons; or none
 
-Choosing evidence: for editor, newsroom or channel posts, prefer rashtrix, calcutta, nktv, news18, years, views. For presenter or reporter posts, prefer bigstory, jaijawan, border, conflict, news18. For AI, product or technology, prefer onair, nrcs, studio, approval, founder. For defence, research or security, prefer border, osint, studio, conflict, analysis, ncc. For brand, social, marketing or sales, prefer views, engagement, campaign, star, compliance. For HR or operations, prefer hr, nrcs, approval. Use "founder" only for product, business or technology roles. For editor posts the headline is usually lead.
+Choosing evidence: for editor, newsroom or channel posts, prefer channels, papers, rashtrix, calcutta, nktv, news18, years, views. For presenter or reporter posts, prefer bigstory, jaijawan, border, conflict, news18. For AI, product or technology, prefer onair, nrcs, studio, approval, founder. For defence, research or security, prefer border, osint, studio, conflict, analysis, ncc. For brand, social, marketing or sales, prefer views, engagement, campaign, star, compliance. For HR or operations, prefer hr, nrcs, approval. Use "founder" only for product, business or technology roles. For editor posts the headline is usually lead.
 
 If the brief is clearly not about work or a project, reply only: H: none
 

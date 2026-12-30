@@ -256,5 +256,13 @@
 {
 "id": "defence",
 "text": "I’ve been a defence journalist since 2011. I’ve reported from the India–China border, the Myanmar border, Nagaland and Kashmir. Before that, I was an NCC cadet, from 2006 to 2009."
+},
+{
+"id": "channels",
+"text": "I lead three news brands: Rashtrix, Raisina Wire and DefNet. Each one runs a live TV channel around the clock, and publishes Shorts. You can watch them from this page."
+},
+{
+"id": "papers",
+"text": "Rashtrix publishes a Bengali e-paper every day, in morning and evening editions. Raisina Wire and DefNet each publish a daily digital magazine."
 }
 ]

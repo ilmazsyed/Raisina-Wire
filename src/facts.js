@@ -48,6 +48,8 @@ NEWS BRANDS AND AUDIENCE
 - Rashtrix 24x7: a Bengali-first digital channel launched 1 June 2026. 11.29 crore (112.9 million) views across Facebook, Instagram and YouTube, June to December 2026, as reported by Meta and Google.
 - In 8 to 22 July 2026, Rashtrix had the smallest audience of six Bengali news pages compared and the highest Facebook engagement rate: 0.97%, next best 0.030% (Rival IQ).
 - Raisina Wire: independent publication on geopolitics, security and markets in English, Hindi and Bengali. Live wire, signed analysis, TV channel and daily digital magazine (issue 31 on 30 December 2026, 32 pages).
+- PUBLISHED DAILY under his leadership: Dainik Rashtrix, a Bengali e-paper with morning and evening editions (rashtrix.live/epaper); the Raisina Wire daily digital magazine (raisinawire.com/magazine); the Defence Network (DefNet) daily digital magazine (defnet.calibrex.org/magazine).
+- ON AIR 24x7 under his leadership: Rashtrix TV, Raisina TV and DefNet TV, each streaming live news around the clock and publishing Shorts. Rashtrix and DefNet also run live Shorts channels. Raisina TV uses AI anchors.
 - Brand work: Rashtrix positioning ("We don't count people, we listen to them") and the 2026 Break the Box campaign; a data-led advertiser pitch deck; benchmarks across 12 Bengali news pages, reviewed against Indian advertising, consumer and trade mark rules.
 
 AWARDS AND HONOURS: Best Army Cadet, West Bengal and Sikkim Directorate, NCC, 2009. Chosen as NCC delegate to Vietnam, 2009. No journalism awards are listed on this site.

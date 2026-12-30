@@ -8,6 +8,6 @@ with sync_playwright() as p:
         H=g.evaluate('document.documentElement.scrollHeight'); print(n,'width',g.evaluate('[document.documentElement.scrollWidth,innerWidth]'),'height',H)
         y=0;k=1
         while y<H-h:
-            y+=int(h*.92); g.evaluate(f'scrollTo({{top:{y},behavior:"instant"}})'); g.wait_for_timeout(700); g.screenshot(path=f'/tmp/{n}{k}.png'); k+=1
+            y+=int(h*.92); g.evaluate(f'scrollTo({{top:{y},behavior:"instant"}})'); g.wait_for_timeout(1500); g.screenshot(path=f'/tmp/{n}{k}.png'); k+=1
         g.click('#fab'); g.fill('#q1','What has he built?'); g.keyboard.press('Enter'); g.wait_for_timeout(1500); g.screenshot(path=f'/tmp/{n}chat.png'); print(k,er)
     b.close()
