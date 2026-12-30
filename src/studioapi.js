@@ -160,6 +160,17 @@ export async function handleStudio(request, env, url, { json, err, currentUser, 
     const { results } = await env.DB.prepare("SELECT g.*, r.vdo_room, r.mode, r.channel FROM studio_guests g JOIN studio_rooms r ON r.id=g.room_id WHERE r.status='open' AND r.channel=? AND g.consent=1 AND g.state IN ('green','ready','onair') ORDER BY g.state='onair' DESC, g.updated_at DESC").bind(ch).all();
     return json({ guests: results.map(g => ({ id: g.id, name: g.name, title: g.title, state: g.state, sessionId: g.session_id, tracks: parse(g.tracks, {}), vdo: roomMode(env, g) === "vdo" ? vdoView(g, g) : "", online: Date.parse(g.updated_at.replace(" ", "T") + (g.updated_at.includes("Z") ? "" : "Z")) > Date.now() - 6 * 3600e3 })) }, 200, { "cache-control": "no-store" });
   }
+  // The consent & rights ledger (compliance): every guest's recorded broadcast consent — who
+  // agreed, when, and the exact wording. Cameras are hardware and carry no personal consent.
+  if (parts[0] === "consent" && m === "GET") {
+    const from = clean(url.searchParams.get("from"), 10), to = clean(url.searchParams.get("to"), 10);
+    const where = ["g.consent_at IS NOT NULL"], binds = [];
+    if (from) { where.push("g.consent_at >= ?"); binds.push(from); }
+    if (to) { where.push("g.consent_at <= ?"); binds.push(to + "T23:59:59Z"); }
+    const { results } = await env.DB.prepare(`SELECT g.id, g.name, g.title, g.role, g.consent, g.consent_at, g.consent_text, g.state, r.channel, r.title AS room FROM studio_guests g JOIN studio_rooms r ON r.id=g.room_id WHERE ${where.join(" AND ")} ORDER BY g.consent_at DESC LIMIT 1000`).bind(...binds).all();
+    return json({ records: results.map(x => ({ id: x.id, name: x.name, title: x.title, role: x.role, consent: !!x.consent, consentAt: x.consent_at, consentText: x.consent_text, state: x.state, channel: x.channel, room: x.room })) }, 200, { "cache-control": "no-store" });
+  }
+
   // ---- hardware cameras / webcams / PTZ: each gets its own publisher link (camera.html) ----
   // A camera is a studio guest with role "camera", kept in a per-channel "Cameras" room. It joins
   // from its own page with no human green-room/consent and shows on the PCR grid like any source.
