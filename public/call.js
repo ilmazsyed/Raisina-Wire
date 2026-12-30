@@ -3,7 +3,7 @@ import { core } from "/core.js";
 import { wake, useMic, context, load, warm, play, stop, level, chime } from "/voice.js";
 const $ = (i) => document.getElementById(i), box = $("call"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let look = null, looking = null, mic = null, node = null, id = null, ends = 0, tick = 0, run = 0, phase = "off", said = [], past = [], warned = false, over = true, lines = {}, muted = false, ear = 0, talkId = 0;
-const FIRST = ["f-good", "f-see", "f-right", "f-sure", "w-type", "a-custom", "call-hello", "hi", "again", "price", "unknown", "offtopic", "real", "fine", "summary", "contact", "welcome", "warn", "border", "products", "why", "role", "work", "rashtrix", "channels", "onair", "osint", "bye", "timeup", "p-any", "tech", "workflow", "engage", "respect", "opinion"];
+const FIRST = ["f-see", "f-right", "w-type", "a-custom", "call-hello", "hi", "again", "price", "unknown", "offtopic", "real", "fine", "summary", "contact", "welcome", "warn", "border", "products", "why", "role", "work", "rashtrix", "channels", "onair", "osint", "bye", "timeup", "p-any", "tech", "workflow", "engage", "respect", "opinion"];
 
 /* What appears around him while he talks: picture, name, and what a tap asks */
 const H = { kameng: ["/img/field-kameng.webp", "West Kameng", "What did you report on from the border?"], troops: ["/img/field-troops.webp", "With the Army, LAC", "Tell me about Jai Jawan"], crew: ["/img/field-crew.webp", "North Eastern border", "What did you report on from the border?"], studio: ["/img/studio.webp", "Intelligence Studio", "What is Intelligence Studio?"], nrcs: ["/img/nrcs.webp", "NRCS", "What is NRCS?"], onair: ["/img/defnet.webp", "OnAir", "What is OnAir?"], hr: ["/img/hr.webp", "CalibrexHR", "What is CalibrexHR?"], paper: ["/img/print-rashtrix.webp", "Dainik Rashtrix", "What do you publish every day?"], dmag: ["/img/print-defnet.webp?v=4", "Defence Network Magazine", "Tell me about the DefNet magazine"], mag: ["/img/print-raisina.webp", "Raisina Wire", "What is Raisina Wire?"], rtv: ["/img/tv-rashtrix.webp", "Rashtrix TV", "Which TV channels do you run?"], rwtv: ["/img/tv-raisina.webp", "Raisina TV", "Which TV channels do you run?"], dtv: ["/img/tv-defnet.webp", "DefNet TV", "What is DefNet?"] };
@@ -53,7 +53,7 @@ function begin(q) {
   const late = new Promise((_, no) => setTimeout(() => no(Object.assign(new Error("slow"), { slow: true })), 11000));
   const p = Promise.race([go(1), late]).then((d) => { for (const [k, t] of Object.entries(d.text || {})) lines[k] ||= { id: k, text: t }; (d.say || []).forEach((k) => load(k).catch(() => {})); return d; }); p.catch(() => {}); return { p, stop: halt, again: () => begin(q) };
 }
-const FILL = ["f-good", "f-see", "f-right", "f-sure"]; let fills = 0;
+const FILL = ["f-see", "f-right"]; let fills = 0;
 async function settle(job) {
   if (over) return; const mine = ++run; mode("think", "Thinking");
   try {

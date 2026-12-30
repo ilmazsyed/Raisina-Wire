@@ -977,19 +977,11 @@
 "for": "any other private or personal question"
 },
 {
-"id": "f-good",
-"text": "Ah, good question."
-},
-{
 "id": "f-see",
 "text": "Right, let me think."
 },
 {
 "id": "f-right",
 "text": "Well, let me put it this way."
-},
-{
-"id": "f-sure",
-"text": "Sure, happy to tell you."
 }
 ]
