@@ -70,8 +70,8 @@ async function ask(q) {
   const me = el("p", q, "msg u"), it = el("div", null, "msg a"); log.append(me, it); log.setAttribute("aria-busy", "true"); state("Reading the record", true); log.scrollTop = log.scrollHeight;
   try {
     const said = (await lines).find((l) => l.q === q);
-    const a = said ? said.text : await getAnswer({ text: q, history: hist });
-    render(it, a); log.scrollTop = Math.max(0, me.offsetTop - log.offsetTop - 12);
+    const t0 = performance.now(), a = said ? said.text : await getAnswer({ text: q, history: hist });
+    it.dataset.ms = Math.round(performance.now() - t0); render(it, a); log.scrollTop = Math.max(0, me.offsetTop - log.offsetTop - 12);
     hist.push({ role: "user", content: q }, { role: "assistant", content: a });
     const go = el("div", null, "go"); PLACES.filter(([r]) => r.test(a)).slice(0, 2).forEach(([, h, x]) => { const l = el("a", x); l.href = h; l.onclick = () => chat.close(); go.append(l); }); busy = false; state("Ready", false);
     if (said) { const h = hearButton(said.id); it.append(h); if (talk) play(said.id, h); }
