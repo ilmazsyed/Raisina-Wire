@@ -1,9 +1,9 @@
-import { wake, play as say, stop, level } from "/voice.js?v=b604ac9f9a";
+import { wake, play as say, stop, level } from "/voice.js?v=2b2e03ccb4";
 const $ = (i) => document.getElementById(i), all = (s) => document.querySelectorAll(s);
 document.documentElement.classList.add("js");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* The scenery loads by itself: if any of it fails, the page, the photo and the conversation carry on */
-let face = null; import("/world.js?v=b604ac9f9a").then((m) => { face = m.world($("world")); if (!face) throw new Error("no 3D here"); }).catch(() => document.documentElement.classList.add("flat"));
+let face = null; import("/world.js?v=2b2e03ccb4").then((m) => { face = m.world($("world")); if (!face) throw new Error("no 3D here"); }).catch(() => document.documentElement.classList.add("flat"));
 
 /* Hiring lens */
 const LENS = {
@@ -54,7 +54,7 @@ const hist = [], log = $("log"), chat = $("chat"), PLACES = [[/calibrex|onair|nr
 let busy = false, talk = false;
 const state = (s, on) => { $("state").textContent = s; chat.classList.toggle("busy", on); face?.speak(on); };
 /* His voice: recorded answers in an AI version of it. The portrait moves with the real sound. */
-let kept = null; const lines = () => (kept ||= fetch("/lines.json?v=b604ac9f9a").then((r) => r.json()).catch(() => ((kept = null), [])));
+let kept = null; const lines = () => (kept ||= fetch("/lines.json?v=2b2e03ccb4").then((r) => r.json()).catch(() => ((kept = null), [])));
 let loop = 0, btn = null, turn = 0;
 function hush() { turn++; stop(); cancelAnimationFrame(loop); if (btn) { btn.classList.remove("on"); btn.lastElementChild.textContent = btn.dataset.label; btn = null; } $("ava").style.transform = ""; if (!busy) state("Ready", false); }
 async function play(id, b) {
@@ -139,12 +139,12 @@ if (asked) ask(asked);
 else if (brief) { $("brief").value = brief; $("jd").scrollIntoView(); $("jd").requestSubmit(); }
 
 /* Talk to me: loaded only when someone starts a conversation. Sound is woken inside the tap, as phones require */
-all("[data-call]").forEach((b) => { b.addEventListener("pointerenter", () => import("/call.js?v=b604ac9f9a").catch(() => {}), { once: true }); b.addEventListener("click", async () => { hush(); wake(true); if (chat.open) chat.close(); $("call").showModal(); face?.rest(true); try { (await import("/call.js?v=b604ac9f9a")).start(); } catch {
+all("[data-call]").forEach((b) => { b.addEventListener("pointerenter", () => import("/call.js?v=2b2e03ccb4").catch(() => {}), { once: true }); b.addEventListener("click", async () => { hush(); wake(true); if (chat.open) chat.close(); $("call").showModal(); face?.rest(true); try { (await import("/call.js?v=2b2e03ccb4")).start(); } catch {
   // a page left open across an update: load the new one once, and open the conversation again there
   let once = true; try { once = !sessionStorage.getItem("fresh"); sessionStorage.setItem("fresh", "1"); } catch { once = false; } if (once) return location.replace("/?talk=" + Date.now()); $("cstate").textContent = "The conversation could not load. Please refresh the page and try again."; } }); });
 $("call").addEventListener("close", () => face?.rest(false));
 
-if (!calm) import("/scenes.js?v=b604ac9f9a").then((m) => m.scenes((b) => face?.rest(b))).catch(() => document.documentElement.classList.add("rest")); else document.documentElement.classList.add("rest");
+if (!calm) import("/scenes.js?v=2b2e03ccb4").then((m) => m.scenes((b) => face?.rest(b))).catch(() => document.documentElement.classList.add("rest")); else document.documentElement.classList.add("rest");
 new IntersectionObserver(([e]) => $("fab").classList.toggle("end-off", e.isIntersecting), { threshold: .5 }).observe($("contact"));
 /* Today's covers come from the live sites; a saved picture stands in if one is out of reach */
 all("[data-still]").forEach((i) => { const f = () => { i.onerror = null; i.src = i.dataset.still; }; i.onerror = f; if (i.complete && i.currentSrc && !i.naturalWidth) f(); });

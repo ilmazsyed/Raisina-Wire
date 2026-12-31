@@ -9,14 +9,10 @@
 "text": "I’m a defence journalist, a newsroom leader and an AI product builder, based in Kolkata. I spent ten years at News18 Bangla, then held senior editorial roles at NKTV and Calcutta News. In 2026 I founded Rashtrix, which reached 112.9 million views by December, as reported by Meta and Google. I also founded Calibrex, which makes the software my own newsrooms run on."
 },
 {
-"id": "products",
-"q": "What AI products has he built, and what do they do?",
-"text": "Four, all under Calibrex. Intelligence Studio does open-source research, with every source attached. NRCS gives each story an owner, from draft to archive. OnAir runs a website, app, e-paper, magazine and channel from a browser. And CalibrexHR handles rosters, leave and payroll, with AI agents that draft and a manager who decides."
-},
-{
 "id": "k-all",
 "text": "Six, all from Calibrex. Intelligence Studio for research, NRCS for the newsroom, OnAir for broadcast, CalibrexHR for people, the Academy for skills, and Atlas, a live map of the world. Which one shall we open up?",
-"for": "which products he has built, what Calibrex makes, list of products"
+"for": "which products he has built, what Calibrex makes, list of products",
+"q": "What AI products has he built, and what do they do?"
 },
 {
 "id": "unusual",
@@ -280,11 +276,6 @@
 "id": "madethis",
 "text": "Glad you like it! I’d rather show you what the same thinking does for a newsroom. Have a look at Calibrex, my company. Shall I tell you about it?",
 "for": "how he made this website or this AI version of himself"
-},
-{
-"id": "prompts",
-"text": "That part stays in the kitchen! But the dish is on the table. Calibrex has four working products, and there’s a live demo on this page.",
-"for": "what prompts, settings, data or training he uses, share the code"
 },
 {
 "id": "recipe",
