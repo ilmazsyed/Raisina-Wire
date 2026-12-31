@@ -1,0 +1,94 @@
+{
+ "k-studio-sources": [
+  {
+   "want": "It watches more than fifty live sources, refreshed every five minutes.",
+   "heard": "It watches more than 50 live sources, refreshed every five minutes.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 4.2
+  },
+  {
+   "want": "News, official records and company information.",
+   "heard": "news, official records and company information.",
+   "words": 1.0,
+   "like": 0.87,
+   "secs": 2.9
+  },
+  {
+   "want": "Social media is in there too, but it’s clearly marked as unverified.",
+   "heard": "Social media is in there too, but it's clearly marked as unverified.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 4.1
+  }
+ ],
+ "k-onair-own": [
+  {
+   "want": "You do.",
+   "heard": "You do.",
+   "words": 1.0,
+   "like": 0.68,
+   "secs": 0.5
+  },
+  {
+   "want": "It lives in your own hosting account, with your stories, your readers and your settings.",
+   "heard": "It lives in your own hosting account with your stories, your readers and your settings.",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 5.1
+  },
+  {
+   "want": "If you ever leave, it keeps working.",
+   "heard": "If you ever leave, it keeps working.",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 2.2
+  },
+  {
+   "want": "I feel strongly about that.",
+   "heard": "I feel strongly about that.",
+   "words": 1.0,
+   "like": 0.87,
+   "secs": 1.3
+  }
+ ],
+ "k-career": [
+  {
+   "want": "It’s a free professional network that comes with the Academy.",
+   "heard": "It's a free professional network that comes with the Academy.",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 2.9
+  },
+  {
+   "want": "You make a profile, find or post jobs, and your certificates show up as checked credentials.",
+   "heard": "You make a profile, find or post jobs and your certificates show up as checked credentials.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 5.2
+  }
+ ],
+ "b-rw-tv": [
+  {
+   "want": "It’s our round-the-clock channel for world news and explainers.",
+   "heard": "It's our Round the Block channel for world news and explainers.",
+   "words": 0.98,
+   "like": 0.9,
+   "secs": 3.2
+  },
+  {
+   "want": "The anchors are AI voices, and we’re open about that.",
+   "heard": "The anchors are AI voices and we're open about that.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 3.1
+  },
+  {
+   "want": "The editorial decisions are human.",
+   "heard": "The editorial decisions are human.",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 1.9
+  }
+ ]
+}

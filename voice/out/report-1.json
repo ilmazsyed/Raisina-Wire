@@ -1,0 +1,110 @@
+{
+ "recipe": [
+  {
+   "want": "That part stays in the kitchen!",
+   "heard": "That part stays in the kitchen.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 1.6
+  },
+  {
+   "want": "But the dish is on the table.",
+   "heard": "But the dish is on the table.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 1.8
+  },
+  {
+   "want": "Calibrex has six products, and there’s a live demo on this page.",
+   "heard": "Cali Brex has six products and there's a live demo on this page.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 3.6
+  }
+ ],
+ "k-nrcs-flow": [
+  {
+   "want": "The desk assigns it with an owner and a deadline.",
+   "heard": "The desk assigns it with an owner and a deadline.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.9
+  },
+  {
+   "want": "The reporter drafts, the editor works on it, someone signs it off, and the rundown shows it’s ready for air.",
+   "heard": "The reporter drafts, the editor works on it, someone signs it off, and the rundown shows it's ready for air.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 6.5
+  },
+  {
+   "want": "Nothing gets lost in a chat group.",
+   "heard": "Nothing gets lost in a chat group.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 1.9
+  }
+ ],
+ "k-hr-diff": [
+  {
+   "want": "Most HR apps are opened once a month, for the payslip.",
+   "heard": "Most HR apps are opened once a month for the base lip.",
+   "words": 0.95,
+   "like": 0.91,
+   "secs": 3.1
+  },
+  {
+   "want": "This one has a company feed, chat and mail inside, so people actually want to open it.",
+   "heard": "This one has a company feed, chat and mail inside so people actually want to open it.",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 5.5
+  }
+ ],
+ "b-rx-trust": [
+  {
+   "want": "Yes.",
+   "heard": "Yes",
+   "words": 1.0,
+   "like": 0.74,
+   "secs": 0.6
+  },
+  {
+   "want": "It has no link with any government or political party.",
+   "heard": "It has no link with any government or political party.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.9
+  },
+  {
+   "want": "We publish what we can stand behind, and when we get something wrong, we correct it openly.",
+   "heard": "We publish what we can stand behind, and when we get something wrong, we correct it openly.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 5.2
+  }
+ ],
+ "b-dn-how": [
+  {
+   "want": "Our own stories are written and checked by editors.",
+   "heard": "Our own stories are written and checked by editors.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 2.9
+  },
+  {
+   "want": "Shorter wire reports are built from several published sources and clearly marked.",
+   "heard": "Shorter wire reports are built from several published sources and clearly marked.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 4.2
+  },
+  {
+   "want": "If one is wrong, we correct it or take it down.",
+   "heard": "we correct it or take it down.",
+   "words": 0.79,
+   "like": 0.9,
+   "secs": 2.9
+  }
+ ]
+}

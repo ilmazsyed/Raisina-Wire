@@ -1,0 +1,110 @@
+{
+ "k-who": [
+  {
+   "want": "Newsrooms and publishers, investigators and analysts, and any workplace with a team to look after, like a hospital, a school or a hotel.",
+   "heard": "Newsrooms and publishers, investigators and analysts and any workplace with a team to look after like a hospital, a school or a hotel.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 8.6
+  },
+  {
+   "want": "Which one are you?",
+   "heard": "Which one are you?",
+   "words": 1.0,
+   "like": 0.8,
+   "secs": 1.0
+  }
+ ],
+ "k-nrcs-who": [
+  {
+   "want": "Anyone from a single independent journalist to a round-the-clock network.",
+   "heard": "anyone from a single, independent journalist to a round-the-clock network.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 4.2
+  },
+  {
+   "want": "The small teams often feel the difference first, because one person is doing five jobs.",
+   "heard": "The small teams often feel the difference first, because one person is doing five jobs.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 4.8
+  }
+ ],
+ "k-hr-agents": [
+  {
+   "want": "Someone calls in sick at six in the morning.",
+   "heard": "Someone calls in sick at 6 in the morning.",
+   "words": 0.96,
+   "like": 0.88,
+   "secs": 2.6
+  },
+  {
+   "want": "The agent finds who can cover, and drafts the change.",
+   "heard": "The agent finds who can cover and drafts the change.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 2.9
+  },
+  {
+   "want": "A manager just says yes or no.",
+   "heard": "A manager just says yes or no.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 1.6
+  },
+  {
+   "want": "A person always approves.",
+   "heard": "A person always approves.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 1.3
+  }
+ ],
+ "b-rx-watch": [
+  {
+   "want": "At rashtrix.live, on YouTube and on Facebook.",
+   "heard": "at Drasterics.live on YouTube and on Facebook.",
+   "words": 0.91,
+   "like": 0.91,
+   "secs": 3.6
+  },
+  {
+   "want": "You can also install the app from the website, and get an alert when big news breaks.",
+   "heard": "You can also install the app from the website and get an alert when big news breaks.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 4.2
+  }
+ ],
+ "b-all": [
+  {
+   "want": "Rashtrix is for Bengal, in Bengali.",
+   "heard": "Rastrix is for Bengal, in Bengali.",
+   "words": 0.91,
+   "like": 0.88,
+   "secs": 2.4
+  },
+  {
+   "want": "Raisina Wire is for the big picture, geopolitics and markets.",
+   "heard": "Rice seen a virus for the big picture, geopolitics and markets.",
+   "words": 0.92,
+   "like": 0.92,
+   "secs": 3.3
+  },
+  {
+   "want": "DefNet is all defence.",
+   "heard": "Deafnet is all defense.",
+   "words": 0.92,
+   "like": 0.87,
+   "secs": 1.8
+  },
+  {
+   "want": "Three audiences, one way of working.",
+   "heard": "Three audiences, one way of working.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 2.0
+  }
+ ]
+}

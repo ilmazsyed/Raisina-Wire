@@ -1,0 +1,94 @@
+{
+ "k-which": [
+  {
+   "want": "If you need to check facts, take Intelligence Studio.",
+   "heard": "If you need to check facts, take Intelligence Studio.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 2.7
+  },
+  {
+   "want": "If your desk is chaotic, NRCS.",
+   "heard": "If your desk is chaotic, NRCS",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 2.5
+  },
+  {
+   "want": "If you want your own channel, OnAir.",
+   "heard": "If you want your own channel on air",
+   "words": 1.0,
+   "like": 0.87,
+   "secs": 2.0
+  },
+  {
+   "want": "And if you manage people, CalibrexHR.",
+   "heard": "And if you manage people, Calybrex HR",
+   "words": 0.97,
+   "like": 0.9,
+   "secs": 2.8
+  },
+  {
+   "want": "What’s your problem like?",
+   "heard": "What's your problem like?",
+   "words": 1.0,
+   "like": 0.82,
+   "secs": 1.5
+  }
+ ],
+ "k-nrcs-replace": [
+  {
+   "want": "The chat groups, the spreadsheets, and the call that starts with, who has that story?",
+   "heard": "the chat groups, the spreadsheets, and the call that starts with, who has that story.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 4.7
+  },
+  {
+   "want": "It runs in a browser, so there are no servers to buy.",
+   "heard": "It runs in a browser, so there are no servers to buy.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 2.6
+  }
+ ],
+ "k-hr-bos": [
+  {
+   "want": "It’s the bigger edition.",
+   "heard": "It's the bigger edition.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 1.1
+  },
+  {
+   "want": "Everything in CalibrexHR, plus finance, buying, stock, assets, projects and customers, with an AI analyst on top.",
+   "heard": "Everything in Gallibreaks HR plus finance, buying, stock, assets, projects and customers  with an AI analyst on top.",
+   "words": 0.96,
+   "like": 0.94,
+   "secs": 8.2
+  },
+  {
+   "want": "You can start with HR and grow into it.",
+   "heard": "You can start with HR and grow into it.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.2
+  }
+ ],
+ "b-rx-start": [
+  {
+   "want": "We launched on the first of June, 2026.",
+   "heard": "We launched on the 1st of June, 2026.",
+   "words": 0.96,
+   "like": 0.89,
+   "secs": 2.8
+  },
+  {
+   "want": "By December it had reached 112.9 million views across Facebook, Instagram and YouTube, as reported by Meta and Google.",
+   "heard": "By December, it had reached 112.9 million views across Facebook, Instagram and YouTube  as reported by Meta and Google.",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 8.3
+  }
+ ]
+}

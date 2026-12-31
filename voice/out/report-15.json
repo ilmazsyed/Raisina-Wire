@@ -1,0 +1,87 @@
+{
+ "k-studio-case": [
+  {
+   "want": "Say you want to know who’s really behind a company that won a contract.",
+   "heard": "Say you want to know who's really behind a company that won a contract.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 3.7
+  },
+  {
+   "want": "You set the question, it gathers the records, draws the connections, and you check each one before you write.",
+   "heard": "You set the question, it gathers the records, draws the connections and you check each one before you write.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 5.8
+  }
+ ],
+ "k-onair-proof": [
+  {
+   "want": "Rashtrix, Raisina Wire and DefNet, all live right now.",
+   "heard": "Rastrix, Ryse, Cenowire, and DeafNet all live right now.",
+   "words": 0.89,
+   "like": 0.92,
+   "secs": 4.1
+  },
+  {
+   "want": "They’re my own brands, so OnAir was tested on us first.",
+   "heard": "They are my own brands, so On Air was tested on us first.",
+   "words": 0.99,
+   "like": 0.9,
+   "secs": 3.2
+  },
+  {
+   "want": "You can open any of them from this page.",
+   "heard": "You can open any of them from this page.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 2.1
+  }
+ ],
+ "b-rx-why": [
+  {
+   "want": "I felt Bengali viewers were being counted, not heard.",
+   "heard": "I felt Bengali viewers were being counted, not heard.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.6
+  },
+  {
+   "want": "So our line became, we don’t count people, we listen to them.",
+   "heard": "So, our line became, we don't count people, we listen to them.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 4.2
+  },
+  {
+   "want": "Everything at Rashtrix starts from there.",
+   "heard": "Everything at Rashtrix starts from there.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 2.4
+  }
+ ],
+ "b-dn-inside": [
+  {
+   "want": "Four desks, which are news, world, defence and war.",
+   "heard": "Four desks, which are news, world, defense and war.",
+   "words": 0.97,
+   "like": 0.91,
+   "secs": 3.6
+  },
+  {
+   "want": "Then there’s live TV, Shorts, quick briefs and a daily magazine.",
+   "heard": "Then, there's live TV, shorts, quick briefs and a daily magazine.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 4.0
+  },
+  {
+   "want": "You can read it in English, Bengali or Hindi.",
+   "heard": "You can read it in English, Bengali or Hindi.",
+   "words": 1.0,
+   "like": 0.85,
+   "secs": 2.8
+  }
+ ]
+}

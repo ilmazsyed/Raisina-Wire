@@ -1,0 +1,66 @@
+{
+ "k-studio-out": [
+  {
+   "want": "You get a sourced brief, profiles of people and companies, a timeline of what happened, and a map of who’s connected to whom.",
+   "heard": "You get a sourced brief, profiles of people and companies,  a timeline of what happened and a map of who's connected to whom.",
+   "words": 1.0,
+   "like": 0.95,
+   "secs": 6.8
+  },
+  {
+   "want": "And every finding links back to where it came from.",
+   "heard": "and every finding links back to where it came from.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.7
+  }
+ ],
+ "k-onair-app": [
+  {
+   "want": "Yes, an app your readers install straight from your website.",
+   "heard": "Yes, and app your readers installed straight from your website.",
+   "words": 0.97,
+   "like": 0.9,
+   "secs": 3.5
+  },
+  {
+   "want": "It works on slow networks, lets them read offline, and sends breaking news alerts.",
+   "heard": "It works on slow networks, lets them read offline, and sends breaking news alerts.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 4.6
+  }
+ ],
+ "k-atlas": [
+  {
+   "want": "It’s a live, three-dimensional map of the world.",
+   "heard": "It's a live, three-dimensional map of the world.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 3.0
+  },
+  {
+   "want": "You can watch conflicts, aircraft and ships as they move, and each one links back to its source.",
+   "heard": "You can watch conflicts, aircraft and ships as they move and each one links back to its source.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 5.3
+  }
+ ],
+ "b-rw-mag": [
+  {
+   "want": "It’s a fresh digital magazine every day, on India and the world.",
+   "heard": "It's a fresh digital magazine every day on India and the world.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 3.7
+  },
+  {
+   "want": "A cover story, the big reads, and pages you can swipe through in ten minutes or so.",
+   "heard": "a cover story, the big reads and pages you can swipe through in 10 minutes or so.",
+   "words": 0.98,
+   "like": 0.93,
+   "secs": 4.5
+  }
+ ]
+}

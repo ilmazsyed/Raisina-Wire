@@ -1,0 +1,80 @@
+{
+ "k-studio-map": [
+  {
+   "want": "Yes, a live map that places events by location and severity, with the wire running underneath.",
+   "heard": "Yes, a live map that places events by location and severity, with the wire running underneath.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 5.9
+  },
+  {
+   "want": "There’s politics watch and market signals too, and it works on your phone.",
+   "heard": "There's politics watch and market signals too, and it works on your phone.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 3.7
+  }
+ ],
+ "k-onair-brand": [
+  {
+   "want": "Completely.",
+   "heard": "Completely.",
+   "words": 1.0,
+   "like": 0.77,
+   "secs": 0.7
+  },
+  {
+   "want": "Your logo, your colours, your web address, and graphics on air in your own look.",
+   "heard": "your logo, your colors, your web address and graphics on air in your own look.",
+   "words": 0.99,
+   "like": 0.95,
+   "secs": 5.7
+  },
+  {
+   "want": "And every feature can be switched on or off.",
+   "heard": "and every feature can be switched on or off.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 2.2
+  }
+ ],
+ "b-rx-cover": [
+  {
+   "want": "Eight desks.",
+   "heard": "8 desks",
+   "words": 0.67,
+   "like": 0.84,
+   "secs": 0.8
+  },
+  {
+   "want": "Kolkata, West Bengal, India, Bengalis living abroad, the world, entertainment, sport and lifestyle.",
+   "heard": "Kolkata, West Bengal, India, Bengalis living abroad, the world, entertainment, sport, and  lifestyle.",
+   "words": 1.0,
+   "like": 0.95,
+   "secs": 7.2
+  },
+  {
+   "want": "So it’s the whole day, not just politics.",
+   "heard": "So it's the whole day, not just politics.",
+   "words": 1.0,
+   "like": 0.84,
+   "secs": 2.0
+  }
+ ],
+ "b-dn-what": [
+  {
+   "want": "DefNet is short for Defence Network.",
+   "heard": "DevNet is short for Defense Network.",
+   "words": 0.93,
+   "like": 0.89,
+   "secs": 2.8
+  },
+  {
+   "want": "It’s an Indian defence news network with an international outlook, covering the military, strategy, defence technology and global security.",
+   "heard": "It's an Indian defense news network with an international outlook, covering the military,  strategy, defense technology, and global security.",
+   "words": 0.98,
+   "like": 0.95,
+   "secs": 7.7
+  }
+ ]
+}

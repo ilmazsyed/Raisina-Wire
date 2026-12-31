@@ -1,0 +1,87 @@
+{
+ "k-studio-trust": [
+  {
+   "want": "It works only with public, lawful information, and it says how confident it is.",
+   "heard": "It works only with public, lawful information, and it says how confident it is.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 4.1
+  },
+  {
+   "want": "If there’s a gap, it tells you there’s a gap.",
+   "heard": "If there's a gap, it tells you there's a gap.",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 2.3
+  },
+  {
+   "want": "That honesty is the whole point.",
+   "heard": "That honesty is the whole point.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 1.5
+  }
+ ],
+ "k-onair-save": [
+  {
+   "want": "The satellite uplink, the playout servers and the separate teams for the website and the channel.",
+   "heard": "the satellite uplink, the play-out servers and the separate teams for the website and the channel.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 5.6
+  },
+  {
+   "want": "One newsroom feeds everything.",
+   "heard": "One newsroom feeds everything.",
+   "words": 1.0,
+   "like": 0.84,
+   "secs": 1.8
+  }
+ ],
+ "b-rx-what": [
+  {
+   "want": "Rashtrix is a Bengali news channel and app from Kolkata.",
+   "heard": "Rastrix is a Bengali news channel and app from Kolkata.",
+   "words": 0.95,
+   "like": 0.91,
+   "secs": 3.9
+  },
+  {
+   "want": "There’s live TV, a website, an e-paper, short videos and quick briefs.",
+   "heard": "There's Live TV, a website, an e-paper, short videos and quick briefs.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 4.5
+  },
+  {
+   "want": "Bengali comes first, with English and Hindi alongside.",
+   "heard": "Bengali comes first, with English and Hindi alongside.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 3.7
+  }
+ ],
+ "b-rw-trust": [
+  {
+   "want": "Not at all.",
+   "heard": "Not at all.",
+   "words": 1.0,
+   "like": 0.77,
+   "secs": 0.7
+  },
+  {
+   "want": "The name comes from Raisina Hill, but it’s fully independent.",
+   "heard": "The name comes from Rice-Cena Hill, but it's fully independent.",
+   "words": 0.94,
+   "like": 0.92,
+   "secs": 3.2
+  },
+  {
+   "want": "We separate fact from analysis, name our sources, and correct mistakes openly.",
+   "heard": "We separate fact from analysis, name our sources and correct mistakes openly.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 4.6
+  }
+ ]
+}

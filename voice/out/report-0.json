@@ -1,0 +1,89 @@
+{
+ "k-all": [
+  {
+   "want": "Six, all from Calibrex.",
+   "heard": "6. All from Cali Brex.",
+   "words": 0.91,
+   "like": 0.88,
+   "secs": 2.1
+  },
+  {
+   "want": "Intelligence Studio for research, NRCS for the newsroom, OnAir for broadcast, CalibrexHR for people, the Academy for skills, and Atlas, a live map of the world.",
+   "heard": "Intelligence Studio for Research  NRCS for the Newsroom  On Air for Broadcast  CaliBricks HR for People  The Academy for Skills and Atlas  A live map of the world",
+   "words": 0.98,
+   "like": 0.94,
+   "secs": 10.7
+  },
+  {
+   "want": "Which one shall we open up?",
+   "heard": "Which one shall we open up?",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 1.5
+  }
+ ],
+ "k-nrcs-what": [
+  {
+   "want": "It’s a to-do board and an approval desk for a newsroom.",
+   "heard": "It's a to-do board and an approval desk for a newsroom.",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 2.9
+  },
+  {
+   "want": "You can see who’s writing what, who has to approve it, and when it goes out, in every language you publish in.",
+   "heard": "You can see who's writing what, who has to approve it, and when it goes out, in every language you publish in.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 6.3
+  }
+ ],
+ "k-hr-what": [
+  {
+   "want": "Attendance, leave, rosters, salaries and payslips, plus a company feed, team chat and mail.",
+   "heard": "Attendance, leave, rosters, salaries and payslips, plus a company feed, team chat and mail.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 5.7
+  },
+  {
+   "want": "It’s like having the HR office and the staff group in one app, but kept for work.",
+   "heard": "It's like having the HR office and the staff group in one app, but kept for work.",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 4.5
+  }
+ ],
+ "b-rx-diff": [
+  {
+   "want": "It was born on the phone, not in a studio.",
+   "heard": "It was born on the phone, not in a studio.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 2.2
+  },
+  {
+   "want": "One newsroom feeds the app, the channel and the paper, and it speaks the Bengali people actually speak.",
+   "heard": "One newsroom feeds the app, the channel and the paper and it speaks the Bengali people actually speak.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 6.5
+  }
+ ],
+ "b-dn-mag": [
+  {
+   "want": "It’s a daily digital magazine.",
+   "heard": "It's a daily digital magazine.",
+   "words": 1.0,
+   "like": 0.82,
+   "secs": 1.8
+  },
+  {
+   "want": "Every issue has a cover story and the day’s defence news in one place, and you can go back through past issues too.",
+   "heard": "Every issue has a cover story and the day's defense news in one place and you can go back  through past issues too.",
+   "words": 0.99,
+   "like": 0.94,
+   "secs": 6.2
+  }
+ ]
+}

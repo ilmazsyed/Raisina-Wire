@@ -1,0 +1,80 @@
+{
+ "k-together": [
+  {
+   "want": "They follow one story.",
+   "heard": "They follow one story.",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 1.2
+  },
+  {
+   "want": "The Studio finds and checks it, NRCS moves it through the desk, and OnAir puts it on the website, the app and the channel.",
+   "heard": "The studio finds and checks it, NRCS moves it through the desk, and OnAir puts it on the website, the app, and the channel.",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 7.1
+  },
+  {
+   "want": "You can also start with just one.",
+   "heard": "You can also start with just one.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 1.5
+  }
+ ],
+ "k-onair-what": [
+  {
+   "want": "It gives a news organisation its own website, its own app and its own round-the-clock TV channel, all run from one desk.",
+   "heard": "It gives a news organization its own website, its own app, and its own round-the-clock TV channel, all run from one desk.",
+   "words": 0.99,
+   "like": 0.94,
+   "secs": 7.6
+  },
+  {
+   "want": "You need a browser and a computer, not a control room.",
+   "heard": "You need a browser and a computer, not a control room.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 3.1
+  }
+ ],
+ "k-hr-fleet": [
+  {
+   "want": "It shows where each ambulance, school bus or van is, who’s driving, and when it needs a service.",
+   "heard": "It shows where each ambulance, school bus or van is, who's driving and when it needs a service.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 6.4
+  },
+  {
+   "want": "It also keeps breath test records, so drivers are safe before a shift.",
+   "heard": "It also keeps breath test records, so drivers are safe before a shift.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 4.0
+  }
+ ],
+ "b-rx-ads": [
+  {
+   "want": "We’d love to talk.",
+   "heard": "We'd love to talk.",
+   "words": 1.0,
+   "like": 0.81,
+   "secs": 1.2
+  },
+  {
+   "want": "Rashtrix has a very engaged Bengali audience.",
+   "heard": "Rastrix has a very engaged Bengali audience.",
+   "words": 0.94,
+   "like": 0.88,
+   "secs": 2.6
+  },
+  {
+   "want": "Send a request through the website, or email me, and tell me who you want to reach.",
+   "heard": "Send the request through the website or email me and tell me who you want to reach.",
+   "words": 0.97,
+   "like": 0.92,
+   "secs": 5.1
+  }
+ ]
+}

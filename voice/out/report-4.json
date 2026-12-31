@@ -1,0 +1,89 @@
+{
+ "k-diff": [
+  {
+   "want": "We use it ourselves, every day.",
+   "heard": "We use it ourselves, every day.",
+   "words": 1.0,
+   "like": 0.82,
+   "secs": 2.0
+  },
+  {
+   "want": "Rashtrix, Raisina Wire and DefNet all go out on OnAir.",
+   "heard": "Rastrix, Rycena wire and Defnet all go out on on air.",
+   "words": 0.9,
+   "like": 0.93,
+   "secs": 4.4
+  },
+  {
+   "want": "If something’s clumsy, I’m the first one to feel it.",
+   "heard": "If something's clumsy, I'm the first one to feel it.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 2.2
+  }
+ ],
+ "k-nrcs-boss": [
+  {
+   "want": "What’s stuck, who’s overloaded, and what’s going out next.",
+   "heard": "what's stuck, who's overloaded, and what's going out next.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 3.5
+  },
+  {
+   "want": "There’s a rundown, an operations board, attendance and newsroom analytics, all on one screen.",
+   "heard": "There's a rundown, an operations board, attendance and newsroom analytics all on one screen.",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 6.0
+  }
+ ],
+ "k-hr-who": [
+  {
+   "want": "Hospitals, schools, hotels, restaurants and offices.",
+   "heard": "schools, hotels, restaurants, and offices.",
+   "words": 0.88,
+   "like": 0.9,
+   "secs": 3.9
+  },
+  {
+   "want": "Anywhere people work in shifts, and not everyone has a company email address.",
+   "heard": "Anywhere people work in shifts, and not everyone has a company email address.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 3.8
+  }
+ ],
+ "b-rx-paper": [
+  {
+   "want": "That’s our Bengali e-paper, with a morning and an evening edition.",
+   "heard": "That's our Bengali e-paper with a morning and an evening edition.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 3.1
+  },
+  {
+   "want": "You turn the pages on your phone, over your cup of tea.",
+   "heard": "You turn the pages on your phone, over your cup of tea.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.6
+  }
+ ],
+ "b-run": [
+  {
+   "want": "With one good system and clear jobs.",
+   "heard": "with one good system and clear jobs.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 2.3
+  },
+  {
+   "want": "All three run on OnAir, so the machine handles the repeat work, and people keep their time for judgement.",
+   "heard": "All three run on on-air, so the machine handles the repeat work and people keep their time for judgement.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 5.5
+  }
+ ]
+}

@@ -1,0 +1,94 @@
+{
+ "k-studio-what": [
+  {
+   "want": "You give it a name, a company or an event.",
+   "heard": "a company or an event.",
+   "words": 0.71,
+   "like": 0.92,
+   "secs": 3.2
+  },
+  {
+   "want": "It finds what’s been published, checks which sources can be trusted, and writes a brief with every source listed.",
+   "heard": "It finds what's been published, checks which sources can be trusted, and writes a brief  with every source listed.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 6.1
+  },
+  {
+   "want": "Think of a research assistant that shows its work.",
+   "heard": "Think of a research assistant that shows its work.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 2.6
+  }
+ ],
+ "k-onair-paper": [
+  {
+   "want": "Yes!",
+   "heard": "Yes.",
+   "words": 1.0,
+   "like": 0.71,
+   "secs": 0.5
+  },
+  {
+   "want": "It lays out a full e-paper from your day’s stories, and a daily magazine with a cover, contents and long reads.",
+   "heard": "It lays out a full e-paper from your day stories and a daily magazine with a cover, contents  and long reads.",
+   "words": 0.99,
+   "like": 0.93,
+   "secs": 5.9
+  },
+  {
+   "want": "Readers turn the pages just like print.",
+   "heard": "Readers turn the pages just like Trent.",
+   "words": 0.94,
+   "like": 0.9,
+   "secs": 2.6
+  }
+ ],
+ "k-academy-free": [
+  {
+   "want": "Yes!",
+   "heard": "Yes.",
+   "words": 1.0,
+   "like": 0.71,
+   "secs": 0.5
+  },
+  {
+   "want": "The OSINT Foundations lessons are free, and so are the first three levels of every Field Mission.",
+   "heard": "The Ozen Foundation's lessons are free and so are the first three levels of every field mission.",
+   "words": 0.96,
+   "like": 0.92,
+   "secs": 4.5
+  },
+  {
+   "want": "If you’re new, start with the Evidence Room.",
+   "heard": "If you are new, start with the evidence room.",
+   "words": 0.99,
+   "like": 0.89,
+   "secs": 2.5
+  },
+  {
+   "want": "It plays like a detective case.",
+   "heard": "It plays like a detective case",
+   "words": 1.0,
+   "like": 0.87,
+   "secs": 1.7
+  }
+ ],
+ "b-rw-inside": [
+  {
+   "want": "A live wire that credits every publisher, our own analysis, live coverage of big events, a market board, a daily magazine and Raisina TV.",
+   "heard": "A live wire that credits every publisher, our own analysis, live coverage of big events,  a market board, a daily magazine and Rai Sena TV.",
+   "words": 0.98,
+   "like": 0.95,
+   "secs": 8.9
+  },
+  {
+   "want": "There’s a reader community too.",
+   "heard": "There's a reader community too.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 1.4
+  }
+ ]
+}

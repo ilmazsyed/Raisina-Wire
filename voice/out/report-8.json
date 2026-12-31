@@ -1,0 +1,73 @@
+{
+ "k-india": [
+  {
+   "want": "Yes, it’s made in India.",
+   "heard": "Yes, it's made in India.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 1.7
+  },
+  {
+   "want": "OnAir and CalibrexHR work in English, Bengali and Hindi, because that’s how our teams really talk.",
+   "heard": "On Air and Cali Brex HR, work in English, Bengali and Hindi because that's how our teams really talk.",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 6.1
+  }
+ ],
+ "k-onair-wire": [
+  {
+   "want": "AI writes a first draft in your house style.",
+   "heard": "AI writes a first draft in your house style.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.5
+  },
+  {
+   "want": "Editors check it, change it and publish it.",
+   "heard": "Editors check it, change it and publish it.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.5
+  },
+  {
+   "want": "So you get the speed, but a person still answers for every story.",
+   "heard": "So you get the speed, but a person still answers for every story.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 3.3
+  }
+ ],
+ "k-academy": [
+  {
+   "want": "There are fifty-three interactive courses, covering AI, newsroom craft, compliance and open-source research.",
+   "heard": "There are 53 interactive courses covering AI, Newsroomcraft, Compliance and Open Source Research.",
+   "words": 0.94,
+   "like": 0.94,
+   "secs": 6.5
+  },
+  {
+   "want": "You learn by doing, and the certificate can be checked by anyone with a QR code.",
+   "heard": "You learn by doing, and the certificate can be checked by anyone with a QR code.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 4.2
+  }
+ ],
+ "b-rw-start": [
+  {
+   "want": "It began as a newsletter on LinkedIn, with original analysis.",
+   "heard": "It began as a newsletter on LinkedIn with original analysis.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 3.8
+  },
+  {
+   "want": "Then it grew into a full publication, with a live wire, a TV channel and a daily magazine.",
+   "heard": "Then it grew into a full publication with a live wire, a TV channel and a daily magazine.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 5.2
+  }
+ ]
+}

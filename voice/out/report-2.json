@@ -1,0 +1,110 @@
+{
+ "k-why": [
+  {
+   "want": "I kept meeting the same problems in newsrooms, and nobody was fixing them.",
+   "heard": "I kept meeting the same problems in newsrooms and nobody was fixing them.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 4.3
+  },
+  {
+   "want": "So Calibrex makes software that helps people find the truth, tell the news and run their teams.",
+   "heard": "So Calybrex makes software that helps people find the truth.  Tell the news and run their teens.",
+   "words": 0.96,
+   "like": 0.94,
+   "secs": 5.4
+  }
+ ],
+ "k-nrcs-lang": [
+  {
+   "want": "Yes, that’s one of my favourite parts.",
+   "heard": "Yes, that's one of my favorite parts.",
+   "words": 0.98,
+   "like": 0.88,
+   "secs": 2.1
+  },
+  {
+   "want": "The Bengali version sits right beside the original, with its own status.",
+   "heard": "The Bengali version sits right beside the original with its own status.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 3.8
+  },
+  {
+   "want": "One approval covers every language, so nothing goes out of step.",
+   "heard": "One approval covers every language, so nothing goes out of step.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 3.4
+  }
+ ],
+ "k-hr-pay": [
+  {
+   "want": "Yes.",
+   "heard": "Yes",
+   "words": 1.0,
+   "like": 0.74,
+   "secs": 0.6
+  },
+  {
+   "want": "It works out provident fund, ESI, professional tax and TDS for you, along with overtime and leave.",
+   "heard": "It works out provident fund, ESI, professional tax and DDS for you, along with overtime and leave.",
+   "words": 0.99,
+   "like": 0.93,
+   "secs": 6.6
+  },
+  {
+   "want": "That’s where most small teams lose their evenings.",
+   "heard": "That's where most small teams lose their evenings.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 2.5
+  }
+ ],
+ "b-rx-ai": [
+  {
+   "want": "For the wire desk, yes.",
+   "heard": "For the wire disk, yes.",
+   "words": 0.94,
+   "like": 0.86,
+   "secs": 1.6
+  },
+  {
+   "want": "It drafts short reports by matching published sources, at least two wherever possible.",
+   "heard": "by matching published sources, at least two wherever possible.",
+   "words": 0.84,
+   "like": 0.93,
+   "secs": 4.9
+  },
+  {
+   "want": "An editor can correct or pull any story at once.",
+   "heard": "An editor can correct or pull any story at once.",
+   "words": 1.0,
+   "like": 0.86,
+   "secs": 3.1
+  }
+ ],
+ "b-dn-diff": [
+  {
+   "want": "Raisina Wire asks what the world means for India.",
+   "heard": "Rai Zeena Wire asks what the world means for India",
+   "words": 0.93,
+   "like": 0.9,
+   "secs": 3.2
+  },
+  {
+   "want": "DefNet stays with the military side, the weapons, the forces and the wars.",
+   "heard": "DeafNet stays with the military side, the weapons, the forces and the wars.",
+   "words": 0.99,
+   "like": 0.92,
+   "secs": 4.5
+  },
+  {
+   "want": "Many people read both!",
+   "heard": "Many people read both.",
+   "words": 1.0,
+   "like": 0.82,
+   "secs": 1.4
+  }
+ ]
+}

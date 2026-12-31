@@ -1,0 +1,73 @@
+{
+ "k-studio-who": [
+  {
+   "want": "Journalists, security analysts, policy people, investors, and companies checking who they’re about to do business with.",
+   "heard": "Journalists, security analysts, policy people, investors and companies, checking who they're  about to do business with.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 7.5
+  },
+  {
+   "want": "Each gets a workspace shaped around the way they work.",
+   "heard": "Each gets a workspace shaped around the way they work.",
+   "words": 1.0,
+   "like": 0.89,
+   "secs": 2.5
+  }
+ ],
+ "k-onair-start": [
+  {
+   "want": "We design it together first, your name, colours, languages and features.",
+   "heard": "We design it together first, your name, colors, languages and features.",
+   "words": 0.99,
+   "like": 0.92,
+   "secs": 5.1
+  },
+  {
+   "want": "You open the hosting account, OnAir is built into it, and then we help keep it running while you do the news.",
+   "heard": "You open the hosting account, OnAir is built into it, and then we help keep it running while you do the news.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 5.8
+  }
+ ],
+ "k-games": [
+  {
+   "want": "It does, for fun!",
+   "heard": "It does, for fun.",
+   "words": 1.0,
+   "like": 0.83,
+   "secs": 1.2
+  },
+  {
+   "want": "They play right in the browser.",
+   "heard": "They play right in the browser.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 1.4
+  },
+  {
+   "want": "There’s one called Safed Sagar, where you fly a MiG-21 over Kargil, as a salute to the Air Force.",
+   "heard": "There is one called Safaid Sagar, where you fly a MiG-21 over Kargil as a salute to the  Air Force.",
+   "words": 0.99,
+   "like": 0.95,
+   "secs": 6.6
+  }
+ ],
+ "b-rw-who": [
+  {
+   "want": "People who want the why, not only the what.",
+   "heard": "People who want the why, not only the what.",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 2.7
+  },
+  {
+   "want": "Think of students, officers, diplomats, business readers, or anyone who looks at a headline and asks, what does this mean for India?",
+   "heard": "Think of students, officers, diplomats, business readers or anyone who looks at a headline and asks what does this mean for India?",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 7.4
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "k-demo": [
+  {
+   "want": "There’s a live demo of CalibrexHR linked on this page, and you can book a walkthrough of the others at calibrex.org.",
+   "heard": "There's a live demo of Calibrex HR linked on this page and you can book a walkthrough  of the others at calibrex.org.",
+   "words": 1.0,
+   "like": 0.94,
+   "secs": 6.5
+  },
+  {
+   "want": "Bring the people who’ll actually use it.",
+   "heard": "Bring the people who will actually use it.",
+   "words": 0.97,
+   "like": 0.86,
+   "secs": 2.0
+  }
+ ],
+ "k-onair-tv": [
+  {
+   "want": "The newsroom’s rundown plans the channel.",
+   "heard": "The newsroom's rundown plans the channel.",
+   "words": 1.0,
+   "like": 0.83,
+   "secs": 2.1
+  },
+  {
+   "want": "Bulletins, headlines, markets, weather and your own segments.",
+   "heard": "Bulletins, headlines, markets, weather and your own segments.",
+   "words": 1.0,
+   "like": 0.9,
+   "secs": 3.8
+  },
+  {
+   "want": "Then the same picture goes live to your site, your app, YouTube and Facebook together.",
+   "heard": "Then the same picture goes live to your site, your app, YouTube and Facebook together.",
+   "words": 1.0,
+   "like": 0.95,
+   "secs": 6.1
+  }
+ ],
+ "k-hr-lang": [
+  {
+   "want": "No email needed, and it works on any phone.",
+   "heard": "No email needed and it works on any phone.",
+   "words": 1.0,
+   "like": 0.91,
+   "secs": 2.9
+  },
+  {
+   "want": "Staff can use it in English, Bengali or Hindi.",
+   "heard": "Staff can use it in English, Bengali or Hindi.",
+   "words": 1.0,
+   "like": 0.88,
+   "secs": 2.9
+  }
+ ],
+ "b-rw-what": [
+  {
+   "want": "It’s an independent Indian publication on geopolitics, national security, diplomacy and markets.",
+   "heard": "It's an independent Indian publication on geopolitics, national security, diplomacy, and markets.",
+   "words": 1.0,
+   "like": 0.93,
+   "secs": 6.2
+  },
+  {
+   "want": "Our line is, an Indian perspective on a changing world.",
+   "heard": "Our line is, an Indian perspective on a changing world.",
+   "words": 1.0,
+   "like": 0.92,
+   "secs": 3.4
+  }
+ ]
+}
