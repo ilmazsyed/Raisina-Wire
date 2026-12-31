@@ -193,6 +193,52 @@ function multiviewOutDialog() {
   $("#mvCopy", d).onclick = () => { navigator.clipboard?.writeText($("#mvUrl", d).value).then(() => toast("Address copied."), () => {}); };
   $("#mvDClose", d).onclick = () => d.close(); d.addEventListener("close", () => d.remove());
 }
+/* ---------- hardware cameras / webcams / PTZ ---------- */
+// Make a per-camera link, open it on the device (camera.html), and the camera joins over the
+// network and shows on the grid like any source. No app, no OBS.
+async function cameraDialog() {
+  const d = document.createElement("dialog"); document.body.append(d);
+  let made = null;
+  const draw = async () => {
+    let cams = [];
+    try { cams = (await api(`/api/admin/studio/camera?channel=${ch}`)).cameras || []; } catch { /* show empty list */ }
+    d.innerHTML = `<div class="stack"><h3>Add a camera</h3>
+      <p class="muted">A phone, a USB webcam, or a professional camera through a USB capture dongle — live over the network, no app and no OBS. Make a link, open it in that device's browser, pick the camera and go live; it then shows on the grid. A camera that pans, tilts and zooms gets PTZ controls on its page.</p>
+      <div class="row"><input id="camName" class="full" placeholder="Name on the grid (e.g. Studio Cam 1, PTZ left, Reporter desk)"><button class="btn green" id="camMake" type="button">Make camera link</button></div>
+      <div id="camNew">${made ? `<div class="stack" style="margin:8px 0;padding:10px;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.14)"><b>Link ready — open it in the browser of the device with the camera:</b><input readonly value="${esc(made)}" onclick="this.select()" data-no-tr><div class="row"><button class="btn sm" id="camCopy" type="button">Copy</button><button class="btn sm" id="camOpen" type="button">Open here</button></div></div>` : ""}</div>
+      <h4>Cameras on ${ch === "v" ? "Raisina Shorts" : "Raisina TV"}</h4>
+      <div class="clips-list">${cams.length ? cams.map(c => `<div class="clip"><span data-no-tr>${esc(c.name)}${c.live ? ` <span class="tag green">live</span>` : ` <span class="muted">${esc(c.state)}</span>`}</span><span class="row">${c.live && c.ptz ? `<button class="btn sm" data-ptz="${c.id}" title="Pan, tilt, zoom">PTZ</button>` : ""}<button class="btn sm" data-copy="${esc(c.link)}">Copy link</button><button class="btn sm" data-open="${esc(c.link)}">Open</button><button class="btn sm red" data-del="${c.id}">Remove</button></span></div>`).join("") : `<p class="muted">None yet. Make one above.</p>`}</div>
+      <div class="row"><button class="btn" id="camClose" type="button">Close</button></div></div>`;
+    $("#camMake", d).onclick = async () => {
+      try { made = (await api(`/api/admin/studio/camera`, { method: "POST", body: { channel: ch, name: $("#camName", d).value.trim() } })).link; await draw(); toast("Camera link ready — open it on the camera's device."); } catch (e) { fail(e); }
+    };
+    if (made) { $("#camCopy", d).onclick = () => navigator.clipboard?.writeText(made).then(() => toast("Copied."), () => {}); $("#camOpen", d).onclick = () => window.open(made, "_blank"); }
+    $$("[data-copy]", d).forEach(b => b.onclick = () => navigator.clipboard?.writeText(b.dataset.copy).then(() => toast("Copied."), () => {}));
+    $$("[data-open]", d).forEach(b => b.onclick = () => window.open(b.dataset.open, "_blank"));
+    $$("[data-del]", d).forEach(b => b.onclick = async () => { try { await api(`/api/admin/studio/camera/${b.dataset.del}`, { method: "DELETE" }); if (made) made = null; await draw(); } catch (e) { fail(e); } });
+    $$("[data-ptz]", d).forEach(b => b.onclick = () => cameraPtzPanel(cams.find(c => c.id === b.dataset.ptz)));
+    $("#camClose", d).onclick = () => d.close();
+  };
+  await draw(); d.showModal(); d.addEventListener("close", () => d.remove());
+}
+// Pan / tilt / zoom a camera from the gallery. The camera polls and applies it (src/camera.js).
+function cameraPtzPanel(cam) {
+  if (!cam?.ptz) return;
+  const d = document.createElement("dialog"); document.body.append(d);
+  const keys = ["pan", "tilt", "zoom"].filter(k => cam.ptz[k]);
+  const cur = {};
+  d.innerHTML = `<div class="stack"><h3>PTZ — <span data-no-tr>${esc(cam.name)}</span></h3><p class="muted">Pan, tilt and zoom the camera live; it follows within about a second.</p>
+    ${keys.map(k => { const c = cam.ptz[k]; return `<label class="win-row"><b style="width:64px">${k[0].toUpperCase() + k.slice(1)}</b><input type="range" data-p="${k}" min="${c.min}" max="${c.max}" step="${c.step || 1}" value="${k === "zoom" ? c.min : Math.round((c.min + c.max) / 2)}" style="flex:1"></label>`; }).join("")}
+    <div class="row"><button class="btn" id="ptzCenter" type="button">Center</button><button class="btn" id="ptzPClose" type="button">Close</button></div></div>`;
+  d.showModal(); d.addEventListener("close", () => d.remove());
+  let tmr = 0;
+  const read = () => $$("[data-p]", d).forEach(r => cur[r.dataset.p] = Number(r.value));
+  const send = () => { clearTimeout(tmr); tmr = setTimeout(() => api(`/api/admin/studio/camera/${cam.id}/ptz`, { method: "POST", body: cur }).catch(() => {}), 140); };
+  $$("[data-p]", d).forEach(r => r.oninput = () => { read(); send(); });
+  read();
+  $("#ptzCenter", d).onclick = () => { $$("[data-p]", d).forEach(r => r.value = r.dataset.p === "zoom" ? r.min : Math.round((Number(r.min) + Number(r.max)) / 2)); read(); send(); };
+  $("#ptzPClose", d).onclick = () => d.close();
+}
 function tickClock() {
   const c = S.ctl, r = c?.rundown, el = $(".countdown");
   if (r && c.mode === "auto" && r.items[r.index]) {
@@ -303,7 +349,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   if (!user) return;
   me = { who: (user && user.email) || ("op-" + Math.random().toString(36).slice(2)), name: (user && (user.name || user.email)) || "Operator" };
   $("main").innerHTML = `<div class="pcr ${ch === "v" ? "vert" : ""}"><section>
-    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Raisina Shorts" : "Raisina TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span id="presence" class="presence"></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn">Multiview</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/output.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
+    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Raisina Shorts" : "Raisina TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span id="presence" class="presence"></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn">Multiview</button><button class="btn sm" id="camBtn">Add camera</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/output.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
@@ -344,6 +390,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   // FREEZE holds what is on air on every screen (nothing new starts) until it is released.
   $("#freeze").onclick = () => cmd("freeze", { on: !S.ctl?.freeze?.on });
   $("#mvBtn").onclick = openWall;
+  $("#camBtn").onclick = cameraDialog;
   $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog;
   document.addEventListener("keydown", onKey);
   pollHealth(); setInterval(pollHealth, 5000); setInterval(tickClock, 250);
