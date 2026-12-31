@@ -537,7 +537,7 @@ export const NOTES = [
   "Journalists, security analysts, policy people, investors, and companies checking who they’re about to do business with. Each gets a workspace shaped around the way they work."
  ],
  [
-  "can Intelligence Studio be trusted, accuracy, does it make things up, is it legal",
+  "how Intelligence Studio checks facts, accuracy, can it be trusted, does it make things up, is it legal",
   "It works only with public, lawful information, and it says how confident it is. If there’s a gap, it tells you there’s a gap. That honesty is the whole point."
  ],
  [
@@ -589,7 +589,7 @@ export const NOTES = [
   "Yes! It lays out a full e-paper from your day’s stories, and a daily magazine with a cover, contents and long reads. Readers turn the pages just like print."
  ],
  [
-  "who owns the data in OnAir, hosting, leaving OnAir",
+  "website and data ownership for OnAir customers, hosting account, leaving OnAir (never for who owns Rashtrix, Raisina Wire or DefNet)",
   "You do. It lives in your own hosting account, with your stories, your readers and your settings. If you ever leave, it keeps working. I feel strongly about that."
  ],
  [
@@ -629,7 +629,7 @@ export const NOTES = [
   "Someone calls in sick at six in the morning. The agent finds who can cover, and drafts the change. A manager just says yes or no. A person always approves."
  ],
  [
-  "who CalibrexHR is for, hospitals, nursing homes, schools, hotels, restaurants",
+  "is CalibrexHR good for my workplace, nursing home, hospital, clinic, school, hotel, restaurant, office",
   "Hospitals, schools, hotels, restaurants and offices. Anywhere people work in shifts, and not everyone has a company email address."
  ],
  [

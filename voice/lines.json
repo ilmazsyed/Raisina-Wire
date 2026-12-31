@@ -1058,7 +1058,7 @@
 {
 "id": "k-studio-trust",
 "text": "It works only with public, lawful information, and it says how confident it is. If there’s a gap, it tells you there’s a gap. That honesty is the whole point.",
-"for": "can Intelligence Studio be trusted, accuracy, does it make things up, is it legal"
+"for": "how Intelligence Studio checks facts, accuracy, can it be trusted, does it make things up, is it legal"
 },
 {
 "id": "k-studio-map",
@@ -1123,7 +1123,7 @@
 {
 "id": "k-onair-own",
 "text": "You do. It lives in your own hosting account, with your stories, your readers and your settings. If you ever leave, it keeps working. I feel strongly about that.",
-"for": "who owns the data in OnAir, hosting, leaving OnAir"
+"for": "website and data ownership for OnAir customers, hosting account, leaving OnAir (never for who owns Rashtrix, Raisina Wire or DefNet)"
 },
 {
 "id": "k-onair-app",
@@ -1173,7 +1173,7 @@
 {
 "id": "k-hr-who",
 "text": "Hospitals, schools, hotels, restaurants and offices. Anywhere people work in shifts, and not everyone has a company email address.",
-"for": "who CalibrexHR is for, hospitals, nursing homes, schools, hotels, restaurants"
+"for": "is CalibrexHR good for my workplace, nursing home, hospital, clinic, school, hotel, restaurant, office"
 },
 {
 "id": "k-hr-bos",

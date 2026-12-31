@@ -1,5 +1,5 @@
 // The illusions. Each chapter has one, driven by scrolling, and each is only "true" from one place.
-import { portal } from "/portal.js?v=2b2e03ccb4";
+import { portal } from "/portal.js?v=519c08932b";
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, x) => a + (b - a) * x, soft = (x) => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 const seed = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 const $ = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)];
