@@ -2441,4 +2441,26 @@ body.mv-output{margin:0;background:#070a0e;color:#e8edf3;font-family:"Hind Silig
 .mv-main .tvp-fit{position:absolute;inset:0}
 .mv-side{overflow:auto;align-content:start}
 .mv-msg{margin:auto;max-width:520px;padding:40px;text-align:center;font:600 16px/1.5 "Hind Siliguri",sans-serif;color:#aeb8c4}
-@media (max-width:760px){.mv-wrap{grid-template-columns:1fr;grid-auto-rows:min-content}}
+
+/* Multiview on a tablet or phone: the output stacks (program on top, the gallery below as a neat
+   grid) and the tiles shrink, instead of a cramped two-column squeeze. */
+@media (max-width:860px){
+  .mv-wrap{grid-template-columns:1fr;grid-auto-rows:min-content;overflow:auto;gap:8px;padding:8px}
+  .mv-main{aspect-ratio:16/9}
+  .mvgrid-v .mv-main,.mv-output.vert .mv-main{aspect-ratio:9/16;max-height:60vh;margin:0 auto}
+  .mv-side{overflow:visible}
+  .mvgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+  .mvgrid-v{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+  .mv-top{padding:7px 12px;gap:10px}
+  .mvwall-bar{flex-wrap:wrap;gap:8px 12px;padding:9px 12px}
+  .mvwall-grid{padding:8px}
+}
+@media (max-width:480px){
+  .mvgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .mvgrid-v{grid-template-columns:repeat(2,1fr)}
+  .mvt-big{grid-column:span 2;grid-row:span 1}
+  .mvt-lbl b{font-size:11px}
+  .mvt-badge{font-size:9px;padding:2px 5px}
+  .mv-ttl{display:none}
+  .mvwall-bar b{font-size:14px}
+}

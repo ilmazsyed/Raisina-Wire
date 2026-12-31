@@ -51,12 +51,12 @@ function start() {
     const prog = onAirScene(state);
     document.getElementById("mvAir").textContent = prog?.label ? `ON AIR · ${prog.label}` : "";
     // Preview waiting to be taken.
-    if (hasContent(state?.preview)) tiles.push({ key: "pv", label: "PREVIEW", tally: "pv", scene: state.preview, thumb: sceneThumb(state.preview) });
+    if (hasContent(state?.preview)) tiles.push({ key: "pv", label: "PREVIEW", tally: "pv", scene: state.preview, thumb: sceneThumb(state.preview), pinned: true });
     // Each window of a multi-box layout on air, so every box can be watched on its own.
     if (prog?.sources && prog.sources.length > 1) {
       prog.sources.forEach((src, i) => {
         if (!src || src.kind === "continuity") return;
-        tiles.push({ key: `w${i}`, label: src.name || src.title || `Box ${i + 1}`, tally: "pg", scene: { layout: "full", sources: [src], label: src.name || "" }, thumb: sceneThumb({ sources: [src] }) });
+        tiles.push({ key: `w${i}`, label: src.name || src.title || `Box ${i + 1}`, tally: "pg", scene: { layout: "full", sources: [src], label: src.name || "" }, thumb: sceneThumb({ sources: [src] }), pinned: true });
       });
     }
     // What is next in the rundown (up to two items on deck).

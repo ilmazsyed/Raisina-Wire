@@ -319,7 +319,8 @@ async function pullGuest(video, guest, auth) {
 }
 // A WHEP stream (low-latency WebRTC, e.g. MediaMTX on the Oracle Cloud VM).
 async function playWhep(video, url) {
-  const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] });
+  // max-bundle keeps audio and video on one transport, so they stay in sync (same as the guest pull).
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], bundlePolicy: "max-bundle" });
   pc.addTransceiver("video", { direction: "recvonly" }); pc.addTransceiver("audio", { direction: "recvonly" });
   const stream = new MediaStream(); video.srcObject = stream; pc.ontrack = e => { stream.addTrack(e.track); video.play().catch(() => {}); };
   const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
