@@ -232,7 +232,8 @@ function drawState() {
   $("#delay").value = String(c.delay || 0);
   $("#standby").classList.toggle("on", !!c.standby?.on);
   const fz = $("#freeze"); if (fz) { fz.classList.toggle("on", !!c.freeze?.on); fz.classList.toggle("red", !!c.freeze?.on); fz.textContent = c.freeze?.on ? "Release freeze" : "Freeze"; }
-  $("#lowerNow").innerHTML = c.lower ? `On air: <b data-no-tr>${esc(c.lower.name)}</b>` : "";
+  $("#lowerNow").innerHTML = c.lower ? `On air: <b data-no-tr>${esc(c.lower.name)}</b>${c.lower.auto ? " <span class='muted'>(auto)</span>" : ""}` : "";
+  { const ab = $("#lowerAuto"); if (ab) ab.classList.toggle("on", c.autoLower !== false); }
   $("#breakNow").innerHTML = c.breaking && Date.now() - Date.parse(c.breaking.at) < 90e3 ? `<span class="tag red">BREAKING</span> <span data-no-tr>${esc(c.breaking.text)}</span>` : "";
   const r = c.rundown;
   $("#rdTitle").innerHTML = r ? `<b data-no-tr>${esc(r.title)}</b>` : `<span class="muted">No rundown running. The channel plays its running order.</span>`;
@@ -486,7 +487,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
       <div class="panel"><h2>Layout <small class="muted">(Shift+1–9)</small></h2><div class="row split-air"><span class="muted">Split with what is on air:</span><button class="btn sm" type="button" data-split="2up">Two up</button><button class="btn sm" type="button" data-split="pip">Picture in picture</button><button class="btn sm" type="button" data-split="1big2">One big, two small</button><button class="btn sm" type="button" data-split="lband">L-band</button></div><div class="layouts"></div><div class="slots" style="margin-top:6px"></div><div class="windows"></div></div>
       <div class="panel"><h2>Transition <small class="muted">(X M W G)</small></h2><div class="trans"></div></div>
       <div class="panel"><h2>Graphics</h2><div class="layers"></div>
-        <div class="row" style="margin-top:8px"><input id="lowerName" placeholder="Name strap: name" data-no-tr><input id="lowerTitle" placeholder="Title" data-no-tr><button class="btn" id="lowerShow">Show (L)</button><button class="btn" id="lowerClear">Clear</button><span id="lowerNow" class="muted"></span></div>
+        <div class="row" style="margin-top:8px"><input id="lowerName" placeholder="Name strap: name" data-no-tr><input id="lowerTitle" placeholder="Title" data-no-tr><button class="btn" id="lowerShow">Show (L)</button><button class="btn" id="lowerClear">Clear</button><button class="btn sm" id="lowerAuto" title="Bring up a guest's name strap automatically when you cut to them">Auto</button><span id="lowerNow" class="muted"></span></div>
         <div class="row" style="margin-top:8px"><textarea id="ticker" rows="2" placeholder="Ticker lines (one a line). Empty = the latest headlines." data-no-tr></textarea><button class="btn" id="tickerSet">Set ticker</button></div></div>
       <div class="panel"><h2>On-air look</h2><div class="looks"></div><p class="muted" style="font-size:12px;margin:8px 0 0">Re-skins every output live. The logo, layout and content stay.</p></div>
       <div class="panel"><h2>Macros</h2><div class="macros row"></div></div>
@@ -513,6 +514,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $("#rdAuto").onclick = () => cmd("rundown.auto", { on: !S.ctl?.rundown?.auto }); $("#rdStop").onclick = () => { if (confirm("Stop the rundown? The channel goes back to its running order.")) cmd("rundown.stop"); };
   $("#lowerShow").onclick = () => { const name = $("#lowerName").value.trim() || S.pv.lower?.name; if (!name) return toast("Type a name for the strap.", true); cmd("lower", { name, title: $("#lowerTitle").value.trim() || (name === S.pv.lower?.name ? S.pv.lower.title : "") }); };
   $("#lowerClear").onclick = () => cmd("lower", {});
+  $("#lowerAuto").onclick = () => cmd("autolower", { on: S.ctl?.autoLower === false });
   $("#tickerSet").onclick = () => cmd("ticker", { lines: $("#ticker").value.split("\n").map(x => x.trim()).filter(Boolean) });
   $("#delay").onchange = e => cmd("delay", { seconds: Number(e.target.value) });
   $("#dump").onclick = dump;
