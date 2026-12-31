@@ -2133,6 +2133,54 @@ html.tvp-fs-lock,html.tvp-fs-lock body{overflow:hidden}
 .presence .btn.sm{padding:1px 8px;font-size:11px}
 .presence .btn.sm.on{background:var(--gold,#c9a227);color:#111;border-color:var(--gold,#c9a227)}
 
+/* ---- On-air looks (src/looks.js), switched live from the PCR (src/control.js "look"; the engine
+   sets data-look on .tvp). A look re-skins the whole on-air chrome — the backdrop, the ticker, the
+   name strap, its tag, the clock and the LIVE flag. Only the logo, the layout (positions) and the
+   content never change, and the brand red/maroon/gold stay. The LIVE flag keeps its red (the
+   universal "live" signal) except in Bold; its treatment still changes per look. No data-look is
+   the channel's own look. ---- */
+/* Classic bulletin: calm and still — arcs and sheen off, a quiet dot field, a maroon name strap. */
+.tvp[data-look=classic] .tvp-bg{background:#faf7f2}
+.tvp[data-look=classic] .tvp-bg .arc,.tvp[data-look=classic] .tvp-bg .sheen{display:none}
+.tvp[data-look=classic] .tvp-bg .dots{opacity:.4;animation:none}
+.tvp[data-look=classic] .tv-ticker{background:var(--maroon)}
+.tvp[data-look=classic] .avo-l3{background:var(--maroon);border-bottom-color:var(--gold)}
+.tvp[data-look=classic] .avo-l3 .lt-text{background:transparent;color:#fff;border-bottom-color:var(--gold)}
+.tvp[data-look=classic] .avo-l3 .lt-tag{background:var(--red);color:#fff}
+.tvp[data-look=classic] .tv-clock{background:var(--maroon);color:#fff;box-shadow:none}
+.tvp[data-look=classic] .tv-live{box-shadow:none}
+/* Aurora glass: a warm gradient wash, a glassy translucent ticker and a frosted name strap. */
+.tvp[data-look=aurora] .tvp-bg{background:radial-gradient(135% 125% at 12% -15%,#fff 52%,#f6e6cc 100%)}
+.tvp[data-look=aurora] .tvp-bg .dots{opacity:.22}
+.tvp[data-look=aurora] .tvp-bg .arc{opacity:.5}
+.tvp[data-look=aurora] .tvp-bg .sheen{opacity:.7}
+.tvp[data-look=aurora] .tv-ticker{background:linear-gradient(90deg,rgba(170,4,4,.86),rgba(164,63,68,.82));backdrop-filter:blur(6px);box-shadow:0 -1px 0 rgba(255,255,255,.25) inset}
+.tvp[data-look=aurora] .tk-label{background:rgba(255,255,255,.88)}
+.tvp[data-look=aurora] .avo-l3{background:rgba(255,255,255,.6);backdrop-filter:blur(8px);border-bottom-color:var(--gold);box-shadow:0 18px 40px rgba(120,60,20,.26)}
+.tvp[data-look=aurora] .avo-l3 .lt-text{background:transparent;color:#2a1a0e;border-bottom-color:var(--gold)}
+.tvp[data-look=aurora] .avo-l3 .lt-tag{background:rgba(170,4,4,.82);color:#fff}
+.tvp[data-look=aurora] .tv-clock{background:rgba(255,255,255,.5);backdrop-filter:blur(6px);color:#2a1a0e;box-shadow:0 4px 14px rgba(120,60,20,.18)}
+.tvp[data-look=aurora] .tv-live{background:linear-gradient(90deg,rgba(170,4,4,.9),rgba(164,63,68,.86));backdrop-filter:blur(6px)}
+/* Bold / breaking: stark and high-contrast — a plain stage, black ticker and name strap, red tag. */
+.tvp[data-look=bold] .tvp-bg{background:#fff}
+.tvp[data-look=bold] .tvp-bg .dots,.tvp[data-look=bold] .tvp-bg .arc,.tvp[data-look=bold] .tvp-bg .sheen{display:none}
+.tvp[data-look=bold] .tv-ticker{background:#0d0d10;box-shadow:0 -3px 0 var(--gold) inset}
+.tvp[data-look=bold] .tk-label{background:var(--red);color:#fff;clip-path:none;padding-right:26px}
+.tvp[data-look=bold] .tv-live{background:#0d0d10;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.tvp[data-look=bold] .avo-l3{background:#0d0d10;color:#fff;border-bottom:5px solid var(--gold)}
+.tvp[data-look=bold] .avo-l3 .lt-text{background:transparent;color:#fff;border-bottom-color:var(--gold)}
+.tvp[data-look=bold] .avo-l3 .lt-tag{background:var(--red);color:#fff}
+.tvp[data-look=bold] .tv-clock{background:#0d0d10;color:#fff}
+/* Data desk: a fine blueprint grid, a maroon ticker and an ink-edged strap; the markets look. */
+.tvp[data-look=data] .tvp-bg{background:#fbfbfd}
+.tvp[data-look=data] .tvp-bg .arc,.tvp[data-look=data] .tvp-bg .sheen{display:none}
+.tvp[data-look=data] .tvp-bg .dots{inset:0;opacity:1;animation:none;background:linear-gradient(rgba(17,17,40,.07) 1px,transparent 1px) 0 0/58px 58px,linear-gradient(90deg,rgba(17,17,40,.07) 1px,transparent 1px) 0 0/58px 58px}
+.tvp[data-look=data] .tv-ticker{background:var(--maroon)}
+.tvp[data-look=data] .avo-l3{background:#f4f6fb;border-bottom-color:rgba(17,17,40,.45)}
+.tvp[data-look=data] .avo-l3 .lt-text{background:transparent;color:#11112b;border-bottom-color:rgba(17,17,40,.45)}
+.tvp[data-look=data] .avo-l3 .lt-tag{background:var(--maroon);color:#fff}
+.tvp[data-look=data] .tv-clock{background:#11112b;color:#fff;box-shadow:none}
+.tvp[data-look=data] .tv-live{box-shadow:none}
 /* ---------- The multiview wall (src/multiview.js, the PCR's wall and the sendable output) ---------- */
 .mvgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));align-content:start}
 .mvgrid-v{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}

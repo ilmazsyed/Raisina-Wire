@@ -15,6 +15,7 @@
 // On-air graphics are in Bengali whatever the reader's language.
 import "./tv.css";
 import { LAYOUTS } from "./scenes.js";
+import { LOOKS } from "./looks.js";
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bnDigits = s => String(s);   // (the English channel keeps Western digits)
@@ -2861,6 +2862,15 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     ln.style.animation = "none"; void ln.offsetWidth; ln.style.animation = "";
     box.querySelector(".bb-n").textContent = lines.length > 1 ? `${bnDigits(k + 1)}/${bnDigits(lines.length)}` : "";
   }
+  // The live on-air look (src/control.js "look"): re-skin this player to a control-room look, or
+  // back to the channel's own look when it is cleared. One data attribute drives the CSS variants in
+  // src/tv.css (.tvp[data-look=…]); the brand marks, logo, layout and content never change. Only
+  // writes when it changed, so the re-skin fires on a switch and not every frame.
+  function applyLiveLook(key) {
+    const k = key && LOOKS[key] ? key : "";
+    if ((stage.dataset.look || "") === k) return;
+    if (k) stage.dataset.look = k; else delete stage.dataset.look;
+  }
   function drawJacket() {
     let gfx = "", ovl = "";
     const c = st.ctl || {}, L = c.layers || { bug: true, live: true, clock: true, lower: true, ticker: true, ad: true, weather: true }, s = st.tv || {};
@@ -3059,7 +3069,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     if (mode === "app") { preloadYT(st.preWant); preRoll(); }
     const b = st.ctl?.breaking || st.tv?.breaking;
     if (mode !== "scene" && b && st.shownBreaking !== b.at && now() - Date.parse(b.at) < 90e3) { st.shownBreaking = b.at; showBreaking(b); }
-    drawJacket(); drawBigBreak(); fillAds(); fillWx(); drawCues();
+    applyLiveLook(st.ctl?.look); drawJacket(); drawBigBreak(); fillAds(); fillWx(); drawCues();
     // Health: a source that has not moved for ten seconds is reported (outputs only).
     const stalled = st.current?.slots.some(s => s.stalled());
     st.stalledSince = stalled ? st.stalledSince || Date.now() : 0;
