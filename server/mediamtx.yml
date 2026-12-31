@@ -1,0 +1,84 @@
+# Rashtrix media server (MediaMTX) — the free bridge that lets live bulletins reach viewers.
+#
+# What it does: takes the studio's contribution feed (OBS/SRT) IN, and republishes it as HLS (and
+# optionally WebRTC/WHEP) OUT, which the Rashtrix app and the public players read as a Live input.
+#
+# Flow:
+#   OBS / encoder  --RTMP/SRT-->  this server  --HLS-->  Cloudflare Tunnel  -->  viewers' browsers
+#
+# Egress (viewers) goes out over the Cloudflare Tunnel on HTTPS, so no inbound HTTP port is exposed.
+# Ingest (OBS pushing IN) needs RTMP 1935 (and/or SRT 8890/udp) reachable on the VM — protected by
+# the publish password below. Change that password before you start; keep this file readable only by
+# you (the setup script does `chmod 600`).
+
+###############################################
+# Authentication — publishers must send the password; readers (viewers) are open so the app and the
+# public can play. Internal auth keeps it to one file, no external service.
+###############################################
+authMethod: internal
+authInternalUsers:
+  # Anyone may READ a stream (play HLS/WHEP) — that is the public broadcast.
+  - user: any
+    permissions:
+      - action: read
+  # Only a publisher with this password may PUSH a stream in. CHANGE THIS before going live.
+  - user: rashtrix
+    pass: CHANGE_ME_publish_password
+    permissions:
+      - action: publish
+
+###############################################
+# HLS — the reliable public playout path (fronted by the Cloudflare Tunnel).
+#   URL the app/viewers use:  https://ingest.rashtrix.live/<path>/index.m3u8
+###############################################
+hls: yes
+hlsAddress: :8888
+hlsVariant: lowLatency      # a couple of seconds, vs ~10s for the classic variant
+hlsAlwaysRemux: no
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+
+###############################################
+# WebRTC / WHEP — optional, sub-second, for interviews. Needs UDP 8189 open on the VM and the
+# public host set below (WebRTC media does NOT go through the Cloudflare Tunnel). Leave off until
+# you need it; HLS above is enough for broadcast.
+#   Signalling URL:  https://rtc.rashtrix.live/<path>/whep
+###############################################
+webrtc: no
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+# webrtcAdditionalHosts: ["REPLACE_WITH_VM_PUBLIC_IP"]   # uncomment + set when you turn webrtc on
+
+###############################################
+# Ingest listeners (publishers push IN here). RTSP off by default; turn on only if an IP camera
+# needs it.
+###############################################
+rtmp: yes
+rtmpAddress: :1935
+srt: yes
+srtAddress: :8890
+rtsp: no
+
+###############################################
+# Paths — the named streams.
+###############################################
+paths:
+  # The studio bulletin. OBS (capturing the Rashtrix output page) pushes here:
+  #   rtmp://<VM-IP>:1935/program   (user rashtrix, the publish password above)
+  # Then in Rashtrix, set the channel's App stream / add a Live input:
+  #   HLS :  https://ingest.rashtrix.live/program/index.m3u8
+  program:
+    # record: no
+
+  # Example: an RTSP/IP camera pulled on demand and republished (uncomment + set the camera URL).
+  # cam1:
+  #   source: rtsp://admin:PASSWORD@192.168.1.50:554/Streaming/Channels/101
+  #   sourceOnDemand: yes
+
+  # Example: a reporter's SRT field feed. The encoder pushes to
+  #   srt://<VM-IP>:8890?streamid=publish:field1:rashtrix:<publish password>
+  # and Rashtrix reads https://ingest.rashtrix.live/field1/index.m3u8
+  # field1:
+
+  # A catch-all so any other publish path works with the same auth.
+  all_others:

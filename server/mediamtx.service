@@ -1,0 +1,18 @@
+[Unit]
+Description=Rashtrix media server (MediaMTX)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/mediamtx/mediamtx /opt/mediamtx/mediamtx.yml
+WorkingDirectory=/opt/mediamtx
+Restart=always
+RestartSec=3
+User=root
+# Hardening: the process only needs its own dir and the network.
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
