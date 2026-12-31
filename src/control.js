@@ -31,7 +31,7 @@ const DEFAULT = {
 
 export class TvControl {
   constructor(ctx, env) {
-    this.ctx = ctx; this.env = env; this.state = null; this.health = {};
+    this.ctx = ctx; this.env = env; this.state = null; this.health = {}; this.presence = {}; this.desk = null;
     this.ctx.blockConcurrencyWhile(async () => {
       this.state = { ...structuredClone(DEFAULT), ...((await this.ctx.storage.get("state")) || {}) };
       this.health = (await this.ctx.storage.get("health")) || {};
@@ -55,7 +55,7 @@ export class TvControl {
     }
     // The TV audience now (src/tvaudience.js): screens that reported in the last 90 seconds.
     if (url.pathname === "/aud") return Response.json(this.audNow());
-    if (url.pathname === "/state") return Response.json({ state: this.isRoom ? this.state.room || {} : this.state, health: this.health, serverTime: now(), onair: this.isRoom ? null : this.onair || null });
+    if (url.pathname === "/state") return Response.json({ state: this.isRoom ? this.state.room || {} : this.state, health: this.health, operators: this.isRoom ? [] : this.operators(), desk: this.isRoom ? null : (this.desk || null), serverTime: now(), onair: this.isRoom ? null : this.onair || null });
     if (url.pathname === "/cmd" && request.method === "POST") {
       const b = await request.json();
       try { const out = this.isRoom ? await this.roomCommand(b) : await this.command(b.cmd, b.args || {}, b.by || "", b.how || ""); return Response.json({ ok: true, ...(out || {}) }); }
@@ -109,6 +109,7 @@ export class TvControl {
         if (s.rundown && s.mode === "auto") s.rundown.pausedAt = now();
         s.program = { ...scene, takenAt: now() }; s.mode = "manual"; s.standby = { on: false, auto: false, reason: "" };
         if (a.transition) s.transition = a.transition;
+        this.autoLower(scene);
         await this.asrun(s.program, how || "take"); break;
       }
       case "auto": {   // back to the rundown where it paused (or the running order)
@@ -124,6 +125,21 @@ export class TvControl {
       case "transition": s.transition = { type: ["cut", "mix", "wipe", "stinger"].includes(a.type) ? a.type : "mix", ms: Math.max(0, Math.min(3000, Number(a.ms) || 600)) }; break;
       case "layers": s.layers = { ...s.layers, ...Object.fromEntries(Object.entries(a).filter(([k]) => k in DEFAULT.layers).map(([k, v]) => [k, !!v])) }; break;
       case "lower": s.lower = a && a.name ? { name: String(a.name).slice(0, 80), title: String(a.title || "").slice(0, 120) } : null; break;
+      case "autolower": s.autoLower = !!a.on; break;
+      // Presence (who is at the desk) and a soft hand-off. Kept in memory like health, never saved
+      // or broadcast as state, so a beat every few seconds from each operator costs nothing.
+      case "presence": {
+        const who = String(a.who || "").slice(0, 64);
+        if (who) this.presence[who] = { name: String(a.name || "Operator").slice(0, 60), at: now() };
+        return { operators: this.operators(), desk: this.desk || null };
+      }
+      case "desk": {
+        const who = String(a.who || "").slice(0, 64), name = String(a.name || "Operator").slice(0, 60);
+        if (who) this.presence[who] = { name, at: now() };
+        if (a.take && who) this.desk = { who, name, at: now() };
+        else if (a.release && this.desk && this.desk.who === who) this.desk = null;
+        return { operators: this.operators(), desk: this.desk || null };
+      }
       case "ticker": s.ticker = (a.lines || []).map(x => String(x).slice(0, 160)).filter(Boolean).slice(0, 20); break;
       case "breaking": {
         s.breaking = a.clear ? null : { ...breakingOf(a), at: a.at && !isNaN(Date.parse(a.at)) ? a.at : iso() };
@@ -172,6 +188,23 @@ export class TvControl {
     }
     await this.save();
     return { version: s.version };
+  }
+
+  // Operators at the desk now: anyone who beat in the last 20s. Drops the hand-off if its holder left.
+  operators() {
+    const t = now(); for (const k of Object.keys(this.presence)) if (t - this.presence[k].at > 20000) delete this.presence[k];
+    if (this.desk && !this.presence[this.desk.who]) this.desk = null;
+    return Object.entries(this.presence).map(([who, p]) => ({ who, name: p.name, at: p.at }));
+  }
+  // When a person (a guest or a VDO.Ninja reporter) is taken, put their name up as a lower third,
+  // unless an operator has set one by hand. Clears its own strap when the shot leaves the person.
+  autoLower(scene) {
+    const s = this.state; if (s.autoLower === false) return;
+    const src = scene && (scene.sources ? scene.sources[0] : scene);
+    const kind = src && src.kind, name = src && (src.name || src.label);
+    if ((kind === "guest" || kind === "vdo") && name) {
+      if (!s.lower || s.lower.auto) s.lower = { name: String(name).slice(0, 80), title: String(src.title || "").slice(0, 120), auto: true };
+    } else if (s.lower && s.lower.auto) { s.lower = null; }
   }
 
   /* ---------- the clock: rundown items end, sponsors rotate, outputs are watched ---------- */
