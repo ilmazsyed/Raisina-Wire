@@ -32,7 +32,7 @@ const DEFAULT = {
 
 export class TvControl {
   constructor(ctx, env) {
-    this.ctx = ctx; this.env = env; this.state = null; this.health = {};
+    this.ctx = ctx; this.env = env; this.state = null; this.health = {}; this.presence = {}; this.desk = null;
     this.ctx.blockConcurrencyWhile(async () => {
       this.state = { ...structuredClone(DEFAULT), ...((await this.ctx.storage.get("state")) || {}) };
       this.health = (await this.ctx.storage.get("health")) || {};
@@ -56,7 +56,7 @@ export class TvControl {
     }
     // The TV audience now (src/tvaudience.js): screens that reported in the last 90 seconds.
     if (url.pathname === "/aud") return Response.json(this.audNow());
-    if (url.pathname === "/state") return Response.json({ state: this.isRoom ? this.state.room || {} : this.state, health: this.health, serverTime: now(), onair: this.isRoom ? null : this.onair || null });
+    if (url.pathname === "/state") return Response.json({ state: this.isRoom ? this.state.room || {} : this.state, health: this.health, operators: this.isRoom ? [] : this.operators(), desk: this.isRoom ? null : (this.desk || null), serverTime: now(), onair: this.isRoom ? null : this.onair || null });
     if (url.pathname === "/cmd" && request.method === "POST") {
       const b = await request.json();
       try { const out = this.isRoom ? await this.roomCommand(b) : await this.command(b.cmd, b.args || {}, b.by || "", b.how || ""); return Response.json({ ok: true, ...(out || {}) }); }
@@ -174,10 +174,33 @@ export class TvControl {
       case "rundown.stop": s.rundown = null; s.mode = "auto"; s.program = null; await this.asrun(this.onAir(), "auto"); break;
       case "sponsor": s.sponsor = a.sponsor || null; break;
       case "macro": for (const step of (a.actions || []).slice(0, 20)) await this.command(step.cmd, step.args || {}, by, "macro"); return { ran: (a.actions || []).length };
+      // Presence (who is at the desk) and a soft hand-off. Kept in memory like health, never saved
+      // or broadcast as state, so a beat every few seconds from each operator costs nothing.
+      case "presence": {
+        const who = String(a.who || "").slice(0, 64);
+        if (who) this.presence[who] = { name: String(a.name || "Operator").slice(0, 60), at: now() };
+        return { operators: this.operators(), desk: this.desk || null };
+      }
+      case "desk": {
+        const who = String(a.who || "").slice(0, 64), name = String(a.name || "Operator").slice(0, 60);
+        if (who) this.presence[who] = { name, at: now() };
+        if (a.take && who) this.desk = { who, name, at: now() };
+        else if (a.release && this.desk && this.desk.who === who) this.desk = null;
+        return { operators: this.operators(), desk: this.desk || null };
+      }
       default: throw new Error(`Unknown command: ${cmd}`);
     }
     await this.save();
     return { version: s.version };
+  }
+
+  // The operators at the desk now: those who beat in the last 20 seconds. Prunes the stale and
+  // drops the desk if its holder has left.
+  operators() {
+    const t = now();
+    for (const k of Object.keys(this.presence)) if (t - this.presence[k].at > 20000) delete this.presence[k];
+    if (this.desk && !this.presence[this.desk.who]) this.desk = null;
+    return Object.entries(this.presence).map(([who, p]) => ({ who, name: p.name }));
   }
 
   /* ---------- the clock: rundown items end, sponsors rotate, outputs are watched ---------- */

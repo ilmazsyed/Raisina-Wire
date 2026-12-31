@@ -2464,3 +2464,9 @@ body.mv-output{margin:0;background:#070a0e;color:#e8edf3;font-family:"Hind Silig
   .mv-ttl{display:none}
   .mvwall-bar b{font-size:14px}
 }
+
+/* PCR presence / hand-off chip in the status strip */
+.presence{display:inline-flex;align-items:center;gap:8px;margin-left:10px;font-size:12px;color:var(--mute,#8b97a6)}
+.presence:empty{display:none}
+.presence .pr-desk.mine{color:#19c25a;font-weight:700}
+.presence .btn.sm{padding:2px 8px}
