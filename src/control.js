@@ -110,6 +110,7 @@ export class TvControl {
         if (s.rundown && s.mode === "auto") s.rundown.pausedAt = now();
         s.program = { ...scene, takenAt: now() }; s.mode = "manual"; s.standby = { on: false, auto: false, reason: "" };
         if (a.transition) s.transition = a.transition;
+        this.autoLower(scene);
         await this.asrun(s.program, how || "take"); break;
       }
       case "auto": {   // back to the rundown where it paused (or the running order)
@@ -128,6 +129,7 @@ export class TvControl {
       // in about a second; null clears it, back to the channel's own look.
       case "look": s.look = a && a.look && LOOKS[a.look] ? a.look : null; break;
       case "lower": s.lower = a && a.name ? { name: String(a.name).slice(0, 80), title: String(a.title || "").slice(0, 120) } : null; break;
+      case "autolower": s.autoLower = !!a.on; break;
       case "ticker": s.ticker = (a.lines || []).map(x => String(x).slice(0, 160)).filter(Boolean).slice(0, 20); break;
       case "breaking": {
         s.breaking = a.clear ? null : { ...breakingOf(a), at: a.at && !isNaN(Date.parse(a.at)) ? a.at : iso() };
@@ -201,6 +203,19 @@ export class TvControl {
     for (const k of Object.keys(this.presence)) if (t - this.presence[k].at > 20000) delete this.presence[k];
     if (this.desk && !this.presence[this.desk.who]) this.desk = null;
     return Object.entries(this.presence).map(([who, p]) => ({ who, name: p.name }));
+  }
+
+  // Auto lower-third: cutting to a named person (a guest or a VDO.Ninja link, which carry a name and
+  // title) brings up their name strap on its own, unless an operator has set one by hand or turned
+  // this off for the channel. Leaving the person drops the strap the auto-lower raised, never a
+  // manual one. On by default (an undefined flag counts as on, so existing channels get it too).
+  autoLower(scene) {
+    const s = this.state;
+    if (s.autoLower === false) return;
+    const PERSON = new Set(["guest", "vdo"]);
+    const p = (scene.sources || []).find(x => x && PERSON.has(x.kind) && x.name);
+    if (p) { if (!s.lower || s.lower.auto) s.lower = { name: String(p.name).slice(0, 80), title: String(p.title || "").slice(0, 120), auto: true }; }
+    else if (s.lower && s.lower.auto) s.lower = null;
   }
 
   /* ---------- the clock: rundown items end, sponsors rotate, outputs are watched ---------- */
