@@ -12,6 +12,7 @@ import { digits } from "./i18n.js";
 const ch = new URLSearchParams(location.search).get("ch") === "v" ? "v" : "h";
 const S = { ctl: null, health: {}, pv: { layout: "full", sources: [], label: "" }, slot: 0, sources: [], clips: [], inputs: [], guests: [], macros: [], skew: 0 };
 const LAYER_NAMES = { bug: "Logo", live: "LIVE", clock: "Clock", lower: "Name strap", ticker: "Ticker", ad: "Ad box", weather: "Weather & date" };
+let me = null;
 const MACRO_STEPS = {
   "take": "TAKE preview", "auto": "AUTO (back to the rundown)", "rundown.next": "Next item", "rundown.skip": "Skip item",
   "transition:cut": "Transition: cut", "transition:mix": "Transition: mix", "transition:wipe": "Transition: red slash wipe", "transition:stinger": "Transition: stinger",
@@ -114,7 +115,8 @@ function drawState() {
   $("#delay").value = String(c.delay || 0);
   $("#standby").classList.toggle("on", !!c.standby?.on);
   const fz = $("#freeze"); if (fz) { fz.classList.toggle("on", !!c.freeze?.on); fz.classList.toggle("red", !!c.freeze?.on); fz.textContent = c.freeze?.on ? "Release freeze" : "Freeze"; }
-  $("#lowerNow").innerHTML = c.lower ? `On air: <b data-no-tr>${esc(c.lower.name)}</b>` : "";
+  $("#lowerNow").innerHTML = c.lower ? `On air: <b data-no-tr>${esc(c.lower.name)}</b>${c.lower.auto ? ' <span class="muted">(auto)</span>' : ""}` : "";
+  { const la = $("#lowerAuto"); if (la) la.classList.toggle("on", c.autoLower !== false); }
   $("#breakNow").innerHTML = c.breaking && Date.now() - Date.parse(c.breaking.at) < 90e3 ? `<span class="tag red">BREAKING</span> <span data-no-tr>${esc(c.breaking.text)}</span>` : "";
   const r = c.rundown;
   $("#rdTitle").innerHTML = r ? `<b data-no-tr>${esc(r.title)}</b>` : `<span class="muted">No rundown running. The channel plays its running order.</span>`;
@@ -135,6 +137,15 @@ function tickClock() {
   } else if (c?.mode === "manual" && c.program?.takenAt) { el.textContent = digits(fmt((Date.now() + S.skew - c.program.takenAt) / 1000)); el.className = "countdown"; $("#rdLeft").textContent = "PCR on air · AUTO goes back to the rundown"; }
   else { el.textContent = "—"; el.className = "countdown"; $("#rdLeft").textContent = ""; }
 }
+// Who is at the desk now, and a one-tap hand-off: anyone can take the desk or release it. Advisory
+// only (it holds up no command); it just shows the gallery who is driving.
+function renderPresence() {
+  const el = $("#presence"); if (!el) return;
+  const ops = S.operators || [], desk = S.desk, mine = desk && me && desk.who === me.who;
+  const held = desk ? `<b data-no-tr>${esc(desk.name)}</b> has the desk` : `<span class="muted">desk open</span>`;
+  el.innerHTML = `<span class="muted" title="${esc(ops.map(o => o.name).join(", "))}">${ops.length ? digits(ops.length) + " at the desk" : "—"}</span> · ${held} <button class="btn sm ${mine ? "on" : ""}" id="deskBtn">${mine ? "Release" : "Take"}</button>`;
+  const b = $("#deskBtn"); if (b) b.onclick = () => cmd("desk", { who: me.who, name: me.name, [mine ? "release" : "take"]: true }, true);
+}
 async function pollHealth() {
   try {
     const d = await api(`/api/ctl/${ch}/state`); S.health = d.health || {}; S.skew = d.serverTime - Date.now();
@@ -144,6 +155,7 @@ async function pollHealth() {
       return `<div><span>${esc(id)}</span><span class="tag ${bad ? "red" : "green"}">${age > 30 ? `silent ${digits(Math.round(age))}s` : h.stalledFor >= 10 ? `stalled ${digits(h.stalledFor)}s` : "OK"}</span></div>`; }).join("") : `<p class="muted">No output is connected. Open the output page in OBS (control room → TV channels).</p>`;
     const viewers = Object.values(S.health).filter(h => h.role === "viewer" && t - h.seen < 60000).length;
     $("#viewers").textContent = viewers ? digits(viewers) : "";
+    S.operators = d.operators || []; S.desk = d.desk || null; renderPresence();
   } catch { /* offline: try again */ }
 }
 async function loadGuests() {
@@ -223,8 +235,9 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
 (async () => {
   const user = await shell(ch === "h" ? "PCR · Raisina TV" : "PCR · Raisina Shorts");
   if (!user) return;
+  me = { who: (user && user.email) || ("op-" + Math.random().toString(36).slice(2)), name: (user && (user.name || user.email)) || "Operator" };
   $("main").innerHTML = `<div class="pcr ${ch === "v" ? "vert" : ""}"><section>
-    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Raisina Shorts" : "Raisina TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/output.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
+    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Raisina Shorts" : "Raisina TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span id="presence" class="presence"></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/output.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
@@ -232,7 +245,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
       <div class="panel"><h2>Layout <small class="muted">(Shift+1–9)</small></h2><div class="layouts"></div><div class="slots" style="margin-top:6px"></div><div class="windows"></div></div>
       <div class="panel"><h2>Transition <small class="muted">(X M W G)</small></h2><div class="trans"></div></div>
       <div class="panel"><h2>Graphics</h2><div class="layers"></div>
-        <div class="row" style="margin-top:8px"><input id="lowerName" placeholder="Name strap: name" data-no-tr><input id="lowerTitle" placeholder="Title" data-no-tr><button class="btn" id="lowerShow">Show (L)</button><button class="btn" id="lowerClear">Clear</button><span id="lowerNow" class="muted"></span></div>
+        <div class="row" style="margin-top:8px"><input id="lowerName" placeholder="Name strap: name" data-no-tr><input id="lowerTitle" placeholder="Title" data-no-tr><button class="btn" id="lowerShow">Show (L)</button><button class="btn" id="lowerClear">Clear</button><button class="btn" id="lowerAuto" title="Put a guest's or reporter's name up by itself when they are taken">Auto</button><span id="lowerNow" class="muted"></span></div>
         <div class="row" style="margin-top:8px"><textarea id="ticker" rows="2" placeholder="Ticker lines (one a line). Empty = the latest headlines." data-no-tr></textarea><button class="btn" id="tickerSet">Set ticker</button></div></div>
       <div class="panel"><h2>Macros</h2><div class="macros row"></div></div>
     </div><div class="tbar"><button class="btn red take" id="take" data-cmd="take">TAKE</button><button class="btn green auto" id="auto" data-cmd="auto">AUTO</button><p class="muted" style="max-width:150px;font-size:12px">TAKE puts preview on air. AUTO goes back to the rundown (or the running order).</p></div></div>
@@ -257,6 +270,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $("#rdAuto").onclick = () => cmd("rundown.auto", { on: !S.ctl?.rundown?.auto }); $("#rdStop").onclick = () => { if (confirm("Stop the rundown? The channel goes back to its running order.")) cmd("rundown.stop"); };
   $("#lowerShow").onclick = () => { const name = $("#lowerName").value.trim() || S.pv.lower?.name; if (!name) return toast("Type a name for the strap.", true); cmd("lower", { name, title: $("#lowerTitle").value.trim() || (name === S.pv.lower?.name ? S.pv.lower.title : "") }); };
   $("#lowerClear").onclick = () => cmd("lower", {});
+  $("#lowerAuto").onclick = () => cmd("autolower", { on: S.ctl?.autoLower === false });
   $("#tickerSet").onclick = () => cmd("ticker", { lines: $("#ticker").value.split("\n").map(x => x.trim()).filter(Boolean) });
   $("#delay").onchange = e => cmd("delay", { seconds: Number(e.target.value) });
   $("#dump").onclick = dump;
@@ -266,5 +280,6 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog;
   document.addEventListener("keydown", onKey);
   pollHealth(); setInterval(pollHealth, 5000); setInterval(tickClock, 250);
+  const beat = () => cmd("presence", me, true); beat(); setInterval(beat, 10000);
   loadGuests(); setInterval(loadGuests, 5000);
 })();
