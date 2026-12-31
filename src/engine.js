@@ -471,7 +471,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       <div class="tvp-bg"><i class="dots"></i><i class="arc a1"></i><i class="arc a2"></i><i class="sheen"></i></div>
       ${mode === "app" ? `<div class="tvp-ytlayer" hidden><div class="tvs-ytwrap"><div class="tvs-yt"></div></div><div class="tvp-ythold on"><img alt=""><i class="tvp-ytspin"></i><span class="tvp-yttap"><b>▶</b>Tap to play the video</span></div><div class="tvp-shield"></div></div>` : ""}
       <div class="tvp-stage"></div>
-      <div class="tvp-lbl"></div><div class="tvp-split" hidden></div><div class="tvp-gfx"></div><div class="tvp-ovl"></div><div class="tvp-cd" hidden></div><div class="tvp-tease" hidden></div><div class="tvp-promo" hidden></div><div class="tvp-cm" hidden></div>
+      <div class="tvp-lbl"></div><div class="tvp-split" hidden></div><div class="tvp-gfx"></div><div class="tvp-ovl"></div><div class="tvp-cd" hidden></div><div class="tvp-tease" hidden></div><div class="tvp-promo" hidden></div><div class="tvp-cm" hidden></div><div class="tvp-top" hidden></div>
       <div class="tv-bug tv-bug-fixed"><div class="bug-flip"><img class="bug-front" src="${LOGO}" alt=""><div class="bug-back" data-no-tr><i class="bug-dl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4.5 17.5v2h15v-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>DOWNLOAD<br>THE APP</b><small>raisinawire<br>.calibrex.org</small></div></div></div>
       <div class="tv-mkt" hidden><span class="mkt-label" data-no-tr>MARKETS</span><div class="mkt-track"></div></div>
       <div class="tvp-standby" hidden><img src="${LOGO}" alt=""><b>We'll be back shortly</b><small>Stay with Raisina TV</small></div>
@@ -2830,6 +2830,65 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       if (onVideo && inVote) html = pollHTML(p.id, false);
       else if (showCm && into >= 15 && into < 47) { const c = cms[Math.floor(into / 8 + q.n) % cms.length]; html = `<div class="cm-one"><span>Viewers say</span><p><b>${esc(c.author)}</b>${esc(c.text)}</p><small>${c.platform === "youtube" ? "YouTube" : c.platform === "facebook" ? "Facebook" : "Raisina Wire app"}</small></div>`; }
       if (pb.dataset.h !== html) { pb.dataset.h = html; pb.hidden = !html; pb.innerHTML = html; }
+    }
+    // The top stories band (src/topband.js): three to six of the biggest stories, each a tile with
+    // moving pictures and a caption of a few words, once every five minutes over a YouTube video.
+    // Raisina TV: a band from below (the picture moves up) and a rail on the right (the picture
+    // moves left), taking turns; Raisina Shorts: one card that turns from story to story. It waits
+    // for the L-band, a poll, a promo or an ad.
+    function topPic(x, i) {
+      return x.video && (!stage.classList.contains("tvp-lite") || !x.image) ? `<video src="${esc(x.video)}" muted autoplay loop playsinline preload="auto"${x.image ? ` poster="${esc(x.image)}"` : ""}></video>`
+        : `<img src="${esc(x.image)}" alt="" referrerpolicy="no-referrer" style="--k:${i % 3}">`;
+    }
+    function topHTML(b) {
+      const xs = b.items, kick = `<span class="tb-kick"><i></i>TOP STORIES</span>`;
+      if (b.mode === "low") return `<i class="tb-bar l"></i><i class="tb-bar r"></i>
+        <div class="tb-low"><div class="tb-side"><img src="${LOGO}" alt="">${kick}<small>RIGHT NOW</small></div>
+          <div class="tb-tiles">${xs.map((x, i) => `<div class="tb-tile" data-i="${i}" style="--i:${i}"><div class="tb-pic">${topPic(x, i)}</div><b>${esc(x.cap)}</b></div>`).join("")}</div></div>`;
+      if (b.mode === "rail") return `<div class="tb-rtop"></div>
+        <div class="tb-rail"><div class="tb-head">${kick}<small>RIGHT NOW</small></div>
+          <ol>${xs.map((x, i) => `<li class="tb-row" data-i="${i}" style="--i:${i}"><div class="tb-pic">${topPic(x, i)}</div><div class="tb-txt"><small>${esc(DESK_BN[x.desk] || "")}</small><b>${esc(x.cap)}</b></div></li>`).join("")}</ol></div>
+        <div class="tb-rcta"><b>MORE NEWS</b><span>Raisina Wire · raisinawire.calibrex.org</span></div>`;
+      return `<div class="tb-card"><div class="tb-chead">${kick}<em class="tb-n"></em></div>
+        <div class="tb-slides">${xs.map((x, i) => `<div class="tb-slide" data-i="${i}"><div class="tb-pic">${topPic(x, i)}</div><b>${esc(x.cap)}</b></div>`).join("")}</div><i class="tb-timer" style="animation-duration:${b.dur / 1000}s"></i></div>`;
+    }
+    const tb = $(".tvp-top");
+    if (tb) {
+      const items = st.tv?.topBand || [], k5 = Math.floor(t / 300e3), vidIn = q ? (t - q.start) / 1000 : 0;
+      const mode = channel === "v" ? "card" : k5 % 2 ? "rail" : "low";
+      const prBusy = !!$(".tvp-promo") && !$(".tvp-promo").hidden, lbBusy = stage.classList.contains("lb-auto") || !!$(".tvp-lbl")?.innerHTML;
+      const pbBusy = !!$(".tvp-cm")?.innerHTML;
+      const fit = onVideo && !!st.nowYt && !stage.classList.contains("ad-on") && !stage.classList.contains("bb-on") && !stage.classList.contains("split-on");
+      // Pushed on air from the Headlines desk (the realtime state): it starts at once, over whatever
+      // is playing, for its usual run; the five-minute band then sits out that window.
+      const pu = st.ctl?.overlay?.topband, puAt = Date.parse(pu?.at || "") || 0;
+      if (pu?.items?.length && puAt && st.topPushed !== puAt && t - puAt < 60e3) {
+        st.topPushed = puAt;
+        const pm = channel === "v" ? "card" : pu.mode === "rail" ? "rail" : "low", list = pu.items.slice(0, 6), step = pm === "card" ? 3.2 : 1.8;
+        st.topb = { k: `p${puAt}`, push: true, at: Math.max(puAt, t - 2e3), mode: pm, items: list, step, lead: pm === "card" ? 1.2 : 1.6, dur: ((pm === "card" ? 1.6 : 2.6) + list.length * step) * 1000 };
+        st.topSkip = k5;
+      }
+      const pushOn = !!(st.topb?.push && t - st.topb.at < st.topb.dur + 1000);
+      if (items.length >= 3 && fit && !pushOn && st.topSkip !== k5 && (!st.topb || st.topb.k !== k5) && !prBusy && !lbBusy && !pbBusy && vidIn >= 6 && t - k5 * 300e3 < 280e3) {
+        const list = items.slice(0, 6), step = mode === "card" ? 3.2 : 1.8;
+        st.topb = { k: k5, at: t, mode, items: list, step, lead: mode === "card" ? 1.2 : 1.6, dur: ((mode === "card" ? 1.6 : 2.6) + list.length * step) * 1000 };
+      }
+      const b = st.topb, since = b ? t - b.at : Infinity, on = b?.push ? since < b.dur + 700 : fit && b?.k === k5 && since < b.dur + 700;
+      const key = on ? `${b.k}:${b.mode}` : "";
+      if (tb.dataset.k !== key) { tb.dataset.k = key; tb.hidden = !on; tb.className = `tvp-top${on ? ` m-${b.mode}` : ""}`; tb.innerHTML = on ? topHTML(b) : ""; }
+      if (on) {
+        tb.classList.toggle("out", since > b.dur);
+        const hot = Math.min(b.items.length - 1, Math.max(0, Math.floor((since / 1000 - b.lead) / b.step)));
+        if (tb.dataset.hot !== String(hot)) {
+          tb.dataset.hot = String(hot);
+          tb.querySelectorAll("[data-i]").forEach(el => el.classList.toggle("hot", +el.dataset.i === hot));
+          const n = tb.querySelector(".tb-n"); if (n) n.textContent = `${bnDigits(hot + 1)}/${bnDigits(b.items.length)}`;
+        }
+      }
+      const up = on && since < b.dur;
+      stage.classList.toggle("sb-on", on);
+      stage.classList.toggle("sb-low", up && b.mode === "low");
+      stage.classList.toggle("sb-rail", up && b.mode === "rail");
     }
     if (cd.dataset.t !== cdText) { cd.dataset.t = cdText; cd.hidden = !cdText; cd.innerHTML = cdText ? `<i class="lt-pulse"></i>${esc(cdText)}` : ""; }
     // The promo lower third: every five minutes, over a video (never with a tease or a poll on
