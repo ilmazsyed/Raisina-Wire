@@ -57,9 +57,11 @@ import m0054 from "../migrations/0054_story_photos_retry.sql";
 import m0055 from "../migrations/0055_rx_shorts.sql";
 import m0056 from "../migrations/0056_magazine_heads.sql";
 import m0057 from "../migrations/0057_anchor_refs.sql";
+import m0058 from "../migrations/0058_agent.sql";
 import { readerPictures, storyPhotosTick, storyPhotoRoute } from "./storyphotos.js";
 import { handleExplainers, loadDeskIntros } from "./explainers.js";
 import { magazineStep, readerIssue, issueList, handleMagazine } from "./magazine.js";
+import { agentStep, agentState, sheetEdit, saveAgentCfg, agentTelegram, answerAsk, agentPhotos, agentKill } from "./agent.js";
 import { runWireDesk, wireDeskReport, saveWireSettings, fetchSources, groupItems, writeJob, quota, wireReady } from "./wiredesk.js";
 import { handleCharter, charterCheck, getCharter } from "./charter.js";
 import { itemScene } from "./scenes.js";
@@ -152,7 +154,7 @@ function getCookie(request, name) {
 }
 // Apply pending migrations/ on first database use, so a new D1 database needs no manual setup.
 // Uses wrangler's own d1_migrations table, so `wrangler d1 migrations apply` sees them as applied.
-const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051], ["0052_magazine_pool.sql", m0052], ["0053_story_photos.sql", m0053], ["0054_story_photos_retry.sql", m0054], ["0055_rx_shorts.sql", m0055], ["0056_magazine_heads.sql", m0056], ["0057_anchor_refs.sql", m0057]];
+const MIGRATIONS = [["0001_init.sql", m0001], ["0002_platform_modules.sql", m0002], ["0003_editorial_console.sql", m0003], ["0004_app_completion.sql", m0004], ["0005_editions_media_writers.sql", m0005], ["0006_tags_views_alerts.sql", m0006], ["0007_tts_audio.sql", m0007], ["0008_community_votes.sql", m0008], ["0009_translations.sql", m0009], ["0010_community_language.sql", m0010], ["0011_machine_translation.sql", m0011], ["0012_live_images.sql", m0012], ["0013_live_results.sql", m0013], ["0014_audience.sql", m0014], ["0015_guest_writers.sql", m0015], ["0016_media_full.sql", m0016], ["0017_article_video.sql", m0017], ["0018_raisina_tv.sql", m0018], ["0019_tv_sequences.sql", m0019], ["0020_oauth.sql", m0020], ["0021_lip_checks.sql", m0021], ["0022_lip_hold.sql", m0022], ["0023_wire_desk.sql", m0023], ["0024_magazine.sql", m0024], ["0025_explainers.sql", m0025], ["0026_rx_tv.sql", m0026], ["0027_rx_studio.sql", m0027], ["0028_rx_tv_channels.sql", m0028], ["0029_rx_tv_likes.sql", m0029], ["0030_rx_tv_headline.sql", m0030], ["0031_rx_og_cards.sql", m0031], ["0032_rx_tv_vertical.sql", m0032], ["0033_rx_bulletin_images.sql", m0033], ["0034_rx_tv_keep.sql", m0034], ["0035_rx_tv_cutins.sql", m0035], ["0036_rx_avo.sql", m0036], ["0037_rx_avo_manual.sql", m0037], ["0038_rx_avo_pictures.sql", m0038], ["0039_rx_tv_evergreen.sql", m0039], ["0040_rx_avo_updates.sql", m0040], ["0041_rx_hidden_langs.sql", m0041], ["0042_rx_photo_checks.sql", m0042], ["0043_rx_rundown_pcr.sql", m0043], ["0044_rx_avo_bytes.sql", m0044], ["0045_rx_programmes.sql", m0045], ["0046_rx_ads.sql", m0046], ["0047_rx_avo_extra.sql", m0047], ["0048_rx_library.sql", m0048], ["0049_rx_explainers.sql", m0049], ["0050_rx_explainer_rotation.sql", m0050], ["0051_rx_story_lang.sql", m0051], ["0052_magazine_pool.sql", m0052], ["0053_story_photos.sql", m0053], ["0054_story_photos_retry.sql", m0054], ["0055_rx_shorts.sql", m0055], ["0056_magazine_heads.sql", m0056], ["0057_anchor_refs.sql", m0057], ["0058_agent.sql", m0058]];
 let schemaReady = null;
 function sqlStatements(sql) {
   return sql.replace(/--[^\n]*/g, "").split(";").map(x => x.trim()).filter(Boolean);
@@ -2013,7 +2015,24 @@ async function api(request, env, ctx) {
     return json({ ok: true }, 200, { "cache-control": "no-store" });
   }
   // ---- The owner's Desk Brief (src/ownerbrief.js; the app's /mybrief page). Owner only.
-  if (url.pathname === "/api/telegram/hook" && request.method === "POST") return telegramHook(request, env);
+  if (url.pathname === "/api/telegram/hook" && request.method === "POST") return telegramHook(request, env, { onButton: agentTelegram });
+  // ---- The Producer Agent (src/agent.js; the owner's /mybrief page). Owner only. Off by default.
+  if (url.pathname.startsWith("/api/owner/agent")) {
+    const user = await currentUser(request, env);
+    if (!isOwner(env, user)) return err("Not available.", 403);
+    const out = x => json(x, 200, { "cache-control": "no-store" });
+    if (url.pathname === "/api/owner/agent" && request.method === "GET") return out(await agentState(env));
+    if (url.pathname === "/api/owner/agent/photos" && request.method === "GET") return out({ photos: await agentPhotos(env) });
+    const b = await request.json().catch(() => ({}));
+    try {
+      if (url.pathname === "/api/owner/agent/sheet" && request.method === "POST") { const a = await sheetEdit(env, b); clearTvCache(); return out({ ok: true, active: a }); }
+      if (url.pathname === "/api/owner/agent/settings" && request.method === "POST") { const c = await saveAgentCfg(env, b); await audit(env, user, "owner.agent", "settings", "agent:cfg", { on: c.on, caps: c.caps, mode: c.mode, brain: c.brain, budget: c.budget }); clearTvCache(); return out({ ok: true }); }
+      if (url.pathname === "/api/owner/agent/ask" && request.method === "POST") { const ok = await answerAsk(env, b.id, !!b.yes, user.display_name || user.email || "owner"); if (!ok) return err("That question was already answered.", 409); if (ok === "stale") return err("That breaking is over an hour old. It was not sent.", 409); await audit(env, user, "owner.agent", "ask", String(b.id), { yes: !!b.yes }); clearTvCache(); return out({ ok: true }); }
+      if (url.pathname === "/api/owner/agent/photos" && request.method === "POST") return out({ ok: true, photos: await agentPhotos(env, b, user.display_name || user.email || "") });
+      if (url.pathname === "/api/owner/agent/kill" && request.method === "POST") { await agentKill(env, !!b.on); await audit(env, user, "owner.agent", "kill", "agent:cfg", { on: !!b.on }); clearTvCache(); return out({ ok: true }); }
+    } catch (e) { return err(e.message || "Failed.", 400); }
+    return err("Not found.", 404);
+  }
   if (url.pathname.startsWith("/api/owner/brief")) {
     const user = await currentUser(request, env);
     if (!isOwner(env, user)) return err("Not available.", 403);
@@ -2340,6 +2359,9 @@ async function scheduled(env) {
   await step("Raisina TV actions", () => dispatchTv(env));
   // Raisina Wire, the daily magazine: drafted four hours ahead, published at its time.
   await step("magazine", () => magazineStep(env));
+  // The Producer Agent (src/agent.js): the owner's sheets, the channels' trends and the lead plan.
+  // Off until the owner turns it on, so this is a no-op by default.
+  await step("producer agent", () => agentStep(env, env.CRON_TEST_NOW ? Date.parse(env.CRON_TEST_NOW) : Date.now()));
   await step("story photos", () => storyPhotosTick(env));          // (also moved on by readers opening the magazine)
   // Live coverage expires: a coverage with no update for 24 hours ends on its own (its page stays,
   // marked ended). A new update from the desk puts it back on air.
