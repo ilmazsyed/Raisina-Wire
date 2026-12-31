@@ -8,6 +8,7 @@ import { bnLine } from "./bnline.js";
 import { adsOnAir } from "./ads.js";
 import { headsSettings, buildHeads, headVoices } from "./headlines.js";
 import { lrdForScreens } from "./liverundown.js";
+import { topStories } from "./topband.js";
 import { VIDEO_MAX_HOURS, freshVideo } from "./freshness.js";
 import { xplForScreens } from "./explainer.js";
 import { ownTicker } from "./headlines.js";
@@ -267,7 +268,7 @@ async function wireStories(env, limit = 20) {
 // (src/labels.js bulletinRank), newest first within each; on a quiet night the newest three of
 // the last twelve hours make it up to three. Each screen then reads the last thirty minutes'
 // stories (src/engine.js bulletinPick).
-async function bulletinPool(env) {
+export async function bulletinPool(env) {
   const since = new Date(Date.now() - 2 * 3600e3).toISOString();
   const { results } = await env.DB.prepare(`SELECT id, title, category, kind, body, published_at, updated_at FROM articles WHERE status='published' AND lang='en' AND pulled_at IS NULL
     AND kind IN ('article','edition') AND (published_at>=? OR updated_at>=?) ORDER BY published_at DESC LIMIT 60`).bind(since, since).all().catch(() => ({ results: [] }));
@@ -276,6 +277,22 @@ async function bulletinPool(env) {
   const last = r => Math.max(Date.parse(r.published_at) || 0, Date.parse(r.updated_at) || 0);
   return rows.map(r => ({ ...r, pri: bulletinRank(r.category, `${r.title} ${String(r.body || "").slice(0, 400)}`) }))
     .sort((a, b) => a.pri - b.pri || last(b) - last(a)).slice(0, 16);
+}
+// Stories for a top band pushed on air from the Headlines desk: the live band if it already has
+// three, otherwise the biggest stories with a picture from the last day.
+export async function topForPush(env) {
+  const own = (await tvState(env, "h")).topBand || [];
+  if (own.length >= 3) return own;
+  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const { results } = await env.DB.prepare(`SELECT id, title, category, kind, body, published_at, updated_at FROM articles WHERE status='published' AND lang='en' AND pulled_at IS NULL
+    AND kind IN ('article','edition') AND (published_at>=? OR updated_at>=?) ORDER BY published_at DESC LIMIT 60`).bind(since, since).all().catch(() => ({ results: [] }));
+  const last = r => Math.max(Date.parse(r.published_at) || 0, Date.parse(r.updated_at) || 0);
+  const rows = results.map(r => ({ ...r, pri: bulletinRank(r.category, `${r.title} ${String(r.body || "").slice(0, 400)}`) })).sort((a, b) => a.pri - b.pri || last(b) - last(a));
+  const pics = new Map();
+  if (rows.length) (await env.DB.prepare(`SELECT article_id, url FROM bulletin_images WHERE url<>'' AND article_id IN (${rows.map(() => "?").join(",")})`).bind(...rows.map(r => r.id)).all().catch(() => ({ results: [] }))).results.forEach(r => pics.set(r.article_id, r));
+  const picOf = r => pics.has(r.id) ? `/api/tv/bimg/${encodeURIComponent(r.id)}?v=${encodeURIComponent(pics.get(r.id).url.length + (pics.get(r.id).url.split("/").pop() || "").slice(-12))}` : "";
+  const wide = await topStories(env, rows, picOf, await avoForScreens(env).catch(() => []), { force: true, min: 1 });
+  return wide.length > own.length ? wide : own;
 }
 // The bulletin's text: whole sentences (about 100 words), never cut with a "…" (src/sentences.js).
 const firstWords = body => wholeSentences(body, 650);
@@ -350,6 +367,9 @@ export async function tvState(env, ch) {
     // Evergreen videos (explainers, features) marked in the control room: they fill the channel
     // when every fresh video has played within the hour, before anything repeats.
     evergreen: s.on ? evergreen : [],
+    // The top stories band (src/topband.js): 3 to 6 of the biggest stories with a short caption,
+    // shown over YouTube videos every five minutes. Empty turns the band off.
+    topBand: s.on ? await topStories(env, pool, picOf, avo).catch(() => []) : [],
     segs, clock: clockOf(s), segNames: SEG_NAMES,
     // The channel's ads and brand films (the Ad library desk, src/ads.js): each played in a break,
     // never over what is on air.

@@ -84,7 +84,8 @@ import { ogRoute, renderCards } from "./ogcard.js";
 import { renderSocialCard } from "./socialcard.js";
 import { handleExtras, tvExtras, weather as delhiWeather, weatherBrief } from "./extras.js";
 import { rundownHousekeeping, rundownCues } from "./rundown.js";
-import { shortsList, CHANNELS, tvSettings as chSettings, saveTvSettings as saveChSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins } from "./tvchannel.js";
+import { shortsList, CHANNELS, tvSettings as chSettings, saveTvSettings as saveChSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins, bulletinPool, topForPush } from "./tvchannel.js";
+import { handleTopBand, topCaptionsStep } from "./topband.js";
 import { parseYouTubeRef, refreshSources, refreshSource, playlistTitle, ytUsage, ytReady, addChannelSource, ownChannel, ownerOf, NOT_OWN } from "./youtube.js";
 import { videoHeadlines } from "./wiredesk.js";
 import { categorize } from "./feeds.js";
@@ -1527,6 +1528,13 @@ async function api(request, env, ctx) {
     if (!isStaff(user)) return err("Editor access required.", 403);
     return handleHeads(request, env, user, { json, err, audit: (...a) => audit(env, user, ...a), state: async () => { clearTvCache(); return tvState(env, "h"); } });
   }
+  // The top stories band (src/topband.js): captions, the stories left out, on or off, push on air.
+  if (url.pathname === "/api/admin/topband") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    return handleTopBand(request, env, { json, err, audit: (...a) => audit(env, user, ...a), pool: await bulletinPool(env), onAir: (await tvState(env, "h")).topBand,
+      pushItems: () => topForPush(env), push: (ch, args) => ctlCommand(env, ch, "overlay", { topband: args }, user.display_name || user.email) });
+  }
   // A story the desk wrote, checked against the Editorial Charter before it is saved (any editor).
   // ---- The Explainer desk (src/explainer.js)
   // ---- The Shorts engine (src/shorts.js): stories made into Shorts of under a minute
@@ -2342,6 +2350,7 @@ async function scheduled(env) {
   await step("translations", () => mtWarm(env));
   await step("translation cache", () => env.DB.prepare("DELETE FROM mt_cache WHERE created_at < datetime('now','-45 days')").run());
   await step("Raisina TV actions", () => dispatchTv(env));
+  await step("top band captions", async () => topCaptionsStep(env, await bulletinPool(env)));
   // Raisina Wire, the daily magazine: drafted four hours ahead, published at its time.
   await step("magazine", () => magazineStep(env));
   await step("story photos", () => storyPhotosTick(env));          // (also moved on by readers opening the magazine)
