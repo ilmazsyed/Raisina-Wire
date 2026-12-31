@@ -35,6 +35,7 @@ const sceneOf = src => ({ layout: "full", sources: [src], label: src.name || src
 const same = (a, b) => a && b && a.kind === b.kind && (a.id || a.url || "") === (b.id || b.url || "");
 let wall = null;   // the multiview wall (open) — src/multiview.js
 let rec = null;    // voice control recogniser (on) — Web Speech API
+let me = null;     // this operator's presence identity { who, name }
 
 /* ---------- sources for the grid (src/pcrsrc.js) ---------- */
 function buildSources() { S.sources = buildSourceList(S.D); }
@@ -261,7 +262,24 @@ async function pollHealth() {
       return `<div><span>${esc(id)}</span><span class="tag ${bad ? "red" : "green"}">${age > 30 ? `silent ${digits(Math.round(age))}s` : h.stalledFor >= 10 ? `stalled ${digits(h.stalledFor)}s` : "OK"}</span></div>`; }).join("") : `<p class="muted">No output is connected. Open the output page in OBS (control room → TV channels).</p>`;
     const viewers = Object.values(S.health).filter(h => h.role === "viewer" && t - h.seen < 60000).length;
     $("#viewers").textContent = viewers ? digits(viewers) : "";
+    S.ops = d.operators || []; S.desk = d.desk || null; renderPresence();
   } catch { /* offline: try again */ }
+}
+// Who else is at the desk, and who is driving. The desk is advisory: it warns against two people
+// cutting at once, it does not block anyone.
+function renderPresence() {
+  const el = $("#presence"); if (!el || !me) return;
+  const ops = S.ops || [], desk = S.desk;
+  if (!ops.length) { el.innerHTML = ""; return; }
+  const names = ops.map(o => o.who === me.who ? "you" : o.name).join(", ");
+  const mine = desk && desk.who === me.who;
+  let html = `<span class="pr-ops" title="${esc(names)}">👥 ${digits(ops.length)}</span>`;
+  if (desk) html += `<span class="pr-desk ${mine ? "mine" : ""}">🎛 ${mine ? "you have the desk" : esc(desk.name) + " is driving"}</span>`;
+  if (ops.length > 1 || desk) html += mine
+    ? `<button class="btn sm" id="deskBtn" type="button">Release</button>`
+    : `<button class="btn sm" id="deskBtn" type="button">Take the desk</button>`;
+  el.innerHTML = html;
+  const b = $("#deskBtn"); if (b) b.onclick = () => cmd("desk", { ...me, [desk && desk.who === me.who ? "release" : "take"]: true }, true).then(() => pollHealth());
 }
 async function loadGuests() {
   let g = []; try { g = (await api(`/api/admin/studio/live?channel=${ch}`)).guests || []; } catch { /* none */ }
@@ -458,8 +476,9 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
 (async () => {
   const user = await shell(ch === "h" ? "PCR · Rashtrix TV" : "PCR · Rashtrix Shorts");
   if (!user) return;
+  me = { who: (sessionStorage.rxWho || (sessionStorage.rxWho = Math.random().toString(36).slice(2, 10))), name: user.name || (user.email || "").split("@")[0] || "Operator" };
   $("main").innerHTML = `<div class="pcr ${ch === "v" ? "vert" : ""}"><section>
-    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="camBtn" title="Phone, webcam or PTZ camera over the network">📷 Add camera</button><button class="btn sm" id="voiceBtn" title="Voice commands (Chrome/Edge): take, auto, next, cut, preview camera one…">🎤 Voice</button><button class="btn sm" id="setupBtn" title="Back up, restore or copy this channel's inputs and macros">⚙ Setup</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
+    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Rashtrix Shorts" : "Rashtrix TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span id="presence" class="presence"></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn" title="Live wall of every source">▦ Multiview</button><button class="btn sm" id="camBtn" title="Phone, webcam or PTZ camera over the network">📷 Add camera</button><button class="btn sm" id="voiceBtn" title="Voice commands (Chrome/Edge): take, auto, next, cut, preview camera one…">🎤 Voice</button><button class="btn sm" id="setupBtn" title="Back up, restore or copy this channel's inputs and macros">⚙ Setup</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/tv.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
@@ -511,6 +530,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   // (a hidden tab does not ask the server every five seconds; it catches up when shown again)
   const seen = f => () => { if (!document.hidden) f(); };
   pollHealth(); setInterval(seen(pollHealth), 5000); setInterval(seen(tickClock), 250);
+  const beat = () => cmd("presence", me, true); beat(); setInterval(seen(beat), 10000);
   loadGuests(); setInterval(seen(loadGuests), 5000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { pollHealth(); loadGuests(); } });
   loadSuggest(); setInterval(loadSuggest, 60000);
