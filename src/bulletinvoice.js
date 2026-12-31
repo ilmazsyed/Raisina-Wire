@@ -116,3 +116,12 @@ export async function readyLinks(env) {
   const have = new Set((await env.DB.prepare(`SELECT key FROM tts_audio WHERE key IN (${keys.map(() => "?").join(",")})`).bind(...keys).all().catch(() => ({ results: [] }))).results.map(r => r.key));
   return Object.fromEntries(ids.map((id, i) => [id, have.has(keys[i]) ? `/api/tv/nvoice/${keys[i]}.mp3` : ""]).filter(([, u]) => u));
 }
+
+// The Producer Agent's share of the month's free voice characters for today (src/agent.js).
+export async function voiceToday(env, nowMs = Date.now()) {
+  const left = await voiceBudget(env).catch(() => 0), d = new Date(nowMs + 5.5 * 3600e3);
+  const daysLeft = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate() - d.getUTCDate() + 1;
+  const used = Number((await env.DB.prepare("SELECT value FROM settings WHERE key=?").bind("tts:day:" + d.toISOString().slice(0, 10)).first().catch(() => null))?.value || 0);
+  const share = Math.max(0, Math.floor((left + used) / daysLeft));
+  return { used, share, monthLeft: left, ok: used < share };
+}

@@ -17,7 +17,7 @@ function precacheServiceWorker() {
         return statSync(path).isDirectory() ? walk(path) : [path];
       });
       const files = walk(outDir).map(f => "/" + relative(outDir, f).split("\\").join("/"))
-        .filter(f => !/^\/(sw\.js|_headers|og-image[\w-]*\.jpg|admin|screenshots\/|videos\/|anchors\/|output\.html|producer|pcr|studio|prompter|guest|onair|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk|newsprint)/.test(f) && !/\/(admin|tv|producer|pcr|studio|prompter|guest|onair|studiodesk|rtc|crshell|control|uilang|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk|newsprintdesk)-/.test(f))
+        .filter(f => !/^\/(sw\.js|_headers|og-image[\w-]*\.jpg|admin|screenshots\/|videos\/|anchors\/|output\.html|producer|pcr|studio|prompter|guest|onair|agent|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk|newsprint)/.test(f) && !/\/(admin|tv|producer|pcr|studio|prompter|guest|onair|agentdesk|studiodesk|rtc|crshell|control|uilang|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk|newsprintdesk)-/.test(f))
         .map(f => (f === "/index.html" ? "/" : f))
         .sort();
       const hash = createHash("sha256");
@@ -41,6 +41,7 @@ export default defineConfig({
         admin: resolve(import.meta.dirname, "admin.html"),
         output: resolve(import.meta.dirname, "output.html"),
         producer: resolve(import.meta.dirname, "producer.html"),
+        agent: resolve(import.meta.dirname, "agent.html"),
         pcr: resolve(import.meta.dirname, "pcr.html"),
         studio: resolve(import.meta.dirname, "studio.html"),
         guest: resolve(import.meta.dirname, "guest.html"),

@@ -94,16 +94,25 @@ export async function telegramConnect(env, origin) {
   const me = await tg(env, "getMe", {}); if (!me?.ok) return { ready: false, error: "The Telegram bot token was not accepted." };
   const code = crypto.randomUUID().replace(/-/g, "").slice(0, 16), secret = await hookSecret(env);
   await put(env, "tg:code", { code, at: Date.now() });
-  await tg(env, "setWebhook", { url: `${origin}/api/telegram/hook`, secret_token: secret, allowed_updates: ["message"] });
+  await tg(env, "setWebhook", { url: `${origin}/api/telegram/hook`, secret_token: secret, allowed_updates: ["message", "callback_query"] });
   return { ready: true, link: `https://t.me/${me.result.username}?start=${code}`, bot: me.result.username };
 }
 async function hookSecret(env) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`raisina-tg|${env.TELEGRAM_BOT_TOKEN}`));
   return [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
 }
-export async function telegramHook(request, env) {
+export async function telegramHook(request, env, { onButton } = {}) {
   if (!env.TELEGRAM_BOT_TOKEN || request.headers.get("x-telegram-bot-api-secret-token") !== await hookSecret(env)) return new Response("no", { status: 403 });
   const u = await request.json().catch(() => null), m = u?.message, text = String(m?.text || "");
+  // A button press (the Producer Agent's Telegram approvals, src/agent.js): answered by onButton.
+  const cb = u?.callback_query;
+  if (cb) {
+    const chat = await get(env, "tg:chat", null);
+    const ok = chat?.id && cb.message?.chat?.id === chat.id && onButton;
+    const said = ok ? await onButton(env, cb.data).catch(() => "That didn't work. Try in the app.") : null;
+    await tg(env, "answerCallbackQuery", { callback_query_id: cb.id, text: said || "" });
+    return new Response("ok");
+  }
   const pending = await get(env, "tg:code", null), code = text.match(/^\/start\s+(\w+)/)?.[1];
   if (code && pending && code === pending.code && Date.now() - pending.at < 30 * 60e3) {
     await put(env, "tg:chat", { id: m.chat.id, name: m.chat.first_name || m.chat.username || "", at: new Date().toISOString() });
@@ -222,4 +231,11 @@ export async function briefPick(env, b, nowMs = Date.now()) {
   if (b.confirm !== undefined) draft.confirmed = !!b.confirm;
   await put(env, "brief:draft", draft);
   return draft;
+}
+
+// Re-set the Telegram webhook to include button presses (the Producer Agent's approvals, src/agent.js).
+export async function telegramRefreshHook(env, origin) {
+  if (!env.TELEGRAM_BOT_TOKEN) return false;
+  const r = await tg(env, "setWebhook", { url: `${origin}/api/telegram/hook`, secret_token: await hookSecret(env), allowed_updates: ["message", "callback_query"] });
+  return !!r?.ok;
 }
