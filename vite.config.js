@@ -17,7 +17,7 @@ function precacheServiceWorker() {
         return statSync(path).isDirectory() ? walk(path) : [path];
       });
       const files = walk(outDir).map(f => "/" + relative(outDir, f).split("\\").join("/"))
-        .filter(f => !/^\/(sw\.js|_headers|og-image[\w-]*\.jpg|admin|screenshots\/|videos\/|anchors\/|output\.html|multiview|producer|pcr|studio|prompter|guest|onair|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk|newsprint)/.test(f) && !/\/(admin|tv|multiview|mvoutput|producer|pcr|studio|prompter|guest|onair|studiodesk|rtc|crshell|control|uilang|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk|newsprintdesk)-/.test(f))
+        .filter(f => !/^\/(sw\.js|_headers|og-image[\w-]*\.jpg|admin|screenshots\/|videos\/|anchors\/|output\.html|multiview|producer|pcr|studio|prompter|guest|onair|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk|newsprint)/.test(f) && !/\/(admin|tv|multiview|mvoutput|producer|pcr|studio|prompter|guest|onair|studiodesk|rtc|crshell|control|uilang|avodesk|avorec|breaking|livefeed|progdesk|adsdesk|library|explainer|charter|headlines|liverundown|oapdesk|newsprintdesk|shaka-player[.\w]*)-/.test(f))
         .map(f => (f === "/index.html" ? "/" : f))
         .sort();
       const hash = createHash("sha256");

@@ -17,6 +17,8 @@
 .tvp-yt,.tvp-yt iframe{position:absolute;inset:0;width:100%!important;height:100%!important;border:0}
 .tvp-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tvp-shield{position:absolute;inset:0;z-index:3;cursor:default}
+.fbv,.fbv .fb-video,.fbv .fb-video>span{position:absolute!important;inset:0;width:100%!important;height:100%!important;background:#000}
+.fbv iframe{position:absolute;inset:0;width:100%!important;height:100%!important;border:0}
 .pkg-on .tvp-video{opacity:0}
 .tvp-pkg{position:absolute;inset:0;z-index:4}
 .tvp-gfx{position:absolute;inset:0;z-index:6;pointer-events:none}

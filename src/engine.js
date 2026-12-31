@@ -15,6 +15,8 @@
 // On-air graphics are in Bengali whatever the reader's language.
 import "./tv.css";
 import { LAYOUTS } from "./scenes.js";
+import { fbVideo } from "./fbvideo.js";
+import { fbRelayVideo } from "./fbrelay.js";
 import { LOOKS } from "./looks.js";
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -955,7 +957,21 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       // (cannot play: an error, or no movement for eight seconds)
       slot.dead = () => src.kind === "clip" && !v.ended && (clipErr || Date.now() - Math.max(clipMoved, clipT0, st.breakUntil || 0, st.backAt || 0) > 8000);
     } else if (src.kind === "fb" && src.url) {   // a Facebook live video, through Facebook's player
-      el.innerHTML = `<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(src.url)}&show_text=false&autoplay=true&mute=${mute() ? 1 : 0}&width=1280" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title=""></iframe><div class="tvp-shield"></div>`;
+      // (Facebook's own player: its plain embed always plays muted, so the live had no sound)
+      // Where the browser allows its sound only from a tap on the video itself, the cover is lifted
+      // so the tap reaches Facebook's player, with a line saying so.
+      el.innerHTML = `<div class="tvp-shield"></div>`;
+      const tapHere = () => { if (!st.alive || !el.isConnected || !isMain || output) return; el.classList.add("tap-play"); el.querySelector(".tvs-hint")?.remove(); el.insertAdjacentHTML("beforeend", `<span class="tvs-hint">🔊 Tap the video once for its sound</span>`); };
+      const tapped = () => { el.classList.remove("tap-play"); el.querySelector(".tvs-hint")?.remove(); };
+      // The broadcast output, where no one can tap, plays the live's own stream in its own player,
+      // relayed by the Worker (src/fbrelay.js), so it goes on air with its sound; Facebook's player
+      // takes over if the stream cannot be had.
+      let wantMuted = mute(), fb;
+      const fbPlayer = () => fbVideo(el, src.url, { muted: wantMuted, onBlocked: tapHere, onTapped: tapped });
+      fb = output ? fbRelayVideo(el, src.url, { muted: wantMuted, onFail: () => { if (!st.alive || !el.isConnected) return; fb.destroy(); fb = fbPlayer(); } }) : fbPlayer();
+      slot.setMuted = m => { wantMuted = m || !isMain; fb.setMuted(wantMuted); };
+      slot.play = () => fb.play();
+      slot.destroy = () => fb.destroy();
     } else if (src.kind === "vdo" && src.url) {
       el.innerHTML = `<iframe src="${esc(src.url)}" allow="autoplay; camera; microphone; fullscreen" title=""></iframe><div class="tvp-shield"></div>${src.name ? `<span class="tvs-name"><b>${esc(src.name)}</b></span>` : ""}`;
     } else if (src.kind === "image" && src.url) {
