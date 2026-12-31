@@ -17,6 +17,7 @@ import "./tv.css";
 import { LAYOUTS } from "./scenes.js";
 import { fbVideo } from "./fbvideo.js";
 import { fbRelayVideo } from "./fbrelay.js";
+import { LOOKS } from "./looks.js";
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bnDigits = s => String(s);   // (the English channel keeps Western digits)
@@ -453,7 +454,7 @@ export function vary(list, keep = 1) {
 // on with the same block at the same moment instead of choosing again and jumping.
 const RUNNING = {};
 const LAST = {};   // the channel's latest data, shared by every player on the page
-export function mountTV(host, { channel = "h", output = false, mode, key = "", scene: fixedScene = null, guestToken = "", onState, muted, tapUnmute = true, sound = false } = {}) {
+export function mountTV(host, { channel = "h", output = false, mode, key = "", scene: fixedScene = null, guestToken = "", onState, muted, tapUnmute = true, sound = false, lite = false } = {}) {
   // The studio pictures are loaded at once, so the first image wipe or ad-box turn shows them.
   for (const src of [STUDIO_WIDE, STUDIO_SQUARE]) { const im = new Image(); im.decoding = "async"; im.src = src; }
   mode ||= output ? "program" : "app";
@@ -464,8 +465,8 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   // The light player (phones and small tablets in the app, a reader who asked for less motion, or
   // data saver): the same programme, without the decorative moving backgrounds and glass effects,
   // so a phone keeps far less in graphics memory (an iPhone closes a page that runs out of it).
-  const LITE = mode === "app" && !output && (matchMedia("(pointer: coarse)").matches || innerWidth <= 900 || matchMedia("(prefers-reduced-motion: reduce)").matches
-    || !!navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4) || /[?&]lite\b/.test(location.search));
+  const LITE = lite || (mode === "app" && !output && (matchMedia("(pointer: coarse)").matches || innerWidth <= 900 || matchMedia("(prefers-reduced-motion: reduce)").matches
+    || !!navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4) || /[?&]lite\b/.test(location.search)));
   host.innerHTML = `<div class="tvp-fit"><div class="tvp tvp-${channel}${mode === "app" ? " tvp-app" : ""}${LITE ? " tvp-lite" : ""}" style="width:${W}px;height:${H}px">
       <div class="tvp-bg"><i class="dots"></i><i class="arc a1"></i><i class="arc a2"></i><i class="sheen"></i></div>
       ${mode === "app" ? `<div class="tvp-ytlayer" hidden><div class="tvs-ytwrap"><div class="tvs-yt"></div></div><div class="tvp-ythold on"><img alt=""><i class="tvp-ytspin"></i><span class="tvp-yttap"><b>▶</b>Tap to play the video</span></div><div class="tvp-shield"></div></div>` : ""}
@@ -2936,6 +2937,15 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     ln.style.animation = "none"; void ln.offsetWidth; ln.style.animation = "";
     box.querySelector(".bb-n").textContent = lines.length > 1 ? `${bnDigits(k + 1)}/${bnDigits(lines.length)}` : "";
   }
+  // The live on-air look (src/control.js "look"): re-skin this player to a control-room look, or
+  // back to the channel's own look when it is cleared. One data attribute drives the CSS variants in
+  // src/tv.css (.tvp[data-look=…]); the brand marks, logo, layout and content never change. Only
+  // writes when it changed, so the re-skin fires on a switch and not every frame.
+  function applyLiveLook(key) {
+    const k = key && LOOKS[key] ? key : "";
+    if ((stage.dataset.look || "") === k) return;
+    if (k) stage.dataset.look = k; else delete stage.dataset.look;
+  }
   function drawJacket() {
     let gfx = "", ovl = "";
     const c = st.ctl || {}, L = c.layers || { bug: true, live: true, clock: true, lower: true, ticker: true, ad: true, weather: true }, s = st.tv || {};
@@ -3134,7 +3144,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     if (mode === "app") { preloadYT(st.preWant); preRoll(); }
     const b = st.ctl?.breaking || st.tv?.breaking;
     if (mode !== "scene" && b && st.shownBreaking !== b.at && now() - Date.parse(b.at) < 90e3) { st.shownBreaking = b.at; showBreaking(b); }
-    drawJacket(); drawBigBreak(); fillAds(); fillWx(); drawCues();
+    applyLiveLook(st.ctl?.look); drawJacket(); drawBigBreak(); fillAds(); fillWx(); drawCues();
     // Health: a source that has not moved for ten seconds is reported (outputs only).
     const stalled = st.current?.slots.some(s => s.stalled());
     st.stalledSince = stalled ? st.stalledSince || Date.now() : 0;

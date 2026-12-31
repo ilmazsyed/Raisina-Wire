@@ -7,12 +7,15 @@ import "./tv.css";
 import { shell, api, toast, fail, esc, $, $$, fmt, istClock } from "./crshell.js";
 import { mountTV } from "./engine.js";
 import { LAYOUTS, TRANSITIONS, autopilotOn } from "./scenes.js";
+import { mountMultiview, sceneThumb } from "./multiview.js";
 import { digits } from "./i18n.js";
+import { LOOKS } from "./looks.js";
 
 const ch = new URLSearchParams(location.search).get("ch") === "v" ? "v" : "h";
 const S = { ctl: null, health: {}, pv: { layout: "full", sources: [], label: "" }, slot: 0, sources: [], clips: [], inputs: [], guests: [], macros: [], skew: 0 };
 const LAYER_NAMES = { bug: "Logo", live: "LIVE", clock: "Clock", lower: "Name strap", ticker: "Ticker", ad: "Ad box", weather: "Weather & date" };
 let me = null;
+let wall = null;   // the multiview wall (open) — src/multiview.js
 const MACRO_STEPS = {
   "take": "TAKE preview", "auto": "AUTO (back to the rundown)", "rundown.next": "Next item", "rundown.skip": "Skip item",
   "transition:cut": "Transition: cut", "transition:mix": "Transition: mix", "transition:wipe": "Transition: red slash wipe", "transition:stinger": "Transition: stinger",
@@ -50,6 +53,7 @@ function drawSources() {
     return `<button class="srcbtn ${inPg ? "pg" : ""} ${inPv ? "pv" : ""}" data-i="${i}" title="${esc(s.name)}">${s.kind === "yt" ? `<img src="https://i.ytimg.com/vi/${esc(s.src.id)}/default.jpg" alt="">` : ""}<span class="k">${i < 9 ? digits(i + 1) : ""}</span><b ${s.own ? "" : "data-no-tr"}>${esc(s.name)}</b><small>${s.kind === "continuity" ? "Channel" : s.kind}${s.live === false ? " · offline" : ""}</small></button>`;
   }).join("");
   $$(".srcbtn").forEach(b => b.onclick = () => pickSource(Number(b.dataset.i)));
+  drawWall();
 }
 function pickSource(i) {
   const s = S.sources[i]; if (!s) return;
@@ -112,6 +116,12 @@ function drawState() {
   $$("[data-tr]").forEach(b => b.onclick = () => cmd("transition", { type: b.dataset.tr, ms: b.dataset.tr === "cut" ? 0 : b.dataset.tr === "stinger" ? 1200 : b.dataset.tr === "wipe" ? 700 : 600 }));
   $(".layers").innerHTML = Object.entries(LAYER_NAMES).map(([k, n]) => `<button class="btn sm ${c.layers?.[k] ? "on" : ""}" data-layer="${k}">${n}</button>`).join("");
   $$("[data-layer]").forEach(b => b.onclick = () => cmd("layers", { [b.dataset.layer]: !c.layers?.[b.dataset.layer] }));
+  const looksEl = $(".looks");
+  if (looksEl) {
+    looksEl.innerHTML = `<button class="btn sm ${!c.look ? "on" : ""}" data-look="">As built</button>` +
+      Object.entries(LOOKS).map(([k, l]) => `<button class="btn sm ${c.look === k ? "on" : ""}" data-look="${k}">${esc(l.label)}</button>`).join("");
+    $$("[data-look]").forEach(b => b.onclick = () => cmd("look", { look: b.dataset.look || null }));
+  }
   $("#delay").value = String(c.delay || 0);
   $("#standby").classList.toggle("on", !!c.standby?.on);
   const fz = $("#freeze"); if (fz) { fz.classList.toggle("on", !!c.freeze?.on); fz.classList.toggle("red", !!c.freeze?.on); fz.textContent = c.freeze?.on ? "Release freeze" : "Freeze"; }
@@ -126,6 +136,69 @@ function drawState() {
   $$("[data-goto]").forEach(b => b.onclick = () => cmd("rundown.goto", { index: Number(b.dataset.goto) }));
   $$("[data-pv]").forEach(b => b.onclick = () => { S.pv = structuredClone(r.items[Number(b.dataset.pv)].scene); S.slot = 0; updatePreview(); });
   drawSources();
+}
+/* ---------- the multiview wall (src/multiview.js) ---------- */
+// A scene for one grid source: its own graphic scene, else the source playing full, else the
+// channel's running order.
+function tileScene(s) {
+  if (s.scene) return s.scene;
+  if (!s.src || s.src.kind === "continuity") return { layout: "full", sources: [{ kind: "continuity" }], label: s.name || "Running order" };
+  return sceneOf(s.src);
+}
+// The wall's tiles: PROGRAM (follows the channel) and PREVIEW first, then every grid source with
+// its tally. The program and preview, and whatever is on air or in preview, play live; the rest are
+// thumbnails that come alive on hover (src/multiview.js), so a big grid stays light.
+function wallTiles() {
+  const pg = S.ctl?.mode === "manual" ? S.ctl.program : null;
+  const pvHas = (S.pv.sources && S.pv.sources.length) || S.pv.graphic;
+  const pvScene = pvHas ? S.pv : { layout: "full", sources: [{ kind: "continuity" }], label: "Running order" };
+  const tiles = [
+    { key: "__pg", label: `PROGRAM · ${ch === "v" ? "Raisina Shorts" : "Raisina TV"}`, mode: "program", pinned: true, tally: "pg", big: true },
+    { key: "__pv", label: "PREVIEW", mode: "scene", scene: pvScene, pinned: true, tally: "pv", thumb: sceneThumb(pvScene) }
+  ];
+  S.sources.forEach((s, i) => {
+    const inPv = s.scene ? (S.pv.graphic?.kind === s.scene.graphic.kind && !S.pv.sources?.length) : S.pv.sources?.some(x => same(x, s.src));
+    const inPg = pg && (s.scene ? pg.graphic?.kind === s.scene.graphic.kind : pg.sources?.some(x => same(x, s.src)));
+    const scene = tileScene(s);
+    tiles.push({ key: String(i), label: s.name, kind: s.kind, scene, thumb: sceneThumb(scene), tally: inPg ? "pg" : inPv ? "pv" : "" });
+  });
+  return tiles;
+}
+function drawWall() { if (wall) wall.update(wallTiles()); }
+function openWall() {
+  if (wall) return;
+  const ov = document.createElement("div");
+  ov.className = `mvwall ${ch === "v" ? "vert" : ""}`;
+  ov.innerHTML = `<div class="mvwall-bar"><b>Multiview · ${ch === "v" ? "Raisina Shorts" : "Raisina TV"}</b>
+    <span class="muted" style="font-size:12px">Click a tile to load it into preview · hover a tile for live</span><span class="spacer" style="flex:1"></span>
+    <label class="chk inl"><input type="checkbox" id="mvAll"> All live</label>
+    <button class="btn sm" id="mvOut" type="button">Send to a screen…</button>
+    <button class="btn sm" id="mvClose" type="button">Close ✕</button></div>
+    <div class="mvwall-grid" id="mvGrid" data-no-tr></div>`;
+  document.body.append(ov);
+  wall = mountMultiview($("#mvGrid", ov), { channel: ch, onPick: key => { const i = Number(key); if (Number.isInteger(i)) pickSource(i); } });
+  drawWall();
+  $("#mvAll", ov).onchange = e => wall.setAllLive(e.target.checked);
+  $("#mvOut", ov).onclick = multiviewOutDialog;
+  $("#mvClose", ov).onclick = closeWall;
+}
+function closeWall() { if (!wall) return; wall.destroy(); wall = null; document.querySelector(".mvwall")?.remove(); }
+// The sendable multiview output (multiview.html) needs the channel's output key — the same key as
+// the TV output. Paste it to get a ready address for a second monitor, OBS or vMix.
+function multiviewOutDialog() {
+  const d = document.createElement("dialog");
+  d.innerHTML = `<div class="stack"><h3>Multiview on another screen</h3>
+    <p class="muted">A multiviewer wall for a second monitor, OBS or vMix. It uses the channel's <b>output key</b> — the same key as the TV output (control room → TV channels). Paste it to get the address.</p>
+    <input id="mvKey" placeholder="Paste the output key" data-no-tr>
+    <input id="mvUrl" readonly onclick="this.select()" data-no-tr hidden>
+    <div class="row"><button class="btn green" id="mvOpen" type="button">Open</button><button class="btn" id="mvCopy" type="button" hidden>Copy address</button><button class="btn" id="mvDClose" type="button">Close</button></div></div>`;
+  document.body.append(d); d.showModal();
+  const urlFor = k => `${location.origin}/multiview.html?ch=${ch}&key=${encodeURIComponent(k.trim())}`;
+  const sync = () => { const k = $("#mvKey", d).value.trim(); const u = $("#mvUrl", d); const c = $("#mvCopy", d); if (k) { u.hidden = false; u.value = urlFor(k); c.hidden = false; } else { u.hidden = true; c.hidden = true; } };
+  $("#mvKey", d).oninput = sync;
+  $("#mvOpen", d).onclick = () => { const k = $("#mvKey", d).value.trim(); if (!k) return toast("Paste the output key.", true); window.open(urlFor(k), "_blank"); };
+  $("#mvCopy", d).onclick = () => { navigator.clipboard?.writeText($("#mvUrl", d).value).then(() => toast("Address copied."), () => {}); };
+  $("#mvDClose", d).onclick = () => d.close(); d.addEventListener("close", () => d.remove());
 }
 function tickClock() {
   const c = S.ctl, r = c?.rundown, el = $(".countdown");
@@ -237,7 +310,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   if (!user) return;
   me = { who: (user && user.email) || ("op-" + Math.random().toString(36).slice(2)), name: (user && (user.name || user.email)) || "Operator" };
   $("main").innerHTML = `<div class="pcr ${ch === "v" ? "vert" : ""}"><section>
-    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Raisina Shorts" : "Raisina TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span id="presence" class="presence"></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/output.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
+    <div class="status-strip" style="margin-bottom:8px"><a class="btn sm" href="?ch=${ch === "h" ? "v" : "h"}">Switch to ${ch === "h" ? "Raisina Shorts" : "Raisina TV"}</a><span id="mode"></span><span class="muted">App viewers on the control link: <b id="viewers"></b></span><span id="presence" class="presence"></span><span class="spacer" style="flex:1"></span><button class="btn sm" id="mvBtn">Multiview</button><button class="btn sm" id="inputsBtn">Live inputs</button><button class="btn sm" id="compBtn">Companion</button><a class="btn sm" href="/output.html?ch=${ch}" target="_blank" title="Needs the output key">Output page</a></div>
     <div class="monitors"><div class="mon pv"><header><span>PREVIEW</span><span id="pvLabel" data-no-tr></span></header><div class="host" id="pvHost" data-no-tr></div></div>
       <div class="mon pg"><header><span>PROGRAM</span><span>before delay</span></header><div class="host" id="pgHost" data-no-tr></div></div></div>
     <div class="switcher"><div class="stack">
@@ -248,6 +321,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
         <div class="row" style="margin-top:8px"><input id="lowerName" placeholder="Name strap: name" data-no-tr><input id="lowerTitle" placeholder="Title" data-no-tr><button class="btn" id="lowerShow">Show (L)</button><button class="btn" id="lowerClear">Clear</button><button class="btn" id="lowerAuto" title="Put a guest's or reporter's name up by itself when they are taken">Auto</button><span id="lowerNow" class="muted"></span></div>
         <div class="row" style="margin-top:8px"><textarea id="ticker" rows="2" placeholder="Ticker lines (one a line). Empty = the latest headlines." data-no-tr></textarea><button class="btn" id="tickerSet">Set ticker</button></div></div>
       <div class="panel"><h2>Macros</h2><div class="macros row"></div></div>
+      <div class="panel"><h2>On-air look</h2><div class="looks"></div><p class="muted" style="font-size:12px;margin:8px 0 0">Re-skins every output live. The logo, layout and content stay.</p></div>
     </div><div class="tbar"><button class="btn red take" id="take" data-cmd="take">TAKE</button><button class="btn green auto" id="auto" data-cmd="auto">AUTO</button><p class="muted" style="max-width:150px;font-size:12px">TAKE puts preview on air. AUTO goes back to the rundown (or the running order).</p></div></div>
   </section><aside class="side">
     <div class="panel ap-panel"><button class="ap-switch" id="apSwitch" type="button"><i></i><span><b>AUTOPILOT</b><small id="apState">…</small></span></button></div>
@@ -277,6 +351,7 @@ async function dump() { await cmd("dump"); toast("DUMP: the outputs threw away t
   $("#standby").onclick = () => cmd("standby", { on: !S.ctl?.standby?.on });
   // FREEZE holds what is on air on every screen (nothing new starts) until it is released.
   $("#freeze").onclick = () => cmd("freeze", { on: !S.ctl?.freeze?.on });
+  $("#mvBtn").onclick = openWall;
   $("#inputsBtn").onclick = inputsDialog; $("#compBtn").onclick = companionDialog;
   document.addEventListener("keydown", onKey);
   pollHealth(); setInterval(pollHealth, 5000); setInterval(tickClock, 250);

@@ -2215,3 +2215,117 @@ html.tvp-fs-lock,html.tvp-fs-lock body{overflow:hidden}
 .tb-slide b{display:block;margin-top:14px;font:800 40px/1.2 "Newsreader",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb-timer{position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#D4A017,#f2c14e);transform-origin:left;animation:pbtimer 10s linear both}
 .tvp-h .tb-card{display:none}
+/* ---- On-air looks (src/looks.js), switched live from the PCR (src/control.js "look"; the engine
+   sets data-look on .tvp). A look re-skins the whole on-air chrome — the backdrop, the ticker, the
+   name strap, its tag, the clock and the LIVE flag. Only the logo, the layout (positions) and the
+   content never change, and the brand red/maroon/gold stay. The LIVE flag keeps its red (the
+   universal "live" signal) except in Bold; its treatment still changes per look. No data-look is
+   the channel's own look. ---- */
+/* Classic bulletin: calm and still — arcs and sheen off, a quiet dot field, a maroon name strap. */
+.tvp[data-look=classic] .tvp-bg{background:#faf7f2}
+.tvp[data-look=classic] .tvp-bg .arc,.tvp[data-look=classic] .tvp-bg .sheen{display:none}
+.tvp[data-look=classic] .tvp-bg .dots{opacity:.4;animation:none}
+.tvp[data-look=classic] .tv-ticker{background:var(--maroon)}
+.tvp[data-look=classic] .avo-l3{background:var(--maroon);border-bottom-color:var(--gold)}
+.tvp[data-look=classic] .avo-l3 .lt-text{background:transparent;color:#fff;border-bottom-color:var(--gold)}
+.tvp[data-look=classic] .avo-l3 .lt-tag{background:var(--red);color:#fff}
+.tvp[data-look=classic] .tv-clock{background:var(--maroon);color:#fff;box-shadow:none}
+.tvp[data-look=classic] .tv-live{box-shadow:none}
+/* Aurora glass: a warm gradient wash, a glassy translucent ticker and a frosted name strap. */
+.tvp[data-look=aurora] .tvp-bg{background:radial-gradient(135% 125% at 12% -15%,#fff 52%,#f6e6cc 100%)}
+.tvp[data-look=aurora] .tvp-bg .dots{opacity:.22}
+.tvp[data-look=aurora] .tvp-bg .arc{opacity:.5}
+.tvp[data-look=aurora] .tvp-bg .sheen{opacity:.7}
+.tvp[data-look=aurora] .tv-ticker{background:linear-gradient(90deg,rgba(170,4,4,.86),rgba(164,63,68,.82));backdrop-filter:blur(6px);box-shadow:0 -1px 0 rgba(255,255,255,.25) inset}
+.tvp[data-look=aurora] .tk-label{background:rgba(255,255,255,.88)}
+.tvp[data-look=aurora] .avo-l3{background:rgba(255,255,255,.6);backdrop-filter:blur(8px);border-bottom-color:var(--gold);box-shadow:0 18px 40px rgba(120,60,20,.26)}
+.tvp[data-look=aurora] .avo-l3 .lt-text{background:transparent;color:#2a1a0e;border-bottom-color:var(--gold)}
+.tvp[data-look=aurora] .avo-l3 .lt-tag{background:rgba(170,4,4,.82);color:#fff}
+.tvp[data-look=aurora] .tv-clock{background:rgba(255,255,255,.5);backdrop-filter:blur(6px);color:#2a1a0e;box-shadow:0 4px 14px rgba(120,60,20,.18)}
+.tvp[data-look=aurora] .tv-live{background:linear-gradient(90deg,rgba(170,4,4,.9),rgba(164,63,68,.86));backdrop-filter:blur(6px)}
+/* Bold / breaking: stark and high-contrast — a plain stage, black ticker and name strap, red tag. */
+.tvp[data-look=bold] .tvp-bg{background:#fff}
+.tvp[data-look=bold] .tvp-bg .dots,.tvp[data-look=bold] .tvp-bg .arc,.tvp[data-look=bold] .tvp-bg .sheen{display:none}
+.tvp[data-look=bold] .tv-ticker{background:#0d0d10;box-shadow:0 -3px 0 var(--gold) inset}
+.tvp[data-look=bold] .tk-label{background:var(--red);color:#fff;clip-path:none;padding-right:26px}
+.tvp[data-look=bold] .tv-live{background:#0d0d10;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.tvp[data-look=bold] .avo-l3{background:#0d0d10;color:#fff;border-bottom:5px solid var(--gold)}
+.tvp[data-look=bold] .avo-l3 .lt-text{background:transparent;color:#fff;border-bottom-color:var(--gold)}
+.tvp[data-look=bold] .avo-l3 .lt-tag{background:var(--red);color:#fff}
+.tvp[data-look=bold] .tv-clock{background:#0d0d10;color:#fff}
+/* Data desk: a fine blueprint grid, a maroon ticker and an ink-edged strap; the markets look. */
+.tvp[data-look=data] .tvp-bg{background:#fbfbfd}
+.tvp[data-look=data] .tvp-bg .arc,.tvp[data-look=data] .tvp-bg .sheen{display:none}
+.tvp[data-look=data] .tvp-bg .dots{inset:0;opacity:1;animation:none;background:linear-gradient(rgba(17,17,40,.07) 1px,transparent 1px) 0 0/58px 58px,linear-gradient(90deg,rgba(17,17,40,.07) 1px,transparent 1px) 0 0/58px 58px}
+.tvp[data-look=data] .tv-ticker{background:var(--maroon)}
+.tvp[data-look=data] .avo-l3{background:#f4f6fb;border-bottom-color:rgba(17,17,40,.45)}
+.tvp[data-look=data] .avo-l3 .lt-text{background:transparent;color:#11112b;border-bottom-color:rgba(17,17,40,.45)}
+.tvp[data-look=data] .avo-l3 .lt-tag{background:var(--maroon);color:#fff}
+.tvp[data-look=data] .tv-clock{background:#11112b;color:#fff;box-shadow:none}
+.tvp[data-look=data] .tv-live{box-shadow:none}
+/* ---------- The multiview wall (src/multiview.js, the PCR's wall and the sendable output) ---------- */
+.mvgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));align-content:start}
+.mvgrid-v{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.mvt{position:relative;margin:0;padding:0;border:0;border-radius:10px;overflow:hidden;background:#05070b;box-shadow:0 0 0 1px rgba(255,255,255,.08);text-align:left;font:inherit;color:#fff}
+.mvt.pick{cursor:pointer}
+.mvt.pick:hover{box-shadow:0 0 0 2px rgba(212,160,23,.9)}
+.mvt.pg{box-shadow:0 0 0 2px #ff2f2f,0 0 14px rgba(255,47,47,.5)}
+.mvt.pv{box-shadow:0 0 0 2px #19c25a,0 0 12px rgba(25,194,90,.4)}
+.mvt-host{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
+.mvgrid-v .mvt-host{aspect-ratio:9/16}
+.mvt-host .tvp-fit{position:absolute;inset:0}
+.mvt-thumb{display:grid;place-items:center}
+.mvt-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85}
+.mvt-ph{font:700 13px "Hind Siliguri",sans-serif;color:#7b8694;text-transform:uppercase;letter-spacing:1px}
+.mvt-play{position:relative;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.45);box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.mvt-play::before{content:"";position:absolute;left:13px;top:10px;border-left:12px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent}
+.mvt-lbl{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:10px 8px 5px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent);pointer-events:none}
+.mvt-lbl b{flex:1;min-width:0;font:600 12px "Hind Siliguri",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mvt-badge:empty{display:none}
+.mvt-badge{flex-shrink:0;padding:2px 7px;border-radius:4px;font:800 10px Montserrat,sans-serif;letter-spacing:.5px;background:#2a3340;color:#cdd6e2}
+.mvt.pg .mvt-badge{background:#ff2f2f;color:#fff}
+.mvt.pv .mvt-badge{background:#19c25a;color:#042}
+.mvt-big{grid-column:span 2;grid-row:span 2}
+
+/* The PCR's wall: a full-screen overlay over the mixer */
+.mvwall{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#070a0e;color:#e8edf3}
+.mvwall-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#0d131b;box-shadow:0 1px 0 rgba(255,255,255,.07)}
+.mvwall-bar b{font:800 15px "Hind Siliguri",sans-serif}
+.mvwall-bar .chk{display:flex;align-items:center;gap:5px;font-size:13px;color:#aeb8c4}
+.mvwall-grid{flex:1;overflow:auto;padding:14px}
+
+/* The sendable output page (multiview.html) */
+body.mv-output{margin:0;background:#070a0e;color:#e8edf3;font-family:"Hind Siliguri",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.mv-top{display:flex;align-items:center;gap:14px;padding:8px 16px;background:#0d131b;box-shadow:0 1px 0 rgba(255,255,255,.07)}
+.mv-ttl{font:900 14px Montserrat,sans-serif;letter-spacing:2px;color:var(--gold,#D4A017)}
+.mv-ch{font:800 15px "Hind Siliguri",sans-serif}
+.mv-air{margin-left:auto;font:700 13px "Hind Siliguri",sans-serif;color:#ff6b6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv-wrap{flex:1;min-height:0;display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:12px}
+.mv-main{position:relative;min-height:0;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.mv-main .tvp-fit{position:absolute;inset:0}
+.mv-side{overflow:auto;align-content:start}
+.mv-msg{margin:auto;max-width:520px;padding:40px;text-align:center;font:600 16px/1.5 "Hind Siliguri",sans-serif;color:#aeb8c4}
+
+/* Multiview on a tablet or phone: the output stacks (program on top, the gallery below as a neat
+   grid) and the tiles shrink, instead of a cramped two-column squeeze. */
+@media (max-width:860px){
+  .mv-wrap{grid-template-columns:1fr;grid-auto-rows:min-content;overflow:auto;gap:8px;padding:8px}
+  .mv-main{aspect-ratio:16/9}
+  .mvgrid-v .mv-main,.mv-output.vert .mv-main{aspect-ratio:9/16;max-height:60vh;margin:0 auto}
+  .mv-side{overflow:visible}
+  .mvgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+  .mvgrid-v{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+  .mv-top{padding:7px 12px;gap:10px}
+  .mvwall-bar{flex-wrap:wrap;gap:8px 12px;padding:9px 12px}
+  .mvwall-grid{padding:8px}
+}
+@media (max-width:480px){
+  .mvgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .mvgrid-v{grid-template-columns:repeat(2,1fr)}
+  .mvt-big{grid-column:span 2;grid-row:span 1}
+  .mvt-lbl b{font-size:11px}
+  .mvt-badge{font-size:9px;padding:2px 5px}
+  .mv-ttl{display:none}
+  .mvwall-bar b{font-size:14px}
+}
+
