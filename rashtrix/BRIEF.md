@@ -69,6 +69,10 @@ The PCR extended to beat a locally-run switcher while staying pure browser + fre
 - **Channel setup** (⚙ Setup): back up / restore / copy a channel's Live inputs and macros as JSON.
 - **Consent & rights ledger** (studio desk): every guest's recorded broadcast consent — who, when, exact wording — filterable, CSV export. Complements the proof-of-play (as-run) report.
 - **Hardware / IP / SRT ingest and multi-platform simulcast**: native camera route covers USB/phones; NDI, RTSP/IP cameras and SRT reach the suite via a free MediaMTX bridge (→ HLS/WHEP Live input); simulcast via obs-multi-rtmp or MediaMTX fan-out. Full recipe in `rashtrix/INGEST-AND-SIMULCAST.md`. All free; Cloudflare Stream Live is an optional paid shortcut, never required.
+- **Multiview, neat and alive on every screen**: cheap sources (clips, pictures, HLS, WebRTC guests/cameras, graphics) play live everywhere — so clips preview and tiles show content on a phone or a passive output screen where nothing hovers — while heavy YouTube iframes rest as a thumbnail; the layout stacks and shrinks on tablet/phone instead of a two-column squeeze.
+- **Presence & soft hand-off**: the PCR shows who is at the desk and who is driving; a "Take the desk" / "Release" advisory stops two operators cutting at once. In-memory, no new socket, no on-air change.
+- **Auto lower-thirds**: cutting to a named person (a studio guest or a VDO.Ninja link) brings up their name strap on its own and drops it when they leave, never overwriting a manual strap; per-channel toggle, on by default.
+- **Audio**: audio and video are locked together by design (one media element per source — WebRTC audio+video share one stream, clips and HLS are muxed, YouTube is one player), so there is no drift; a split's audio source is chosen per window ("Sound" radios), with the rest muted. Only the YouTube/HLS case cannot carry per-source captions or mixing, because that audio is cross-origin to the browser.
 
 ## All control-room and guest screens
 - UI language switch: বাংলা / English / हिन्दी, remembered per user. On-air graphics stay Bengali.
