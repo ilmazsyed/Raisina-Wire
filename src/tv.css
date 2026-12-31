@@ -2132,3 +2132,8 @@ html.tvp-fs-lock,html.tvp-fs-lock body{overflow:hidden}
 .presence{display:inline-flex;align-items:center;gap:6px;font-size:12px;opacity:.9}
 .presence .btn.sm{padding:1px 8px;font-size:11px}
 .presence .btn.sm.on{background:var(--gold,#c9a227);color:#111;border-color:var(--gold,#c9a227)}
+
+/* The 3D set and transitions (src/tv3d.js), on air only when the PCR turns them on. */
+.tvp-3dset{position:absolute;left:0;top:0;width:1920px;height:1080px;mix-blend-mode:screen;pointer-events:none}
+.tvp-v .tvp-3dset{width:1080px;height:1920px}
+.tvp-st3d{position:absolute;inset:0;width:100%;height:100%;z-index:14;pointer-events:none}

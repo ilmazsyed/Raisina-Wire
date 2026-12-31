@@ -46,3 +46,27 @@ export async function netStats(pc) {
   s.forEach(r => { if (r.type === "candidate-pair" && r.state === "succeeded" && r.currentRoundTripTime) rtt = Math.round(r.currentRoundTripTime * 1000); if (r.type === "outbound-rtp" && r.kind === "video") out = r.bytesSent; });
   return { rtt, bytes: out };
 }
+
+// (a peer connection that has dropped for good (failed, or disconnected and not back in 4s): the
+// caller then makes it again) — used by the recording studio (src/recstudio.js).
+export function watch(pc, onDead) {
+  let t = null, done = false;
+  const gone = () => ["failed", "disconnected"].includes(pc.connectionState);
+  const dead = () => { if (done) return; done = true; clearTimeout(t); onDead(); };
+  pc.addEventListener?.("connectionstatechange", () => {
+    if (done) return;
+    if (pc.connectionState === "failed") dead();
+    else if (pc.connectionState === "disconnected") { clearTimeout(t); t = setTimeout(() => { if (gone()) dead(); }, 4000); }
+    else clearTimeout(t);
+  });
+}
+// Keeps the screen awake while on the show: a phone or laptop that sleeps drops off it.
+export function keepAwake() {
+  let lock = null, on = true;
+  const get = async () => {
+    if (!on || lock || document.hidden || !navigator.wakeLock) return;
+    try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } catch { lock = null; }
+  };
+  document.addEventListener("visibilitychange", get); get();
+  return () => { on = false; document.removeEventListener("visibilitychange", get); lock?.release().catch(() => {}); };
+}

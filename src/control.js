@@ -26,7 +26,7 @@ const DEFAULT = {
   transition: { type: "mix", ms: 600 },
   layers: { bug: true, live: true, clock: true, lower: true, ticker: true, ad: true, weather: true },
   lower: null, breaking: null, delay: 0, dumpAt: 0, standby: { on: false, auto: false, reason: "" },
-  overlay: { poll: null, results: null, comments: null }, sponsor: null, ticker: [], split: null, bigBreak: null, version: 0, updatedAt: 0
+  overlay: { poll: null, results: null, comments: null }, sponsor: null, ticker: [], split: null, bigBreak: null, set3d: false, version: 0, updatedAt: 0
 };
 
 export class TvControl {
@@ -123,6 +123,7 @@ export class TvControl {
         await this.asrun(this.onAir(), how || "autopilot"); break;
       }
       case "transition": s.transition = { type: ["cut", "mix", "wipe", "stinger"].includes(a.type) ? a.type : "mix", ms: Math.max(0, Math.min(3000, Number(a.ms) || 600)) }; break;
+      case "set3d": s.set3d = !!a.on; break;   // the 3D studio set and transitions on air (off by default, opt-in from the PCR)
       case "layers": s.layers = { ...s.layers, ...Object.fromEntries(Object.entries(a).filter(([k]) => k in DEFAULT.layers).map(([k, v]) => [k, !!v])) }; break;
       case "lower": s.lower = a && a.name ? { name: String(a.name).slice(0, 80), title: String(a.title || "").slice(0, 120) } : null; break;
       case "autolower": s.autoLower = !!a.on; break;
