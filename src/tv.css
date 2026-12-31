@@ -2132,3 +2132,70 @@ html.tvp-fs-lock,html.tvp-fs-lock body{overflow:hidden}
 .presence{display:inline-flex;align-items:center;gap:6px;font-size:12px;opacity:.9}
 .presence .btn.sm{padding:1px 8px;font-size:11px}
 .presence .btn.sm.on{background:var(--gold,#c9a227);color:#111;border-color:var(--gold,#c9a227)}
+
+/* ---------- The multiview wall (src/multiview.js, the PCR's wall and the sendable output) ---------- */
+.mvgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));align-content:start}
+.mvgrid-v{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.mvt{position:relative;margin:0;padding:0;border:0;border-radius:10px;overflow:hidden;background:#05070b;box-shadow:0 0 0 1px rgba(255,255,255,.08);text-align:left;font:inherit;color:#fff}
+.mvt.pick{cursor:pointer}
+.mvt.pick:hover{box-shadow:0 0 0 2px rgba(212,160,23,.9)}
+.mvt.pg{box-shadow:0 0 0 2px #ff2f2f,0 0 14px rgba(255,47,47,.5)}
+.mvt.pv{box-shadow:0 0 0 2px #19c25a,0 0 12px rgba(25,194,90,.4)}
+.mvt-host{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
+.mvgrid-v .mvt-host{aspect-ratio:9/16}
+.mvt-host .tvp-fit{position:absolute;inset:0}
+.mvt-thumb{display:grid;place-items:center}
+.mvt-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85}
+.mvt-ph{font:700 13px "Hind Siliguri",sans-serif;color:#7b8694;text-transform:uppercase;letter-spacing:1px}
+.mvt-play{position:relative;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.45);box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.mvt-play::before{content:"";position:absolute;left:13px;top:10px;border-left:12px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent}
+.mvt-lbl{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:10px 8px 5px;background:linear-gradient(0deg,rgba(0,0,0,.82),transparent);pointer-events:none}
+.mvt-lbl b{flex:1;min-width:0;font:600 12px "Hind Siliguri",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mvt-badge:empty{display:none}
+.mvt-badge{flex-shrink:0;padding:2px 7px;border-radius:4px;font:800 10px Montserrat,sans-serif;letter-spacing:.5px;background:#2a3340;color:#cdd6e2}
+.mvt.pg .mvt-badge{background:#ff2f2f;color:#fff}
+.mvt.pv .mvt-badge{background:#19c25a;color:#042}
+.mvt-big{grid-column:span 2;grid-row:span 2}
+
+/* The PCR's wall: a full-screen overlay over the mixer */
+.mvwall{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#070a0e;color:#e8edf3}
+.mvwall-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#0d131b;box-shadow:0 1px 0 rgba(255,255,255,.07)}
+.mvwall-bar b{font:800 15px "Hind Siliguri",sans-serif}
+.mvwall-bar .chk{display:flex;align-items:center;gap:5px;font-size:13px;color:#aeb8c4}
+.mvwall-grid{flex:1;overflow:auto;padding:14px}
+
+/* The sendable output page (multiview.html) */
+body.mv-output{margin:0;background:#070a0e;color:#e8edf3;font-family:"Hind Siliguri",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.mv-top{display:flex;align-items:center;gap:14px;padding:8px 16px;background:#0d131b;box-shadow:0 1px 0 rgba(255,255,255,.07)}
+.mv-ttl{font:900 14px Montserrat,sans-serif;letter-spacing:2px;color:var(--gold,#D4A017)}
+.mv-ch{font:800 15px "Hind Siliguri",sans-serif}
+.mv-air{margin-left:auto;font:700 13px "Hind Siliguri",sans-serif;color:#ff6b6b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv-wrap{flex:1;min-height:0;display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:12px}
+.mv-main{position:relative;min-height:0;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.mv-main .tvp-fit{position:absolute;inset:0}
+.mv-side{overflow:auto;align-content:start}
+.mv-msg{margin:auto;max-width:520px;padding:40px;text-align:center;font:600 16px/1.5 "Hind Siliguri",sans-serif;color:#aeb8c4}
+
+/* Multiview on a tablet or phone: the output stacks (program on top, the gallery below as a neat
+   grid) and the tiles shrink, instead of a cramped two-column squeeze. */
+@media (max-width:860px){
+  .mv-wrap{grid-template-columns:1fr;grid-auto-rows:min-content;overflow:auto;gap:8px;padding:8px}
+  .mv-main{aspect-ratio:16/9}
+  .mvgrid-v .mv-main,.mv-output.vert .mv-main{aspect-ratio:9/16;max-height:60vh;margin:0 auto}
+  .mv-side{overflow:visible}
+  .mvgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+  .mvgrid-v{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+  .mv-top{padding:7px 12px;gap:10px}
+  .mvwall-bar{flex-wrap:wrap;gap:8px 12px;padding:9px 12px}
+  .mvwall-grid{padding:8px}
+}
+@media (max-width:480px){
+  .mvgrid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  .mvgrid-v{grid-template-columns:repeat(2,1fr)}
+  .mvt-big{grid-column:span 2;grid-row:span 1}
+  .mvt-lbl b{font-size:11px}
+  .mvt-badge{font-size:9px;padding:2px 5px}
+  .mv-ttl{display:none}
+  .mvwall-bar b{font-size:14px}
+}
+
