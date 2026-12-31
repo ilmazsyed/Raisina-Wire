@@ -17,6 +17,17 @@ export function sceneThumb(scene) {
   if (s?.kind === "image" && s.url) return s.url;
   return "";
 }
+// Heavy sources are iframes (or the whole channel): a wall of them is costly, so they rest as a
+// thumbnail and come alive only when pinned, hovered or "all live". Everything else — clips,
+// pictures, HLS, WebRTC guests and cameras, graphics — is cheap enough to play live all the time,
+// so clips preview and the wall looks alive even on a phone or a passive screen where nothing hovers.
+const HEAVY = new Set(["yt", "live", "fb", "vdo", "continuity"]);
+const cheapScene = sc => {
+  if (!sc) return false;
+  const srcs = Array.isArray(sc.sources) ? sc.sources : [];
+  if (srcs.some(s => s && HEAVY.has(s.kind))) return false;   // a YouTube/VDO iframe or the whole channel: gate it
+  return srcs.length > 0 || !!sc.graphic;                      // clips, pictures, guests, cameras, graphics: cheap to keep live
+};
 
 // host: the grid element. onPick(key): when a tile is clicked (the PCR loads it into preview).
 export function mountMultiview(host, { channel = "h", onPick = null } = {}) {
@@ -25,7 +36,7 @@ export function mountMultiview(host, { channel = "h", onPick = null } = {}) {
   const tiles = new Map();           // key -> record
   let allLive = false, destroyed = false;
 
-  const wantLive = r => !destroyed && (r.pinned || allLive || r.hover);
+  const wantLive = r => !destroyed && (r.pinned || allLive || r.hover || (r.mode !== "program" && cheapScene(r.scene)));
   function refresh(r) {
     const want = wantLive(r);
     if (want && !r.player) {
