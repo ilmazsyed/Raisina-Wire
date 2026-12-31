@@ -1,0 +1,23 @@
+# Cloudflare Tunnel ingress for the Rashtrix media server.
+# Put this at /etc/cloudflared/config.yml on the VM (the setup script copies it there).
+# Replace <TUNNEL_UUID> with the id printed by `cloudflared tunnel create rashtrix-ingest`.
+#
+# This fronts ONLY the HLS playout port (8888) on HTTPS, so viewers worldwide can watch with no
+# inbound port open on the VM. Contribution (OBS pushing in) and WebRTC media do not go through here.
+
+tunnel: <TUNNEL_UUID>
+credentials-file: /root/.cloudflared/<TUNNEL_UUID>.json
+
+ingress:
+  # Public HLS playout:  https://ingest.rashtrix.live/<stream>/index.m3u8
+  - hostname: ingest.rashtrix.live
+    service: http://localhost:8888
+
+  # OPTIONAL — WebRTC/WHEP signalling (sub-second, for interviews). Uncomment this block and the
+  # `webrtc`/`webrtcAdditionalHosts` settings in mediamtx.yml, add a `rtc.rashtrix.live` DNS route
+  # (`cloudflared tunnel route dns rashtrix-ingest rtc.rashtrix.live`), and open UDP 8189 on the VM.
+  # - hostname: rtc.rashtrix.live
+  #   service: http://localhost:8889
+
+  # Everything else is refused.
+  - service: http_status:404
