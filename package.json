@@ -21,6 +21,7 @@
     "hls.js": "^1.7.4",
     "mp4-muxer": "^5.2.2",
     "qrcode-generator": "^1.4.4",
+    "shaka-player": "^5.4.0",
     "three": "^0.188.0",
     "webm-muxer": "^5.1.4"
   }

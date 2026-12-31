@@ -84,7 +84,8 @@ import { ogRoute, renderCards } from "./ogcard.js";
 import { renderSocialCard } from "./socialcard.js";
 import { handleExtras, tvExtras, weather as delhiWeather, weatherBrief } from "./extras.js";
 import { rundownHousekeeping, rundownCues } from "./rundown.js";
-import { shortsList, CHANNELS, tvSettings as chSettings, saveTvSettings as saveChSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins } from "./tvchannel.js";
+import { shortsList, CHANNELS, tvSettings as chSettings, saveTvSettings as saveChSettings, newOutputKey, setBreaking, tvState, clearTvCache, checkKey, promos as tvPromos, copyImage, cutins as tvCutins, bulletinPool, topForPush } from "./tvchannel.js";
+import { handleTopBand, topCaptionsStep } from "./topband.js";
 import { parseYouTubeRef, refreshSources, refreshSource, playlistTitle, ytUsage, ytReady, addChannelSource, ownChannel, ownerOf, NOT_OWN } from "./youtube.js";
 import { videoHeadlines } from "./wiredesk.js";
 import { categorize } from "./feeds.js";
@@ -109,6 +110,7 @@ import { LANGS, isLang, localiseArticles, localisePage, PAGES, pageVer } from ".
 import { mtReady, translateFields, translateBody } from "./mt.js";
 import { vapidKeys, createAlert, drainAlerts } from "./push.js";
 import { renderPage, sitemap, newsSitemap, robots, feed, PAGE_PATTERN } from "./seo.js";
+import { fbStreamRoute, fbcdnRoute } from "./fbstream.js";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -1458,6 +1460,9 @@ async function api(request, env, ctx) {
     const outputOk = !!b.key && CHANNELS.includes(b.ch) && await checkKey(env, b.ch, String(b.key));
     return json(await avoPlayed(env, b, outputOk), 200, { "cache-control": "no-store" });
   }
+  // A Facebook live/video, relayed so the broadcast output plays it with sound (src/fbstream.js).
+  if (url.pathname === "/api/tv/fb/stream" && request.method === "GET") return fbStreamRoute(request, url);
+  if (url.pathname.startsWith("/api/tv/fbcdn/") && request.method === "GET") return fbcdnRoute(request, url);
   if (url.pathname === "/api/tv/videos" && request.method === "GET") {
     const { results } = await env.DB.prepare(`SELECT i.channel, i.yt_id AS id, i.title, i.thumb, i.duration, i.published_at AS publishedAt FROM tv_items i JOIN tv_sources s ON s.id=i.source_id
       WHERE i.excluded=0 AND i.playable=1 AND s.active=1 AND i.duration>0 ORDER BY i.published_at DESC LIMIT 240`).all();
@@ -1522,6 +1527,13 @@ async function api(request, env, ctx) {
     const user = await currentUser(request, env);
     if (!isStaff(user)) return err("Editor access required.", 403);
     return handleHeads(request, env, user, { json, err, audit: (...a) => audit(env, user, ...a), state: async () => { clearTvCache(); return tvState(env, "h"); } });
+  }
+  // The top stories band (src/topband.js): captions, the stories left out, on or off, push on air.
+  if (url.pathname === "/api/admin/topband") {
+    const user = await currentUser(request, env);
+    if (!isStaff(user)) return err("Editor access required.", 403);
+    return handleTopBand(request, env, { json, err, audit: (...a) => audit(env, user, ...a), pool: await bulletinPool(env), onAir: (await tvState(env, "h")).topBand,
+      pushItems: () => topForPush(env), push: (ch, args) => ctlCommand(env, ch, "overlay", { topband: args }, user.display_name || user.email) });
   }
   // A story the desk wrote, checked against the Editorial Charter before it is saved (any editor).
   // ---- The Explainer desk (src/explainer.js)
@@ -2338,6 +2350,7 @@ async function scheduled(env) {
   await step("translations", () => mtWarm(env));
   await step("translation cache", () => env.DB.prepare("DELETE FROM mt_cache WHERE created_at < datetime('now','-45 days')").run());
   await step("Raisina TV actions", () => dispatchTv(env));
+  await step("top band captions", async () => topCaptionsStep(env, await bulletinPool(env)));
   // Raisina Wire, the daily magazine: drafted four hours ahead, published at its time.
   await step("magazine", () => magazineStep(env));
   await step("story photos", () => storyPhotosTick(env));          // (also moved on by readers opening the magazine)

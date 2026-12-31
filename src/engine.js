@@ -15,6 +15,9 @@
 // On-air graphics are in Bengali whatever the reader's language.
 import "./tv.css";
 import { LAYOUTS } from "./scenes.js";
+import { fbVideo } from "./fbvideo.js";
+import { fbRelayVideo } from "./fbrelay.js";
+import { LOOKS } from "./looks.js";
 
 const esc = (s = "") => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bnDigits = s => String(s);   // (the English channel keeps Western digits)
@@ -451,7 +454,7 @@ export function vary(list, keep = 1) {
 // on with the same block at the same moment instead of choosing again and jumping.
 const RUNNING = {};
 const LAST = {};   // the channel's latest data, shared by every player on the page
-export function mountTV(host, { channel = "h", output = false, mode, key = "", scene: fixedScene = null, guestToken = "", onState, muted, tapUnmute = true, sound = false } = {}) {
+export function mountTV(host, { channel = "h", output = false, mode, key = "", scene: fixedScene = null, guestToken = "", onState, muted, tapUnmute = true, sound = false, lite = false } = {}) {
   // The studio pictures are loaded at once, so the first image wipe or ad-box turn shows them.
   for (const src of [STUDIO_WIDE, STUDIO_SQUARE]) { const im = new Image(); im.decoding = "async"; im.src = src; }
   mode ||= output ? "program" : "app";
@@ -462,13 +465,13 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   // The light player (phones and small tablets in the app, a reader who asked for less motion, or
   // data saver): the same programme, without the decorative moving backgrounds and glass effects,
   // so a phone keeps far less in graphics memory (an iPhone closes a page that runs out of it).
-  const LITE = mode === "app" && !output && (matchMedia("(pointer: coarse)").matches || innerWidth <= 900 || matchMedia("(prefers-reduced-motion: reduce)").matches
-    || !!navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4) || /[?&]lite\b/.test(location.search));
+  const LITE = lite || (mode === "app" && !output && (matchMedia("(pointer: coarse)").matches || innerWidth <= 900 || matchMedia("(prefers-reduced-motion: reduce)").matches
+    || !!navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 4) || /[?&]lite\b/.test(location.search)));
   host.innerHTML = `<div class="tvp-fit"><div class="tvp tvp-${channel}${mode === "app" ? " tvp-app" : ""}${LITE ? " tvp-lite" : ""}" style="width:${W}px;height:${H}px">
       <div class="tvp-bg"><i class="dots"></i><i class="arc a1"></i><i class="arc a2"></i><i class="sheen"></i></div>
       ${mode === "app" ? `<div class="tvp-ytlayer" hidden><div class="tvs-ytwrap"><div class="tvs-yt"></div></div><div class="tvp-ythold on"><img alt=""><i class="tvp-ytspin"></i><span class="tvp-yttap"><b>▶</b>Tap to play the video</span></div><div class="tvp-shield"></div></div>` : ""}
       <div class="tvp-stage"></div>
-      <div class="tvp-lbl"></div><div class="tvp-split" hidden></div><div class="tvp-gfx"></div><div class="tvp-ovl"></div><div class="tvp-cd" hidden></div><div class="tvp-tease" hidden></div><div class="tvp-promo" hidden></div><div class="tvp-cm" hidden></div>
+      <div class="tvp-lbl"></div><div class="tvp-split" hidden></div><div class="tvp-gfx"></div><div class="tvp-ovl"></div><div class="tvp-cd" hidden></div><div class="tvp-tease" hidden></div><div class="tvp-promo" hidden></div><div class="tvp-cm" hidden></div><div class="tvp-top" hidden></div>
       <div class="tv-bug tv-bug-fixed"><div class="bug-flip"><img class="bug-front" src="${LOGO}" alt=""><div class="bug-back" data-no-tr><i class="bug-dl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4.5 17.5v2h15v-2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>DOWNLOAD<br>THE APP</b><small>raisinawire<br>.calibrex.org</small></div></div></div>
       <div class="tv-mkt" hidden><span class="mkt-label" data-no-tr>MARKETS</span><div class="mkt-track"></div></div>
       <div class="tvp-standby" hidden><img src="${LOGO}" alt=""><b>We'll be back shortly</b><small>Stay with Raisina TV</small></div>
@@ -970,7 +973,21 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       // (cannot play: an error, or no movement for eight seconds)
       slot.dead = () => src.kind === "clip" && !v.ended && (clipErr || Date.now() - Math.max(clipMoved, clipT0, st.breakUntil || 0, st.backAt || 0) > 8000);
     } else if (src.kind === "fb" && src.url) {   // a Facebook live video, through Facebook's player
-      el.innerHTML = `<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(src.url)}&show_text=false&autoplay=true&mute=${mute() ? 1 : 0}&width=1280" allow="autoplay; encrypted-media; fullscreen" allowfullscreen title=""></iframe><div class="tvp-shield"></div>`;
+      // (Facebook's own player: its plain embed always plays muted, so the live had no sound)
+      // Where the browser allows its sound only from a tap on the video itself, the cover is lifted
+      // so the tap reaches Facebook's player, with a line saying so.
+      el.innerHTML = `<div class="tvp-shield"></div>`;
+      const tapHere = () => { if (!st.alive || !el.isConnected || !isMain || output) return; el.classList.add("tap-play"); el.querySelector(".tvs-hint")?.remove(); el.insertAdjacentHTML("beforeend", `<span class="tvs-hint">🔊 Tap the video once for its sound</span>`); };
+      const tapped = () => { el.classList.remove("tap-play"); el.querySelector(".tvs-hint")?.remove(); };
+      // The broadcast output, where no one can tap, plays the live's own stream in its own player,
+      // relayed by the Worker (src/fbrelay.js), so it goes on air with its sound; Facebook's player
+      // takes over if the stream cannot be had.
+      let wantMuted = mute(), fb;
+      const fbPlayer = () => fbVideo(el, src.url, { muted: wantMuted, onBlocked: tapHere, onTapped: tapped });
+      fb = output ? fbRelayVideo(el, src.url, { muted: wantMuted, onFail: () => { if (!st.alive || !el.isConnected) return; fb.destroy(); fb = fbPlayer(); } }) : fbPlayer();
+      slot.setMuted = m => { wantMuted = m || !isMain; fb.setMuted(wantMuted); };
+      slot.play = () => fb.play();
+      slot.destroy = () => fb.destroy();
     } else if (src.kind === "vdo" && src.url) {
       el.innerHTML = `<iframe src="${esc(src.url)}" allow="autoplay; camera; microphone; fullscreen" title=""></iframe><div class="tvp-shield"></div>${src.name ? `<span class="tvs-name"><b>${esc(src.name)}</b></span>` : ""}`;
     } else if (src.kind === "image" && src.url) {
@@ -2839,6 +2856,65 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
       else if (showCm && into >= 15 && into < 47) { const c = cms[Math.floor(into / 8 + q.n) % cms.length]; html = `<div class="cm-one"><span>Viewers say</span><p><b>${esc(c.author)}</b>${esc(c.text)}</p><small>${c.platform === "youtube" ? "YouTube" : c.platform === "facebook" ? "Facebook" : "Raisina Wire app"}</small></div>`; }
       if (pb.dataset.h !== html) { pb.dataset.h = html; pb.hidden = !html; pb.innerHTML = html; }
     }
+    // The top stories band (src/topband.js): three to six of the biggest stories, each a tile with
+    // moving pictures and a caption of a few words, once every five minutes over a YouTube video.
+    // Raisina TV: a band from below (the picture moves up) and a rail on the right (the picture
+    // moves left), taking turns; Raisina Shorts: one card that turns from story to story. It waits
+    // for the L-band, a poll, a promo or an ad.
+    function topPic(x, i) {
+      return x.video && (!stage.classList.contains("tvp-lite") || !x.image) ? `<video src="${esc(x.video)}" muted autoplay loop playsinline preload="auto"${x.image ? ` poster="${esc(x.image)}"` : ""}></video>`
+        : `<img src="${esc(x.image)}" alt="" referrerpolicy="no-referrer" style="--k:${i % 3}">`;
+    }
+    function topHTML(b) {
+      const xs = b.items, kick = `<span class="tb-kick"><i></i>TOP STORIES</span>`;
+      if (b.mode === "low") return `<i class="tb-bar l"></i><i class="tb-bar r"></i>
+        <div class="tb-low"><div class="tb-side"><img src="${LOGO}" alt="">${kick}<small>RIGHT NOW</small></div>
+          <div class="tb-tiles">${xs.map((x, i) => `<div class="tb-tile" data-i="${i}" style="--i:${i}"><div class="tb-pic">${topPic(x, i)}</div><b>${esc(x.cap)}</b></div>`).join("")}</div></div>`;
+      if (b.mode === "rail") return `<div class="tb-rtop"></div>
+        <div class="tb-rail"><div class="tb-head">${kick}<small>RIGHT NOW</small></div>
+          <ol>${xs.map((x, i) => `<li class="tb-row" data-i="${i}" style="--i:${i}"><div class="tb-pic">${topPic(x, i)}</div><div class="tb-txt"><small>${esc(DESK_BN[x.desk] || "")}</small><b>${esc(x.cap)}</b></div></li>`).join("")}</ol></div>
+        <div class="tb-rcta"><b>MORE NEWS</b><span>Raisina Wire · raisinawire.calibrex.org</span></div>`;
+      return `<div class="tb-card"><div class="tb-chead">${kick}<em class="tb-n"></em></div>
+        <div class="tb-slides">${xs.map((x, i) => `<div class="tb-slide" data-i="${i}"><div class="tb-pic">${topPic(x, i)}</div><b>${esc(x.cap)}</b></div>`).join("")}</div><i class="tb-timer" style="animation-duration:${b.dur / 1000}s"></i></div>`;
+    }
+    const tb = $(".tvp-top");
+    if (tb) {
+      const items = st.tv?.topBand || [], k5 = Math.floor(t / 300e3), vidIn = q ? (t - q.start) / 1000 : 0;
+      const mode = channel === "v" ? "card" : k5 % 2 ? "rail" : "low";
+      const prBusy = !!$(".tvp-promo") && !$(".tvp-promo").hidden, lbBusy = stage.classList.contains("lb-auto") || !!$(".tvp-lbl")?.innerHTML;
+      const pbBusy = !!$(".tvp-cm")?.innerHTML;
+      const fit = onVideo && !!st.nowYt && !stage.classList.contains("ad-on") && !stage.classList.contains("bb-on") && !stage.classList.contains("split-on");
+      // Pushed on air from the Headlines desk (the realtime state): it starts at once, over whatever
+      // is playing, for its usual run; the five-minute band then sits out that window.
+      const pu = st.ctl?.overlay?.topband, puAt = Date.parse(pu?.at || "") || 0;
+      if (pu?.items?.length && puAt && st.topPushed !== puAt && t - puAt < 60e3) {
+        st.topPushed = puAt;
+        const pm = channel === "v" ? "card" : pu.mode === "rail" ? "rail" : "low", list = pu.items.slice(0, 6), step = pm === "card" ? 3.2 : 1.8;
+        st.topb = { k: `p${puAt}`, push: true, at: Math.max(puAt, t - 2e3), mode: pm, items: list, step, lead: pm === "card" ? 1.2 : 1.6, dur: ((pm === "card" ? 1.6 : 2.6) + list.length * step) * 1000 };
+        st.topSkip = k5;
+      }
+      const pushOn = !!(st.topb?.push && t - st.topb.at < st.topb.dur + 1000);
+      if (items.length >= 3 && fit && !pushOn && st.topSkip !== k5 && (!st.topb || st.topb.k !== k5) && !prBusy && !lbBusy && !pbBusy && vidIn >= 6 && t - k5 * 300e3 < 280e3) {
+        const list = items.slice(0, 6), step = mode === "card" ? 3.2 : 1.8;
+        st.topb = { k: k5, at: t, mode, items: list, step, lead: mode === "card" ? 1.2 : 1.6, dur: ((mode === "card" ? 1.6 : 2.6) + list.length * step) * 1000 };
+      }
+      const b = st.topb, since = b ? t - b.at : Infinity, on = b?.push ? since < b.dur + 700 : fit && b?.k === k5 && since < b.dur + 700;
+      const key = on ? `${b.k}:${b.mode}` : "";
+      if (tb.dataset.k !== key) { tb.dataset.k = key; tb.hidden = !on; tb.className = `tvp-top${on ? ` m-${b.mode}` : ""}`; tb.innerHTML = on ? topHTML(b) : ""; }
+      if (on) {
+        tb.classList.toggle("out", since > b.dur);
+        const hot = Math.min(b.items.length - 1, Math.max(0, Math.floor((since / 1000 - b.lead) / b.step)));
+        if (tb.dataset.hot !== String(hot)) {
+          tb.dataset.hot = String(hot);
+          tb.querySelectorAll("[data-i]").forEach(el => el.classList.toggle("hot", +el.dataset.i === hot));
+          const n = tb.querySelector(".tb-n"); if (n) n.textContent = `${bnDigits(hot + 1)}/${bnDigits(b.items.length)}`;
+        }
+      }
+      const up = on && since < b.dur;
+      stage.classList.toggle("sb-on", on);
+      stage.classList.toggle("sb-low", up && b.mode === "low");
+      stage.classList.toggle("sb-rail", up && b.mode === "rail");
+    }
     if (cd.dataset.t !== cdText) { cd.dataset.t = cdText; cd.hidden = !cdText; cd.innerHTML = cdText ? `<i class="lt-pulse"></i>${esc(cdText)}` : ""; }
     // The promo lower third: every five minutes, over a video (never with a tease or a poll on
     // screen), ten seconds: one of the channel's segments or a programme the desk has set, with
@@ -2885,6 +2961,15 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     const ln = box.querySelector(".bb-line"), txt = lines[k]; ln.textContent = txt; ln.classList.toggle("long", txt.length > 70); ln.classList.toggle("mid", txt.length > 45 && txt.length <= 70);
     ln.style.animation = "none"; void ln.offsetWidth; ln.style.animation = "";
     box.querySelector(".bb-n").textContent = lines.length > 1 ? `${bnDigits(k + 1)}/${bnDigits(lines.length)}` : "";
+  }
+  // The live on-air look (src/control.js "look"): re-skin this player to a control-room look, or
+  // back to the channel's own look when it is cleared. One data attribute drives the CSS variants in
+  // src/tv.css (.tvp[data-look=…]); the brand marks, logo, layout and content never change. Only
+  // writes when it changed, so the re-skin fires on a switch and not every frame.
+  function applyLiveLook(key) {
+    const k = key && LOOKS[key] ? key : "";
+    if ((stage.dataset.look || "") === k) return;
+    if (k) stage.dataset.look = k; else delete stage.dataset.look;
   }
   function drawJacket() {
     let gfx = "", ovl = "";
@@ -3084,7 +3169,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     if (mode === "app") { preloadYT(st.preWant); preRoll(); }
     const b = st.ctl?.breaking || st.tv?.breaking;
     if (mode !== "scene" && b && st.shownBreaking !== b.at && now() - Date.parse(b.at) < 90e3) { st.shownBreaking = b.at; showBreaking(b); }
-    drawJacket(); drawBigBreak(); fillAds(); fillWx(); drawCues();
+    applyLiveLook(st.ctl?.look); drawJacket(); drawBigBreak(); fillAds(); fillWx(); drawCues();
     // Health: a source that has not moved for ten seconds is reported (outputs only).
     const stalled = st.current?.slots.some(s => s.stalled());
     st.stalledSince = stalled ? st.stalledSince || Date.now() : 0;

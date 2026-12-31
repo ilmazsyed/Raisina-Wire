@@ -1,4 +1,5 @@
 import { breakingOf } from "./breakingof.js";
+import { LOOKS } from "./looks.js";
 // Realtime control for Raisina TV: one Durable Object per channel ("ctl:h", "ctl:v") and one per
 // live-studio room ("room:<id>"). Screens connect over WebSocket and get every change in about a
 // second: the OBS/vMix outputs, the PCR, the producer, the app's players and the studio's guests.
@@ -26,7 +27,7 @@ const DEFAULT = {
   transition: { type: "mix", ms: 600 },
   layers: { bug: true, live: true, clock: true, lower: true, ticker: true, ad: true, weather: true },
   lower: null, breaking: null, delay: 0, dumpAt: 0, standby: { on: false, auto: false, reason: "" },
-  overlay: { poll: null, results: null, comments: null }, sponsor: null, ticker: [], split: null, bigBreak: null, set3d: false, version: 0, updatedAt: 0
+  overlay: { poll: null, results: null, comments: null, topband: null }, sponsor: null, ticker: [], split: null, bigBreak: null, set3d: false, look: null, version: 0, updatedAt: 0
 };
 
 export class TvControl {
@@ -159,7 +160,7 @@ export class TvControl {
       case "freeze": s.freeze = a.on ? { on: true, at: iso() } : null; if (a.on) await this.asrun({ label: "FREEZE", graphic: { kind: "freeze" } }, "freeze"); break;
       case "dump": s.dumpAt = now(); s.standby = { on: true, auto: false, reason: "dump" }; await this.asrun({ label: "DUMP", graphic: { kind: "standby" } }, "dump"); break;
       case "standby": s.standby = { on: !!a.on, auto: !!a.auto, reason: String(a.reason || "").slice(0, 120) }; if (a.on) await this.asrun({ label: "Standby", graphic: { kind: "standby" } }, "standby"); break;
-      case "overlay": s.overlay = { ...s.overlay, ...Object.fromEntries(["poll", "results", "comments"].filter(k => k in a).map(k => [k, a[k] || null])) }; break;
+      case "overlay": s.overlay = { ...s.overlay, ...Object.fromEntries(["poll", "results", "comments", "topband"].filter(k => k in a).map(k => [k, a[k] || null])) }; break;
       case "rundown.load": {   // a rundown with its items as scenes (from the Worker)
         const r = a.rundown; if (!r?.items?.length) throw new Error("This rundown has no items.");
         s.rundown = { id: r.id, title: r.title, items: r.items, index: Math.max(0, Math.min(r.items.length - 1, Number(a.index) || 0)), itemStartedAt: now(), auto: a.auto !== false, pausedAt: null };
@@ -184,6 +185,9 @@ export class TvControl {
       case "rundown.auto": if (s.rundown) { s.rundown.auto = !!a.on; if (a.on) s.rundown.itemStartedAt = now(); } break;
       case "rundown.stop": s.rundown = null; s.mode = "auto"; s.program = null; await this.asrun(this.onAir(), "auto"); break;
       case "sponsor": s.sponsor = a.sponsor || null; break;
+      // The on-air look, switched live from the PCR: a look key (src/looks.js) re-skins every output
+      // in about a second; null clears it, back to the channel's own look.
+      case "look": s.look = a && a.look && LOOKS[a.look] ? a.look : null; break;
       case "macro": for (const step of (a.actions || []).slice(0, 20)) await this.command(step.cmd, step.args || {}, by, "macro"); return { ran: (a.actions || []).length };
       default: throw new Error(`Unknown command: ${cmd}`);
     }

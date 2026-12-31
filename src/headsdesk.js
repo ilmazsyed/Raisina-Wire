@@ -204,8 +204,82 @@ function draw() {
         ${off ? "" : mediaRow(`a${esc(a.id)}`, x)}
       </div></div>`; }).join("") || '<p class="muted">No wire stories yet.</p>'}</div>
   </section>
+  <section class="panel pd hd-wrap" id="hdTop"><p class="muted">Loading the top stories band…</p></section>
   <div class="hd-bar" hidden><i></i></div>`;
   wire();
+  topPanel();
+}
+
+// The top stories band (src/topband.js): every five minutes over the channels' YouTube videos,
+// 3 to 6 of the biggest stories with a short caption. The desk rewrites a caption, leaves a story
+// out, turns the band off, or pushes it on air now. Saved at once, on its own.
+async function topPanel() {
+  const el = $("#hdTop"); if (!el) return;
+  let d; try { d = await api("/api/admin/topband"); } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message || "Could not load the top stories band.")}</p>`; return; }
+  el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">Top stories band <small class="muted">· every 5 minutes over YouTube videos</small></h3>
+      <label class="row" style="gap:6px"><input type="checkbox" id="tbOn" ${d.on ? "checked" : ""}> On air every 5 minutes</label></div>
+    <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center;padding:12px 14px;border:1px solid rgba(227,25,26,.55);border-radius:10px">
+      <b>Push on air now:</b>
+      <label class="row" style="gap:6px"><input type="checkbox" data-tbmode="low" checked> Lower band</label>
+      <label class="row" style="gap:6px"><input type="checkbox" data-tbmode="rail"> Side band</label>
+      <label class="row" style="gap:6px"><input type="checkbox" id="tbPushV" checked> Raisina Shorts card</label>
+      <button class="btn red" type="button" id="tbPush">Push on air now</button>
+      <span id="tbPushMsg" style="flex-basis:100%;font-weight:600" role="status"></span>
+      <small class="muted" style="flex-basis:100%">Tick the lower band or the side band, then Push on air now: it goes on air at once over whatever is playing (not only YouTube videos) and runs its usual length.</small></div>
+    <p class="muted" style="margin:0">Raisina TV: a band from below (the video moves up) and a rail on the right (the video moves left), taking turns. Raisina Shorts: one card, story after story. The biggest stories with a picture go on it (3 to 6); each caption is 3 or 4 words, written automatically. Change any caption here.</p>
+    <div class="hd-own">${d.items.map(x => `<div class="hd-row${x.hidden ? " done" : ""}">
+      <div class="stack" style="flex:1;gap:6px;min-width:0">
+        <div class="row" style="gap:8px;flex-wrap:wrap">${x.onAir ? '<span class="tag green">ON THE BAND</span>' : ""}<small class="muted" data-no-tr>${esc(x.desk || "")}</small><small data-no-tr style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${esc(x.title)}</small></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input data-tbcap="${esc(x.id)}" value="${esc(x.cap)}" placeholder="${esc(x.auto)}" maxlength="40" style="flex:1;min-width:200px" data-no-tr ${x.hidden ? "disabled" : ""}>
+          ${x.cap ? `<button class="btn sm" type="button" data-tbreset="${esc(x.id)}">Use the automatic caption</button>` : ""}
+          <button class="btn sm ${x.hidden ? "green" : "red"}" type="button" data-tbhide="${esc(x.id)}">${x.hidden ? "Bring back" : "Leave out"}</button></div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          ${x.video ? `<video src="${esc(x.video)}" muted autoplay loop playsinline style="width:112px;height:63px;object-fit:cover;border-radius:6px;background:#000"></video>` : x.image || x.shown ? `<img src="${esc(x.image || x.shown)}" alt="" style="width:112px;height:63px;object-fit:cover;border-radius:6px">` : '<span class="tag">NO PICTURE</span>'}
+          <small class="muted">${x.video ? "Your video" : x.image ? "Your picture" : x.shown ? "The story's picture" : "Without a picture it stays off the band"}</small>
+          <label class="btn sm">Picture<input type="file" accept="image/*" data-tbimg="${esc(x.id)}" hidden></label>
+          <label class="btn sm">Video<input type="file" accept="video/mp4,video/quicktime,video/webm" data-tbvid="${esc(x.id)}" hidden></label>
+          <button class="btn sm" type="button" data-tblink="${esc(x.id)}">Link</button>
+          <button class="btn sm" type="button" data-tblib="${esc(x.id)}">Library</button>
+          ${x.image || x.video ? `<button class="btn sm" type="button" data-tbunmedia="${esc(x.id)}">Remove yours</button>` : ""}</div>
+      </div></div>`).join("") || '<p class="muted">No stories in the last two hours yet.</p>'}</div>
+    <div class="row"><button class="btn green" type="button" id="tbSave">Save the band</button><small class="muted">An empty caption uses the automatic one (shown greyed).</small></div>`;
+  const hidden = new Set(d.items.filter(x => x.hidden).map(x => x.id));
+  const put = async (extra = {}) => {
+    const caps = {}; $$("[data-tbcap]", el).forEach(i => { if (i.value.trim()) caps[i.dataset.tbcap] = i.value.trim(); });
+    try { await api("/api/admin/topband", { method: "PUT", body: { on: $("#tbOn", el).checked, caps, hidden: [...hidden], ...extra } }); toast("Top stories band saved."); topPanel(); } catch (e) { fail(e); }
+  };
+  $("#tbSave", el).onclick = () => put();
+  // (the lower band and the side band are ticked one at a time)
+  const modes = $$("[data-tbmode]", el), msg = $("#tbPushMsg", el);
+  modes.forEach(c => c.onchange = () => { if (c.checked) modes.forEach(o => { if (o !== c) o.checked = false; }); });
+  const say = (t, bad) => { msg.textContent = t; msg.style.color = bad ? "#ff6b6b" : "#3ddc84"; };
+  $("#tbPush", el).onclick = async e => {
+    const mode = modes.find(c => c.checked)?.dataset.tbmode, shorts = $("#tbPushV", el).checked;
+    if (!mode && !shorts) return say("Tick the lower band, the side band or the Shorts card first.", true);
+    const btn = e.currentTarget; btn.disabled = true; say("Sending…");
+    try {
+      const r = await api("/api/admin/topband", { method: "PUT", body: { push: { mode: mode || "", shorts } } });
+      const what = [mode === "rail" ? "the side band on Raisina TV" : mode ? "the lower band on Raisina TV" : "", shorts ? "the card on Raisina Shorts" : ""].filter(Boolean).join(" and ");
+      say(`On air now (${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}): ${what}, ${r.stories} stories.`); toast("Pushed on air.");
+    } catch (err) { say(err.message || String(err), true); fail(err); }
+    finally { btn.disabled = false; }
+  };
+  $("#tbOn", el).onchange = () => put();
+  // The desk's own picture or video for a story on the band (saved at once).
+  const media = Object.fromEntries(d.items.map(x => [x.id, { image: x.image, video: x.video }]));
+  const setMedia = (id, v, said) => { media[id] = { ...media[id], ...v }; put({ media: { [id]: media[id] } }).then(() => said && toast(said)); };
+  $$("[data-tbimg]", el).forEach(f => f.onchange = async () => { const file = f.files[0]; if (!file) return; try { toast("Uploading the picture…"); setMedia(f.dataset.tbimg, { image: await uploadImage(file) }); } catch (e) { fail(e); } });
+  $$("[data-tbvid]", el).forEach(f => f.onchange = async () => { const file = f.files[0]; if (!file) return; try { toast("Uploading the video…"); setMedia(f.dataset.tbvid, { video: await uploadVideo(file, $(".hd-bar")) }); } catch (e) { fail(e); } });
+  $$("[data-tblib]", el).forEach(b => b.onclick = () => libraryPicker({ title: "A video for the story's tile", note: "Video files play muted in the tile.", types: ["clip"], onPick: x => setMedia(b.dataset.tblib, { video: x.url }) }));
+  $$("[data-tblink]", el).forEach(b => b.onclick = () => {
+    const v = prompt("Paste a picture link (https://…jpg, png or webp) or a video file link (https://…mp4). Videos play muted in the tile."); if (!v) return;
+    const u = v.trim(); if (!/^https:\/\//.test(u)) return toast("The link must start with https://", true);
+    if (/youtu\.?be/i.test(u)) return toast("A YouTube link cannot play in a tile: use a video file (MP4) or the Library.", true);
+    setMedia(b.dataset.tblink, /\.(mp4|webm|mov)(\?|$)/i.test(u) ? { video: u } : { image: u });
+  });
+  $$("[data-tbunmedia]", el).forEach(b => b.onclick = () => setMedia(b.dataset.tbunmedia, { image: "", video: "" }));
+  $$("[data-tbhide]", el).forEach(b => b.onclick = () => { const id = b.dataset.tbhide; hidden.has(id) ? hidden.delete(id) : hidden.add(id); put(); });
+  $$("[data-tbreset]", el).forEach(b => b.onclick = () => { const id = b.dataset.tbreset; const i = el.querySelector(`[data-tbcap="${CSS.escape(id)}"]`); if (i) i.value = ""; put({ reset: [id] }); });
 }
 
 // The headline a media control belongs to: "o<i>" (the desk's own) or "a<id>" (the wire's).
