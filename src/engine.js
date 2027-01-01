@@ -555,6 +555,22 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   if (keepOrder && !st.tv && LAST[channel] && Date.now() - LAST[channel].at < 60e3) { st.tv = LAST[channel].tv; st.skew = LAST[channel].skew || 0; }
   if (keepOrder && !st.ctl && LAST[`ctl-${channel}`]) st.ctl = LAST[`ctl-${channel}`];
   const now = () => Date.now() + st.skew;
+  // The 3D set and transitions (src/tv3d.js): off by default, turned on live from the PCR
+  // (control "set3d"). Not in the light player; the flat versions stay when it is off or the
+  // browser cannot draw WebGL. Loaded only once a screen first needs it.
+  let T3 = null, T3tried = false;
+  const set3dOn = () => !LITE && !!st.ctl?.set3d;
+  const ensure3d = () => {
+    if (T3 || T3tried || !set3dOn()) return;
+    T3tried = true;
+    import("./tv3d.js").then(m => {
+      if (!st.alive) return;
+      T3 = m.mountTV3D(stage, { W, H, scale: output ? 1 : mode === "app" ? 0.6 : 0.5 });
+      if (!T3) return;
+      stage.classList.add("has3d"); if (output || mode === "app") T3.preload();
+      T3.scene(set3dOn() ? st.current?.scene : null, st.current?.box);
+    }).catch(() => {});
+  };
   const auth = key ? { ch: channel, key } : guestToken ? { t: guestToken } : mode === "app" ? { viewer: 1 } : {};
 
   /* sound */
@@ -1648,19 +1664,28 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
     else if (!old || t.type === "cut" || mode === "scene") finish();
     else if (t.type === "mix") { box.style.animation = `tvmix ${t.ms}ms ease both`; setTimeout(finish, t.ms); }
     else if (t.type === "wipe" || t.type === "stinger") {
-      const w = document.createElement("div"); w.className = t.type === "wipe" ? "tvp-wipe" : "tvp-stinger";
-      // The studio image wipe takes some of the stingers: one in three in prime time (17–23, India
-      // time), one in eight at other hours.
-      const primeNow = (h => h >= 17 && h < 23)(new Date(now() + 5.5 * 3600e3).getUTCHours());
-      st.stingN = (st.stingN || 0) + 1;
-      if (t.type === "stinger" && st.stingN % (primeNow ? 3 : 8) === 0 && sc?.graphic?.kind !== "avo" && old?.scene?.graphic?.kind !== "avo") { w.className = "tvp-stinger tvp-studiowipe"; w.innerHTML = `<div class="sw-full"><img src="${channel === "v" ? STUDIO_SQUARE : STUDIO_WIDE}" alt=""><i class="sw-shine"></i></div><i class="sw-edge"></i>`; }
-      else if (t.type === "stinger") w.innerHTML = `<img src="${LOGO}" alt="">`;
-      stage.append(w); box.style.visibility = "hidden";
-      if (!st.muted) (t.type === "stinger" ? stingerSound : whoosh)(st.audio);
-      setTimeout(() => { box.style.visibility = ""; finish(); }, t.type === "wipe" ? 450 : 700);
-      setTimeout(() => w.remove(), t.type === "wipe" ? 1000 : 1400);
+      box.style.visibility = "hidden";
+      // When the PCR's 3D set is on and the graphics card is ready, the turning-blinds / band wipe
+      // runs in 3D (src/tv3d.js), covering the picture and swapping in the next scene; otherwise the
+      // flat CSS stinger below runs exactly as before.
+      if (set3dOn() && T3?.ready && T3.sting(t.type === "wipe" ? "wipe" : "stinger", () => { box.style.visibility = ""; finish(); }, { prog: "Raisina TV" })) {
+        if (!st.muted) (t.type === "stinger" ? stingerSound : whoosh)(st.audio);
+      } else {
+        const w = document.createElement("div"); w.className = t.type === "wipe" ? "tvp-wipe" : "tvp-stinger";
+        // The studio image wipe takes some of the stingers: one in three in prime time (17–23, India
+        // time), one in eight at other hours.
+        const primeNow = (h => h >= 17 && h < 23)(new Date(now() + 5.5 * 3600e3).getUTCHours());
+        st.stingN = (st.stingN || 0) + 1;
+        if (t.type === "stinger" && st.stingN % (primeNow ? 3 : 8) === 0 && sc?.graphic?.kind !== "avo" && old?.scene?.graphic?.kind !== "avo") { w.className = "tvp-stinger tvp-studiowipe"; w.innerHTML = `<div class="sw-full"><img src="${channel === "v" ? STUDIO_SQUARE : STUDIO_WIDE}" alt=""><i class="sw-shine"></i></div><i class="sw-edge"></i>`; }
+        else if (t.type === "stinger") w.innerHTML = `<img src="${LOGO}" alt="">`;
+        stage.append(w);
+        if (!st.muted) (t.type === "stinger" ? stingerSound : whoosh)(st.audio);
+        setTimeout(() => { box.style.visibility = ""; finish(); }, t.type === "wipe" ? 450 : 700);
+        setTimeout(() => w.remove(), t.type === "wipe" ? 1000 : 1400);
+      }
     }
     st.current = { key: sc?.key, scene: sc, box, slots, drawnAt: Date.now() };
+    ensure3d(); if (T3) T3.scene(set3dOn() ? sc : null, box);
     stage.classList.toggle("lband", sc?.layout === "lband");
     stage.classList.toggle("vid", !sc?.graphic && sc?.layout === "full" && (sc?.sources || []).length === 1);
     stage.classList.toggle("full-gfx", !!sc?.full || sc?.graphic?.kind === "promo" || sc?.graphic?.kind === "ads");
@@ -3212,7 +3237,7 @@ export function mountTV(host, { channel = "h", output = false, mode, key = "", s
   }
   const timers = [setInterval(loadTv, 15000), setInterval(tick, 500), setInterval(() => { st.flash++; }, 8000), setInterval(poll, 5000), setInterval(heartbeat, 5000), setInterval(audTick, 5000)];
   return {
-    destroy() { try { if (mode === "app" && !output) audSend(); } catch { /* gone */ } if (keepOrder && st.seq) RUNNING[channel] = { seq: st.seq, tv: st.tv, ctl: st.ctl, skew: st.skew, at: Date.now() }; st.alive = false; document.removeEventListener("visibilitychange", onVisible); st.offGesture?.(); try { st.wake?.release(); } catch { /* none */ } st.wake = null; st.bed?.(); st.bed = null; st.voice?.pause(); st.voice = null; try { st.audio?.close(); } catch { /* closed */ } document.removeEventListener("fullscreenchange", fsChange); document.removeEventListener("webkitfullscreenchange", fsChange); document.documentElement.classList.remove("tvp-fs-lock"); ["pointerdown", "keydown", "touchend", "click"].forEach(ev => document.removeEventListener(ev, firstTouch)); timers.forEach(clearInterval); ro.disconnect(); st.ws?.close(); st.current?.slots.forEach(s => s.destroy()); host.innerHTML = ""; },
+    destroy() { try { if (mode === "app" && !output) audSend(); } catch { /* gone */ } if (keepOrder && st.seq) RUNNING[channel] = { seq: st.seq, tv: st.tv, ctl: st.ctl, skew: st.skew, at: Date.now() }; st.alive = false; document.removeEventListener("visibilitychange", onVisible); st.offGesture?.(); try { st.wake?.release(); } catch { /* none */ } st.wake = null; st.bed?.(); st.bed = null; st.voice?.pause(); st.voice = null; try { st.audio?.close(); } catch { /* closed */ } document.removeEventListener("fullscreenchange", fsChange); document.removeEventListener("webkitfullscreenchange", fsChange); document.documentElement.classList.remove("tvp-fs-lock"); ["pointerdown", "keydown", "touchend", "click"].forEach(ev => document.removeEventListener(ev, firstTouch)); timers.forEach(clearInterval); ro.disconnect(); st.ws?.close(); st.current?.slots.forEach(s => s.destroy()); T3?.destroy(); host.innerHTML = ""; },
     unmute, setScene(sc) { fixedScene = sc; tick(); }, avoExtra: () => st.avoExtra?.ms || 0, get state() { return st.ctl; }, sceneDur: () => fixedScene?.graphic?.items || fixedScene?.graphic?.kind !== "seg" ? fixedScene?.dur || 0 : 0
   };
 }

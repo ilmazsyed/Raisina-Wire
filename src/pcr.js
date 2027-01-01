@@ -114,6 +114,8 @@ function drawState() {
   $("#mode").innerHTML = c.standby?.on ? `<span class="tag amber">STANDBY${c.standby.auto ? " (auto)" : ""}</span>` : c.mode === "manual" ? `<span class="tag red">PCR</span>` : c.rundown ? `<span class="tag green">RUNDOWN${c.rundown.auto ? "" : " · manual"}</span>` : `<span class="tag">RUNNING ORDER</span>`;
   $(".trans").innerHTML = Object.entries(TRANSITIONS).map(([k, n]) => `<button class="btn sm ${c.transition?.type === k ? "on" : ""}" data-tr="${k}">${n}</button>`).join("");
   $$("[data-tr]").forEach(b => b.onclick = () => cmd("transition", { type: b.dataset.tr, ms: b.dataset.tr === "cut" ? 0 : b.dataset.tr === "stinger" ? 1200 : b.dataset.tr === "wipe" ? 700 : 600 }));
+  $(".trans").insertAdjacentHTML("beforeend", `<button class="btn sm ${c.set3d ? "on" : ""}" data-set3d title="3D studio set and transitions on air (off by default)">3D set</button>`);
+  $("[data-set3d]").onclick = () => cmd("set3d", { on: !c.set3d });
   $(".layers").innerHTML = Object.entries(LAYER_NAMES).map(([k, n]) => `<button class="btn sm ${c.layers?.[k] ? "on" : ""}" data-layer="${k}">${n}</button>`).join("");
   $$("[data-layer]").forEach(b => b.onclick = () => cmd("layers", { [b.dataset.layer]: !c.layers?.[b.dataset.layer] }));
   const looksEl = $(".looks");

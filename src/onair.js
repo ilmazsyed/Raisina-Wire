@@ -4,22 +4,28 @@
 import { shell, api, toast, fail, esc, $, $$, istDay, printDoc } from "./crshell.js";
 import { digits } from "./i18n.js";
 import { mountSocialCard } from "./socialcarddesk.js";
+import { mountRecStudio } from "./recstudio.js";
 
-const TABS = { polls: "Polls", results: "Results", comments: "Comments", sponsors: "Sponsors", card: "Social card", reports: "Reports" };
+const TABS = { polls: "Polls", results: "Results", comments: "Comments", sponsors: "Sponsors", card: "Social card", studio: "Recording studio", reports: "Reports" };
+let studio = null;
 let tab = new URLSearchParams(location.search).get("tab") || "polls";
 const CH = { h: "Raisina TV", v: "Raisina Shorts" };
 const ctl = (ch, cmd, args) => api(`/api/ctl/${ch}/cmd`, { method: "POST", body: { cmd, args } });
 const chButtons = (attr, id, label) => Object.entries(CH).map(([c, n]) => `<button class="btn sm" data-${attr}="${id}" data-ch="${c}">${label} · ${n}</button>`).join("");
 
 async function draw() {
+  studio?.destroy(); studio = null;
   $("main").innerHTML = `<div style="padding:12px" class="stack"><div class="row">${Object.entries(TABS).map(([k, n]) => `<button class="btn ${k === tab ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div><div id="body" class="stack"></div></div>`;
-  $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; history.replaceState(null, "", `?tab=${tab}`); draw(); });
+  $$("[data-tab]").forEach(b => b.onclick = () => { if (studio?.recording() && !confirm("A recording is going on. Stop it and leave the recording studio?")) return; tab = b.dataset.tab; history.replaceState(null, "", `?tab=${tab}`); draw(); });
   try { await VIEWS[tab]($("#body")); } catch (e) { fail(e); }
 }
 
 const VIEWS = {
   // The breaking social card (1080×1080) to download and post on Facebook, Instagram, X or YouTube.
   async card(el) { el.innerHTML = `<div class="panel"></div>`; mountSocialCard($(".panel", el)); },
+  // The recording studio: a TV-style debate or interview with the anchor and up to four guests,
+  // each on their own link, recorded in HD into a file on this computer (src/recstudio.js).
+  async studio(el) { studio = mountRecStudio(el); },
   async polls(el) {
     const { polls } = await api("/api/admin/polls");
     el.innerHTML = `<div class="panel"><h2>New poll</h2><form id="pf" class="stack"><input name="q" placeholder="Question, e.g. Should India join the new trade pact?" required data-no-tr>
