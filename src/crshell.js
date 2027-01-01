@@ -29,7 +29,7 @@ export const istNow = () => new Date(Date.now() + 5.5 * 3600e3);
 export const istClock = (t = Date.now(), sec = true) => new Date(t).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", ...(sec ? { second: "2-digit" } : {}) });
 export const istDay = (t = Date.now()) => new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10);
 
-const PAGES = [["/breaking.html", "Breaking desk"], ["/livefeed.html", "LiveFeed desk"], ["/headlines.html", "Headlines desk"], ["/liverundown.html", "Live Rundown"], ["/producer.html", "Producer"], ["/avodesk.html", "AVO desk"], ["/explainer.html", "Explainer desk"], ["/progdesk.html", "Segment & bulletin desk"], ["/library.html", "Content Library"], ["/adsdesk.html", "Ad library desk"], ["/oapdesk.html", "OAP desk"], ["/newsprint.html", "Newsprint desk"], ["/charter.html", "Editorial Charter"], ["/pcr.html", "PCR"], ["/studio.html", "Studio"], ["/onair.html", "On-air desk"], ["/prompter.html", "Prompter"], ["/admin", "Control room"]];
+const PAGES = [["/breaking.html", "Breaking desk"], ["/livefeed.html", "LiveFeed desk"], ["/headlines.html", "Headlines desk"], ["/liverundown.html", "Live Rundown"], ["/producer.html", "Producer"], ["/avodesk.html", "AVO desk"], ["/explainer.html", "Explainer desk"], ["/progdesk.html", "Segment & bulletin desk"], ["/library.html", "Content Library"], ["/adsdesk.html", "Ad library desk"], ["/oapdesk.html", "OAP desk"], ["/newsprint.html", "Newsprint desk"], ["/charter.html", "Editorial Charter"], ["/pcr.html", "PCR"], ["/studio.html", "Studio"], ["/onair.html", "On-air desk"], ["/onair.html?tab=studio", "Recording studio"], ["/prompter.html", "Prompter"], ["/admin", "Control room"]];
 // Draws the header and checks the person is staff. Returns the user, or null (with a message).
 export async function shell(title, { staff = true } = {}) {
   englishOnly();
@@ -81,4 +81,35 @@ export function printDoc(title, html) {
   const img = $("img", box);
   const go = () => { const old = document.title; document.title = title; window.print(); document.title = old; };
   img.complete ? go() : (img.onload = img.onerror = go);
+}
+
+// The control room always runs the latest build. The public site (src/main.js) registers the
+// service worker and offers the reader an Update button; the desks never did, so a newsroom that
+// kept the app open sat on an old shell and never saw new features (the recording studio, etc.).
+// Here we register it too and, when a new version is ready, show a refresh pill. We never reload on
+// our own — a recording or a live take could be going on — so the operator taps when ready.
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  let waitingWorker = null, reloading = false;
+  const showRefresh = worker => {
+    waitingWorker = worker;
+    if (document.getElementById("cr-update")) return;
+    const b = document.createElement("button");
+    b.id = "cr-update"; b.type = "button";
+    b.textContent = "New version ready — refresh";
+    b.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:99999;padding:10px 15px;border:0;border-radius:999px;background:#AA0404;color:#fff;font:600 13px/1 system-ui,-apple-system,sans-serif;box-shadow:0 2px 14px rgba(0,0,0,.45);cursor:pointer";
+    b.onclick = () => { b.textContent = "Refreshing…"; waitingWorker?.postMessage({ type: "SKIP_WAITING" }); };
+    document.body.append(b);
+  };
+  window.addEventListener("load", async () => {
+    try {
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      if (reg.waiting && navigator.serviceWorker.controller) showRefresh(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const w = reg.installing;
+        w?.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) showRefresh(w); });
+      });
+      setInterval(() => reg.update().catch(() => {}), 20 * 60e3);
+    } catch { /* service workers unsupported or blocked */ }
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (waitingWorker && !reloading) { reloading = true; location.reload(); } });
 }
