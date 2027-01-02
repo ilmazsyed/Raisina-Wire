@@ -117,7 +117,12 @@ export function mountRecStudio(el) {
         <p class="muted" style="font-size:12px;margin:0">This order is the on-air order: the top person goes in the first box. Set each person's name and title to show on air below.</p></div>
     </div></div>`;
 
-  const cv = $("#rsCv", el), ctx = cv.getContext("2d");
+  const cv = $("#rsCv", el), ctx = cv.getContext("2d", { alpha: false });
+  // Capture the canvas only when a fresh frame has been composited (frameRate 0 + requestFrame at
+  // the end of the draw loop), so the recording and the on-air feed are locked to the draw instead
+  // of a second 30fps sampler beating against it — the cause of the recorded video's judder.
+  const caps = new Set();
+  const grab = () => { const s = cv.captureStream(0), t = s.getVideoTracks()[0]; caps.add(t); return s; };
   const logo = new Image(); logo.src = "/brand/logo.webp"; logo.onload = () => { R.logo = logo; };
   const map = new Image(); map.src = "/brand/worldmap-dots.webp";
   // (the 3D graphics: loaded the first time one is used)
@@ -382,6 +387,8 @@ export function mountRecStudio(el) {
     // (the countdown before the recording starts: on this screen only, not in the file)
     if (R.cd > 0) { ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(h * 0.3)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(digits(String(R.cd)), w / 2, h / 2); ctx.textAlign = "left"; }
     if (R.rec) $("#rsTime", el).textContent = clock(recSecs());
+    // Hand this freshly drawn frame to every capture (recording and feed); drop any that has stopped.
+    for (const t of caps) { if (t.readyState === "ended") caps.delete(t); else t.requestFrame(); }
   }
   // (drawn from a worker's clock: a page's own timers slow down to once a second when its tab is
   //  behind another, which would freeze the recording)
@@ -586,7 +593,7 @@ export function mountRecStudio(el) {
     const rid = R.roomId;
     return R.feedP = (async () => {
       ac.resume();
-      const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...mix.stream.getAudioTracks()]);
+      const stream = new MediaStream([...grab().getVideoTracks(), ...mix.stream.getAudioTracks()]);
       const pub = await publish(stream, {}, "studio", { maxBitrate: 6_000_000 });
       // (a dropped connection is made again by itself)
       watch(pub.pc, () => { if (R.feed?.pc !== pub.pc) return; const air = R.air; feedOff(); refeed(air); });
@@ -647,7 +654,7 @@ export function mountRecStudio(el) {
     api(`${roomPath(R.roomId)}/countdown`, { method: "POST", body: { seconds: 5 } }).catch(() => {});
     for (let i = 5; i > 0; i--) { R.cd = i; await new Promise(r => setTimeout(r, 1000)); if (!R.alive) return; }
     R.cd = 0;
-    const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...mix.stream.getAudioTracks()]);
+    const stream = new MediaStream([...grab().getVideoTracks(), ...mix.stream.getAudioTracks()]);
     const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
     const rec = R.rec = { mr, file, chunks: [], q: Promise.resolve(), from: performance.now(), done: 0, paused: false, name, type, bytes: 0 };
     mr.ondataavailable = e => { if (!e.data.size) return; rec.bytes += e.data.size; if (rec.file) rec.q = rec.q.then(() => rec.file.write(e.data)).catch(err => { rec.err = err; }); else rec.chunks.push(e.data); };
