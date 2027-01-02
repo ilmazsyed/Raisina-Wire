@@ -133,6 +133,10 @@ export function mountRecStudio(el) {
   const ac = new (window.AudioContext || window.webkitAudioContext)();
   const mix = ac.createMediaStreamDestination(), monitor = ac.createGain(); monitor.gain.value = 0;
   const bus = ac.createGain(); bus.connect(mix); bus.connect(monitor); monitor.connect(ac.destination);
+  // Keep the audio engine running for the whole session: after the machine sleeps or the tab spends
+  // a while in the background the context can suspend, which would drop the recorded and on-air sound
+  // until it is resumed. Nudge it back whenever it stops while the studio is open.
+  ac.onstatechange = () => { if (R.alive && ac.state === "suspended") ac.resume().catch(() => {}); };
   const sfx = mountSfx(ac, bus);
   // (Chrome keeps a remote stream's sound silent to Web Audio unless it also plays in an element)
   const feed = (key, stream) => {
@@ -649,6 +653,9 @@ export function mountRecStudio(el) {
       try { const hnd = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "Video", accept: { [ext === "mp4" ? "video/mp4" : "video/webm"]: [`.${ext}`] } }] }); file = await hnd.createWritable(); }
       catch (e) { if (e.name === "AbortError") return; file = null; }
     }
+    // Without a file on disk the whole recording is held in memory (~3.5 GB an hour), which a long
+    // programme can exhaust and lose. A file on disk has no such limit, so warn before recording to memory.
+    if (!file && !confirm("This browser cannot save straight to a file, so the recording would be kept in memory — more than a few minutes can fill it up and be lost. For a long recording use Chrome or Edge on a computer. Record to memory anyway?")) return;
     ac.resume();
     await tellRoom("onair", "রেকর্ডিং শুরু হচ্ছে। ক্যামেরার দিকে তাকান।");
     api(`${roomPath(R.roomId)}/countdown`, { method: "POST", body: { seconds: 5 } }).catch(() => {});
@@ -663,6 +670,15 @@ export function mountRecStudio(el) {
       if (rec.file) { try { await rec.file.close(); toast(rec.err ? "The file could not be written to the end." : `Saved on this computer: ${rec.name}`, !!rec.err); } catch (e) { fail(e); } }
       else { const url = URL.createObjectURL(new Blob(rec.chunks, { type: rec.type })); $("#rsNote", el).innerHTML = `<a class="btn green" href="${url}" download="${esc(rec.name)}">Download the recording (${digits((rec.bytes / 1048576).toFixed(0))} MB)</a>`; $("#rsNote a", el).click(); }
       stream.getVideoTracks().forEach(t => t.stop());
+    };
+    // If the encoder ever fails part-way through a long recording, save what was captured and reset
+    // the buttons instead of losing the take silently. Stopping fires onstop, which flushes the file.
+    mr.onerror = e => {
+      rec.err = rec.err || e.error || new Error("recorder error");
+      if (R.rec === rec) { R.rec = null; $("#rsRec", el).hidden = false; $("#rsPause", el).hidden = true; $("#rsPause", el).textContent = "Pause"; $("#rsStop", el).hidden = true; $("#rsTime", el).classList.remove("red"); }
+      try { if (mr.state !== "inactive") mr.stop(); } catch { /* already stopped */ }
+      toast("The recorder hit a problem; what was recorded up to now is being saved.", true);
+      note();
     };
     mr.start(1000);
     $("#rsRec", el).hidden = true; $("#rsPause", el).hidden = false; $("#rsStop", el).hidden = false; $("#rsTime", el).classList.add("red");
@@ -688,7 +704,7 @@ export function mountRecStudio(el) {
 
   R.awake = keepAwake();
   restore(); fill(); note(); pane("vis"); drawItems(); loadRooms().then(connect);
-  const poll = setInterval(() => { if (!R.rec) loadRooms(); }, 20000);
+  const poll = setInterval(() => { if (R.alive && ac.state === "suspended") ac.resume().catch(() => {}); if (!R.rec) loadRooms(); }, 20000);
   window.addEventListener("beforeunload", R.unload = e => { if (R.rec || R.air) { e.preventDefault(); e.returnValue = ""; } });
   return {
     destroy() {
