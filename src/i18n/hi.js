@@ -1346,4 +1346,7 @@ export default {
   "this month": "इस महीने",
   "Control room panel": "कंट्रोल रूम पैनल",
   "That question was already answered.": "इस सवाल का जवाब पहले ही दिया जा चुका है।",
+  "Show as": "इस नाम से दिखाएँ",
+  "Designation": "पद",
+  "This order is the on-air order: the top person goes in the first box. Set each person's name and title to show on air below.": "यही क्रम प्रसारण का क्रम है: सबसे ऊपर वाला पहले बॉक्स में। हर व्यक्ति का जो नाम और पद पर्दे पर दिखाना है, वह नीचे दें।",
 };
