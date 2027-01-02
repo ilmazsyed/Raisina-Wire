@@ -88,3 +88,36 @@ export function printDoc(title, html) {
   const go = () => { const old = document.title; document.title = title; window.print(); document.title = old; };
   img.complete ? go() : (img.onload = img.onerror = go);
 }
+
+// The control room always runs the latest build. The reader site (src/main.js) registers the service
+// worker and offers readers an Update button; the desks never did, so a newsroom that kept the app
+// open could sit on an old shell and never see new features. Here the shell registers it too, checks
+// for updates, and shows a refresh pill when a new build is ready. sw.js takes a new version over at
+// once, so usually it is already the controller and the pill just reloads; we never reload on our
+// own — a recording or a live take could be going on — so the operator taps when ready.
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let optedIn = false;
+  const showRefresh = worker => {
+    if (document.getElementById("cr-update")) return;
+    const b = document.createElement("button");
+    b.id = "cr-update"; b.type = "button"; b.textContent = "New version ready — refresh";
+    b.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:99999;padding:10px 15px;border:0;border-radius:999px;background:var(--red,#aa0404);color:#fff;font:600 13px/1 system-ui,-apple-system,sans-serif;box-shadow:0 2px 14px rgba(0,0,0,.45);cursor:pointer";
+    b.onclick = () => { b.textContent = "Refreshing…"; if (worker) { optedIn = true; worker.postMessage({ type: "SKIP_WAITING" }); } else location.reload(); };
+    document.body.append(b);
+  };
+  window.addEventListener("load", async () => {
+    try {
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      if (reg.waiting && navigator.serviceWorker.controller) showRefresh(reg.waiting);
+      reg.addEventListener("updatefound", () => {
+        const w = reg.installing;
+        w?.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) showRefresh(w); });
+      });
+      setInterval(() => reg.update().catch(() => {}), 20 * 60e3);
+    } catch { /* service workers unsupported or blocked */ }
+  });
+  // sw.js skips waiting, so a new version often activates before we see it waiting: the controller
+  // then changes. Reload if the operator asked; otherwise offer the refresh.
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (optedIn) location.reload(); else if (hadController) showRefresh(null); });
+}
