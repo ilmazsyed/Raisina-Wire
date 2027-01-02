@@ -38,13 +38,13 @@ const roomPath = id => `/api/admin/studio/rooms/${id}`;
 export function mountRecStudio(el) {
   const R = {
     alive: true, rooms: [], roomId: localStorage.recRoom || "", ws: null, live: {}, pulls: {}, vids: {}, people: {},
-    shape: "h", layout: "auto", solo: "", theme: "world", bg: null, overlay: null, media: null, listen: false,
+    shape: "h", layout: "auto", solo: "", theme: "world", bg: null, overlay: null, media: null, listen: false, perf: false,
     show: "debate", showLabel: "", prog: "", topic: "", ticker: "", tickerOn: true, banners: [], banner: -1, bannerAt: 0, bannerAuto: false,
     speaker: "", speakerAt: 0, rec: null, cd: 0, logo: null,
     items: [], vis: null, gfx: null, pts: { title: "", list: [], on: false, shown: 0, at: 0 }, pane: "vis", lib: null, chart: "", win: "globe", winAt: 0, snd: { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense" }, gfxBed: false,
   };
   // (the producer's words for each room are kept on this computer)
-  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, bannerAuto: R.bannerAuto, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, win: R.win, snd: R.snd, people: Object.fromEntries(Object.entries(R.people).map(([id, p]) => [id, { order: p.order, name: p.name, title: p.title }]).filter(([, p]) => p.order != null || p.name || p.title)) }); };
+  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, bannerAuto: R.bannerAuto, theme: R.theme, perf: R.perf, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, win: R.win, snd: R.snd, people: Object.fromEntries(Object.entries(R.people).map(([id, p]) => [id, { order: p.order, name: p.name, title: p.title }]).filter(([, p]) => p.order != null || p.name || p.title)) }); };
   const restore = () => {
     let o = {}; try { o = JSON.parse(localStorage[`recSet:${R.roomId}`] || "{}"); } catch { /* none */ }
     const { ptsTitle = "", ptsList = [], people = {}, ...rest } = o; Object.assign(R, rest);
@@ -104,7 +104,9 @@ export function mountRecStudio(el) {
       <section data-p="look" class="stack" hidden>
         <div class="row"><label style="flex:1">Shape<select id="rsShape"><option value="h">Horizontal 16:9 · 1920×1080</option><option value="v">Vertical 9:16 · 1080×1920</option></select></label>
           <label style="flex:1">Background<select id="rsTheme">${Object.entries(THEMES).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}<option value="pic">Your picture</option></select></label></div>
-        <div class="row" style="flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">Background picture<input type="file" id="rsBg" accept="image/*" hidden></label><label class="btn sm" style="cursor:pointer">Overlay picture (PNG)<input type="file" id="rsOv" accept="image/png,image/webp" hidden></label><button class="btn sm" id="rsOvOff" type="button" hidden>Remove the overlay</button></div></section>
+        <div class="row" style="flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">Background picture<input type="file" id="rsBg" accept="image/*" hidden></label><label class="btn sm" style="cursor:pointer">Overlay picture (PNG)<input type="file" id="rsOv" accept="image/png,image/webp" hidden></label><button class="btn sm" id="rsOvOff" type="button" hidden>Remove the overlay</button></div>
+        <label class="chk inl"><input type="checkbox" id="rsPerf"> Performance mode — lighter graphics for slower computers</label>
+        <p class="muted" style="font-size:12px;margin:0">Turn this on if the picture stutters. It drops the moving 3D set and 3D effects for flat versions, so a slower computer can hold a smooth 30 frames a second. The recording stays full HD with the sound in sync — only the look is simpler.</p></section>
     </div></div>
     <div class="stack rs-side">
       <div class="panel stack"><h2>Room</h2>
@@ -127,6 +129,9 @@ export function mountRecStudio(el) {
   const map = new Image(); map.src = "/brand/worldmap-dots.webp";
   // (the 3D graphics: loaded the first time one is used)
   let G3 = null, G3p = null, no3d = false;
+  // Performance mode: use the same flat 2D fall-backs the studio uses when 3D is unavailable, so a
+  // slower computer can hold a smooth 30fps. Full HD, frame rate and audio are unchanged; only the look.
+  const flat = () => no3d || R.perf;
   const load3d = () => G3p ||= import("./rec3d.js").then(m => { G3 = m.create(); if (!G3) { no3d = true; toast("This browser cannot draw 3D here (graphics acceleration is off), so plain versions are used.", true); } }).catch(x => { no3d = true; fail(x); });
 
   /* ---------- sound: everyone's microphone mixed into one track ---------- */
@@ -308,7 +313,7 @@ export function mountRecStudio(el) {
   let G3w = null;
   function drawWin(b, t) {
     const k = R.win, d = { ...gfxData(), text: R.topic.trim() || R.banners[0] || "" };
-    if (k !== "head" && !no3d && !(k === "chart" && !d.chart.rows.length)) {
+    if (k !== "head" && !flat() && !(k === "chart" && !d.chart.rows.length)) {
       if (!G3w && G3) G3w = G3.another();
       if (G3w?.draw(ctx, W(), H(), { kind: k, at: R.winAt, data: { text: d.text } }, (t - R.winAt) / 1000, d, b, 0)) return;
       load3d();
@@ -319,7 +324,7 @@ export function mountRecStudio(el) {
     const w = W(), h = H();
     if (R.theme === "pic" && R.bg) { cover(R.bg, R.bg.naturalWidth, R.bg.naturalHeight, 0, 0, w, h); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(0, 0, w, h); return; }
     const set = SET3D[R.theme];
-    if (set && !no3d) {
+    if (set && !flat()) {
       if (G3?.set(ctx, w, h, set, t, R.theme === "live")) { if (R.theme !== "live") drawSetFx(ctx, w, h, set, t); const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(0,0,0,.12)"); g.addColorStop(0.7, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.35)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); return; }
       load3d();
     }
@@ -348,7 +353,7 @@ export function mountRecStudio(el) {
   function fullVisual() {
     const m = R.vis.item.el, w = W(), h = H(); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h);
     if (!ready(m)) return; const [mw, mh] = dims(m);
-    ctx.save(); ctx.filter = "blur(28px) brightness(.45)"; cover(m, mw, mh, -40, -40, w + 80, h + 80); ctx.restore();
+    if (!R.perf) { ctx.save(); ctx.filter = "blur(28px) brightness(.45)"; cover(m, mw, mh, -40, -40, w + 80, h + 80); ctx.restore(); }
     const s = Math.min(w / mw, h / mh), dw = mw * s, dh = mh * s; ctx.drawImage(m, (w - dw) / 2, (h - dh) / 2, dw, dh);
   }
   const showLabel = () => R.show === "custom" ? (R.showLabel || "").trim() : SHOWS[R.show];
@@ -374,7 +379,7 @@ export function mountRecStudio(el) {
     else {
       const win = winOn(), lay = boxes(list.length, win || R.vis?.mode === "box", R.pts.on && R.pts.list.length);
       if (lay.media) { const mb = glide("media", lay.media, t); if (win) drawWin(mb, t); else mediaBox(mb); }
-      if (!win && G3w) { G3w.dispose(); G3w = null; }
+      if ((!win || flat()) && G3w) { G3w.dispose(); G3w = null; }
       list.forEach((g, i) => person(g, glide(g.id, lay.people[i], t), list.length > 1 && g.id === R.speaker));
       for (const id of Object.keys(TW)) if (TW[id].seen !== t) delete TW[id];
       if (lay.panel) drawPointers(ctx, lay.panel, R.pts, t);
@@ -384,7 +389,7 @@ export function mountRecStudio(el) {
     if (R.gfx) {
       const e = (t - R.gfx.at) / 1000, def = GFX[R.gfx.kind], len = def.secs;
       if (len && e > len) { R.gfx = null; liveLine(); G3?.end(); }
-      else if (def.d3 && !no3d) { if (!G3 || !G3.draw(ctx, w, h, R.gfx, e, gfxData())) { load3d(); if (!G3) drawGfx(ctx, w, h, R.gfx, e, gfxData()); } }
+      else if (def.d3 && !flat()) { if (!G3 || !G3.draw(ctx, w, h, R.gfx, e, gfxData())) { load3d(); if (!G3) drawGfx(ctx, w, h, R.gfx, e, gfxData()); } }
       else drawGfx(ctx, w, h, R.gfx, e, gfxData());
     } else G3?.end();
     if (R.overlay) ctx.drawImage(R.overlay, 0, 0, w, h);
@@ -534,7 +539,7 @@ export function mountRecStudio(el) {
   };
   const fill = () => {
     $("#rsShow", el).value = R.show; $("#rsShowLabel", el).hidden = R.show !== "custom"; $("#rsShowLabel", el).value = R.showLabel; $("#rsProg", el).value = R.prog; $("#rsTopic", el).value = R.topic;
-    $("#rsTicker", el).value = R.ticker; $("#rsTickOn", el).checked = R.tickerOn; $("#rsBanners", el).value = R.banners.join("\n"); $("#rsBanAuto", el).checked = R.bannerAuto; $("#rsTheme", el).value = R.theme === "pic" && !R.bg ? "maroon" : R.theme; $("#rsShape", el).value = R.shape; $("#pTitle", el).value = R.pts.title; $("#gChart", el).value = R.chart || ""; R.snd = { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense", ...(R.snd || {}) }; sndSet(); $("#pList", el).value = R.pts.list.join("\n"); marks(); ptsMarks();
+    $("#rsTicker", el).value = R.ticker; $("#rsTickOn", el).checked = R.tickerOn; $("#rsBanners", el).value = R.banners.join("\n"); $("#rsBanAuto", el).checked = R.bannerAuto; $("#rsTheme", el).value = R.theme === "pic" && !R.bg ? "maroon" : R.theme; $("#rsShape", el).value = R.shape; $("#rsPerf", el).checked = R.perf; $("#pTitle", el).value = R.pts.title; $("#gChart", el).value = R.chart || ""; R.snd = { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense", ...(R.snd || {}) }; sndSet(); $("#pList", el).value = R.pts.list.join("\n"); marks(); ptsMarks();
   };
   $$("[data-lay]", el).forEach(b => b.onclick = () => {
     const k = b.dataset.lay;
@@ -555,6 +560,7 @@ export function mountRecStudio(el) {
   $("#rsBanAuto", el).onchange = e => { R.bannerAuto = e.target.checked; if (R.bannerAuto && R.banners.length && R.banner < 0) R.banner = 0; R.bannerAt = performance.now(); keep(); marks(); liveLine(); };
   $("#rsTheme", el).onchange = e => { R.theme = e.target.value; if (R.theme === "pic" && !R.bg) toast("Choose a background picture."); keep(); };
   $("#rsShape", el).onchange = e => { if (R.rec) { e.target.value = R.shape; return toast("The shape cannot change while recording."); } R.shape = e.target.value; $(".rs-stage", el).className = `rs-stage ${R.shape}`; };
+  $("#rsPerf", el).onchange = e => { R.perf = e.target.checked; keep(); toast(R.perf ? "Performance mode on: lighter graphics, full HD kept." : "Performance mode off: the full 3D look is back."); };
   const pic = (f, cb) => { if (!f) return; const i = new Image(); i.onload = () => cb(i); i.src = URL.createObjectURL(f); };
   $("#rsBg", el).onchange = e => pic(e.target.files[0], i => { R.bg = i; R.theme = "pic"; $("#rsTheme", el).value = "pic"; keep(); });
   $("#rsOv", el).onchange = e => pic(e.target.files[0], i => { R.overlay = i; $("#rsOvOff", el).hidden = false; });
