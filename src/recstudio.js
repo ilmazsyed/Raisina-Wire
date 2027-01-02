@@ -39,12 +39,12 @@ export function mountRecStudio(el) {
   const R = {
     alive: true, rooms: [], roomId: localStorage.recRoom || "", ws: null, live: {}, pulls: {}, vids: {}, people: {},
     shape: "h", layout: "auto", solo: "", theme: "world", bg: null, overlay: null, media: null, listen: false,
-    show: "debate", showLabel: "", prog: "", topic: "", ticker: "", tickerOn: true, banners: [], banner: -1, bannerAt: 0,
+    show: "debate", showLabel: "", prog: "", topic: "", ticker: "", tickerOn: true, banners: [], banner: -1, bannerAt: 0, bannerAuto: false,
     speaker: "", speakerAt: 0, rec: null, cd: 0, logo: null,
     items: [], vis: null, gfx: null, pts: { title: "", list: [], on: false, shown: 0, at: 0 }, pane: "vis", lib: null, chart: "", win: "globe", winAt: 0, snd: { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense" }, gfxBed: false,
   };
   // (the producer's words for each room are kept on this computer)
-  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, win: R.win, snd: R.snd, people: Object.fromEntries(Object.entries(R.people).map(([id, p]) => [id, { order: p.order, name: p.name, title: p.title }]).filter(([, p]) => p.order != null || p.name || p.title)) }); };
+  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, bannerAuto: R.bannerAuto, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, win: R.win, snd: R.snd, people: Object.fromEntries(Object.entries(R.people).map(([id, p]) => [id, { order: p.order, name: p.name, title: p.title }]).filter(([, p]) => p.order != null || p.name || p.title)) }); };
   const restore = () => {
     let o = {}; try { o = JSON.parse(localStorage[`recSet:${R.roomId}`] || "{}"); } catch { /* none */ }
     const { ptsTitle = "", ptsList = [], people = {}, ...rest } = o; Object.assign(R, rest);
@@ -91,6 +91,7 @@ export function mountRecStudio(el) {
         <label>Topic<input id="rsTopic" placeholder="e.g. রাজ্যের বাজেট: কার লাভ, কার ক্ষতি?" data-no-tr></label>
         <label>Banners<textarea id="rsBanners" rows="3" placeholder="One banner on each line; bring each up below" data-no-tr></textarea></label>
         <div id="rsBanList" class="row" style="flex-wrap:wrap"></div>
+        <label class="chk inl"><input type="checkbox" id="rsBanAuto"> Change banners automatically, 5 seconds each (needs more than one)</label>
         <label>Ticker<textarea id="rsTicker" rows="2" placeholder="Lines for the ticker, one on each line" data-no-tr></textarea></label>
         <label class="chk inl"><input type="checkbox" id="rsTickOn"> Show the ticker</label></section>
       <section data-p="snd" class="stack" hidden>
@@ -343,6 +344,8 @@ export function mountRecStudio(el) {
   }
   const showLabel = () => R.show === "custom" ? (R.showLabel || "").trim() : SHOWS[R.show];
   function straps(t) {
+    // With auto-rotate on and more than one banner, move to the next one every 5 seconds (looping).
+    if (R.bannerAuto && R.banners.length > 1 && t - R.bannerAt >= 5000) { R.banner = (R.banner + 1) % R.banners.length; R.bannerAt = t; marks(); liveLine(); }
     drawStraps(ctx, W(), H(), { prog: R.prog.trim(), label: showLabel() || "", topic: R.topic.trim(), banner: R.banner >= 0 ? R.banners[R.banner] : "", ticker: R.ticker.split("\n").map(x => x.trim()).filter(Boolean), tickerOn: R.tickerOn, logo: R.logo,
       breaking: R.gfx?.kind === "breaking" ? { text: R.gfx.data.text, at: R.gfx.at } : null }, t);
   }
@@ -519,7 +522,7 @@ export function mountRecStudio(el) {
   };
   const fill = () => {
     $("#rsShow", el).value = R.show; $("#rsShowLabel", el).hidden = R.show !== "custom"; $("#rsShowLabel", el).value = R.showLabel; $("#rsProg", el).value = R.prog; $("#rsTopic", el).value = R.topic;
-    $("#rsTicker", el).value = R.ticker; $("#rsTickOn", el).checked = R.tickerOn; $("#rsBanners", el).value = R.banners.join("\n"); $("#rsTheme", el).value = R.theme === "pic" && !R.bg ? "maroon" : R.theme; $("#rsShape", el).value = R.shape; $("#pTitle", el).value = R.pts.title; $("#gChart", el).value = R.chart || ""; R.snd = { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense", ...(R.snd || {}) }; sndSet(); $("#pList", el).value = R.pts.list.join("\n"); marks(); ptsMarks();
+    $("#rsTicker", el).value = R.ticker; $("#rsTickOn", el).checked = R.tickerOn; $("#rsBanners", el).value = R.banners.join("\n"); $("#rsBanAuto", el).checked = R.bannerAuto; $("#rsTheme", el).value = R.theme === "pic" && !R.bg ? "maroon" : R.theme; $("#rsShape", el).value = R.shape; $("#pTitle", el).value = R.pts.title; $("#gChart", el).value = R.chart || ""; R.snd = { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense", ...(R.snd || {}) }; sndSet(); $("#pList", el).value = R.pts.list.join("\n"); marks(); ptsMarks();
   };
   $$("[data-lay]", el).forEach(b => b.onclick = () => {
     const k = b.dataset.lay;
@@ -537,6 +540,7 @@ export function mountRecStudio(el) {
   $("#rsTicker", el).oninput = e => { R.ticker = e.target.value; keep(); };
   $("#rsTickOn", el).onchange = e => { R.tickerOn = e.target.checked; keep(); };
   $("#rsBanners", el).oninput = e => { R.banners = e.target.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 20); if (R.banner >= R.banners.length) R.banner = -1; keep(); marks(); };
+  $("#rsBanAuto", el).onchange = e => { R.bannerAuto = e.target.checked; if (R.bannerAuto && R.banners.length && R.banner < 0) R.banner = 0; R.bannerAt = performance.now(); keep(); marks(); liveLine(); };
   $("#rsTheme", el).onchange = e => { R.theme = e.target.value; if (R.theme === "pic" && !R.bg) toast("Choose a background picture."); keep(); };
   $("#rsShape", el).onchange = e => { if (R.rec) { e.target.value = R.shape; return toast("The shape cannot change while recording."); } R.shape = e.target.value; $(".rs-stage", el).className = `rs-stage ${R.shape}`; };
   const pic = (f, cb) => { if (!f) return; const i = new Image(); i.onload = () => cb(i); i.src = URL.createObjectURL(f); };
