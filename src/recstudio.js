@@ -72,7 +72,7 @@ export function mountRecStudio(el) {
         <div class="row" style="flex-wrap:wrap"><label class="btn sm green" style="cursor:pointer">+ Pictures or videos from this computer<input type="file" id="rsFiles" accept="image/*,video/*" multiple hidden></label><button class="btn sm" id="rsLib" type="button">From the clip library</button><button class="btn sm" id="rsShare" type="button">Share a screen</button></div>
         <div id="rsLibList" class="rs-items" hidden></div>
         <div id="rsItems" class="rs-items"></div>
-        <p class="muted" style="font-size:12px;margin:0">Full screen fills the frame (the topic strap stays). Beside the people puts it in the big box with the people next to it. A video's sound goes into the recording.</p></section>
+        <p class="muted" style="font-size:12px;margin:0">Full screen fills the frame (the topic strap stays). Beside the people puts it in the big box with the people next to it. A video comes up silent and playing; tick Sound to put its sound into the recording.</p></section>
       <section data-p="gfx" class="stack" hidden>
         <div class="row" style="flex-wrap:wrap"><label style="flex:1;min-width:150px">Person<select id="gA"></select></label><label style="flex:1;min-width:150px">Second person (face-off)<select id="gB"></select></label></div>
         <label>Words (breaking news, next topic, quote, world news)<input id="gText" placeholder="e.g. বাজেটে কৃষিতে বরাদ্দ বাড়ল" data-no-tr></label>
@@ -403,7 +403,7 @@ export function mountRecStudio(el) {
   function takeVis(it, mode) {
     if (R.vis && R.vis.item !== it && R.vis.item.kind === "video") R.vis.item.el.pause();
     R.vis = { item: it, mode };
-    if (it.kind === "video") { ac.resume(); soundOf(it); if (it.el.ended || R.vis.fresh !== false) { it.el.currentTime = 0; } it.el.loop = !!it.loop; it.el.play().catch(() => {}); }
+    if (it.kind === "video") { ac.resume(); soundOf(it); if (it.gain) it.gain.gain.value = it.audio ? 1 : 0; if (it.el.ended || R.vis.fresh !== false) { it.el.currentTime = 0; } it.el.loop = !!it.loop; it.el.play().catch(() => {}); }
     drawItems(); liveLine();
   }
   function visOff() { if (!R.vis) return; if (R.vis.item.kind === "video") R.vis.item.el.pause(); R.vis = null; drawItems(); liveLine(); }
@@ -416,7 +416,7 @@ export function mountRecStudio(el) {
   }
   function videoItem(url, name, own, thumb) {
     const v = Object.assign(document.createElement("video"), { src: url, playsInline: true, preload: "auto", crossOrigin: "anonymous" });
-    const it = addItem({ kind: "video", name, url, own, thumb, el: v, loop: false });
+    const it = addItem({ kind: "video", name, url, own, thumb, el: v, loop: false, audio: false });
     v.addEventListener("ended", () => { if (R.vis?.item === it && !it.loop) visOff(); });
     return it;
   }
@@ -428,7 +428,7 @@ export function mountRecStudio(el) {
       return `<div class="rs-item ${on ? "on" : ""}"><div class="rs-th">${pic}${on ? `<span class="tag red">ON ${R.vis.mode === "full" ? "FULL" : "BOX"}</span>` : ""}</div>
         <small data-no-tr title="${esc(it.name)}">${esc(it.name)}</small>
         <div class="row" style="flex-wrap:wrap;gap:4px"><button class="btn sm ${on && R.vis.mode === "full" ? "red" : ""}" type="button" data-full="${it.id}">Full screen</button><button class="btn sm ${on && R.vis.mode === "box" ? "red" : ""}" type="button" data-box="${it.id}">Beside the people</button>
-        ${on ? `<button class="btn sm" type="button" data-voff>Off</button>` : ""}${it.kind === "video" ? `<label class="chk inl"><input type="checkbox" data-loop="${it.id}" ${it.loop ? "checked" : ""}> Loop</label>` : ""}<button class="btn sm" type="button" data-rmi="${it.id}" title="Remove">×</button></div></div>`;
+        ${on ? `<button class="btn sm" type="button" data-voff>Off</button>` : ""}${it.kind === "video" ? `<label class="chk inl"><input type="checkbox" data-loop="${it.id}" ${it.loop ? "checked" : ""}> Loop</label><label class="chk inl"><input type="checkbox" data-aud="${it.id}" ${it.audio ? "checked" : ""}> Sound</label>` : ""}<button class="btn sm" type="button" data-rmi="${it.id}" title="Remove">×</button></div></div>`;
     }).join("") || `<p class="muted">Add pictures, videos or graphics files from this computer, or videos from the clip library. They wait here until you bring them up.</p>`;
     const find = id => R.items.find(x => x.id === id);
     $$("[data-full]", box).forEach(b => b.onclick = () => { const it = find(b.dataset.full); R.vis?.item === it && R.vis.mode === "full" ? visOff() : takeVis(it, "full"); });
@@ -436,6 +436,7 @@ export function mountRecStudio(el) {
     $$("[data-voff]", box).forEach(b => b.onclick = visOff);
     $$("[data-rmi]", box).forEach(b => b.onclick = () => dropItem(find(b.dataset.rmi)));
     $$("[data-loop]", box).forEach(c => c.onchange = () => { const it = find(c.dataset.loop); it.loop = c.checked; it.el.loop = c.checked; });
+    $$("[data-aud]", box).forEach(c => c.onchange = () => { const it = find(c.dataset.aud); it.audio = c.checked; if (it.gain) it.gain.gain.value = it.audio ? 1 : 0; });
   }
   $("#rsFiles", el).onchange = e => {
     for (const f of [...e.target.files].slice(0, 20)) {
