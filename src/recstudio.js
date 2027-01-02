@@ -44,10 +44,12 @@ export function mountRecStudio(el) {
     items: [], vis: null, gfx: null, pts: { title: "", list: [], on: false, shown: 0, at: 0 }, pane: "vis", lib: null, chart: "", win: "globe", winAt: 0, snd: { fx: 80, bed: 25, duck: true, gfx: true, kind: "tense" }, gfxBed: false,
   };
   // (the producer's words for each room are kept on this computer)
-  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, win: R.win, snd: R.snd }); };
+  const keep = () => { if (!R.roomId) return; localStorage[`recSet:${R.roomId}`] = JSON.stringify({ show: R.show, showLabel: R.showLabel, prog: R.prog, topic: R.topic, ticker: R.ticker, tickerOn: R.tickerOn, banners: R.banners, theme: R.theme, layout: R.layout, ptsTitle: R.pts.title, ptsList: R.pts.list, chart: R.chart, win: R.win, snd: R.snd, people: Object.fromEntries(Object.entries(R.people).map(([id, p]) => [id, { order: p.order, name: p.name, title: p.title }]).filter(([, p]) => p.order != null || p.name || p.title)) }); };
   const restore = () => {
     let o = {}; try { o = JSON.parse(localStorage[`recSet:${R.roomId}`] || "{}"); } catch { /* none */ }
-    const { ptsTitle = "", ptsList = [], ...rest } = o; Object.assign(R, rest); if (R.layout === "media") R.layout = "auto"; R.theme = { maroon: "red3", navy: "world", d3: "live" }[R.theme] || R.theme; if (!THEMES[R.theme] && R.theme !== "pic") R.theme = "world";
+    const { ptsTitle = "", ptsList = [], people = {}, ...rest } = o; Object.assign(R, rest);
+    R.people = {}; for (const [id, p] of Object.entries(people)) R.people[id] = { on: true, mute: false, ...p };
+    if (R.layout === "media") R.layout = "auto"; R.theme = { maroon: "red3", navy: "world", d3: "live" }[R.theme] || R.theme; if (!THEMES[R.theme] && R.theme !== "pic") R.theme = "world";
     R.pts = { title: ptsTitle, list: ptsList, on: false, shown: 0, at: 0 }; R.banner = -1;
   };
   const room = () => R.rooms.find(r => r.id === R.roomId);
@@ -110,7 +112,8 @@ export function mountRecStudio(el) {
         <div class="row" style="flex-wrap:wrap"><button class="btn sm green" type="button" data-inv="host">+ Invite the anchor</button><button class="btn sm green" type="button" data-inv="guest">+ Invite a guest</button></div>
         <p class="muted" style="font-size:12px;margin:0">Each invitation is a new link for one person. They write their own name and title when they join.</p>
         <div id="rsLink" class="clip stack" style="flex-direction:column;align-items:stretch" hidden></div>
-        <div id="rsPeople" class="stack"></div></div>
+        <div id="rsPeople" class="stack"></div>
+        <p class="muted" style="font-size:12px;margin:0">This order is the on-air order: the top person goes in the first box. Set each person's name and title to show on air below.</p></div>
     </div></div>`;
 
   const cv = $("#rsCv", el), ctx = cv.getContext("2d");
@@ -151,11 +154,19 @@ export function mountRecStudio(el) {
     ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === "room") { R.live = m.state || {}; drawPeople(); pullAll(); if (cast().some(g => g.online)) feedOn().catch(() => {}); } };
     ws.onclose = () => { if (R.ws === ws && R.alive) setTimeout(connect, 3000); };
   }
-  // The people in the frame: the anchor first, then the guests in the order they were invited.
+  // The people in the frame. The producer sets the order (who is in box 1, box 2, …, i.e. left to
+  // right on screen) and may give each person the name and title to show on air; until then it is
+  // the anchor first, then the guests in the order they were invited, with the names they wrote.
   const cast = () => {
     const r = room(); if (!r) return [];
-    return r.guests.filter(g => g.state !== "left").map(g => ({ ...g, ...(R.live.guests?.[g.id] || {}), id: g.id, role: g.role }))
-      .sort((a, b) => (b.role === "host") - (a.role === "host")).slice(0, MAX);
+    const inv = {}; r.guests.forEach((g, i) => { inv[g.id] = i; });
+    const key = g => { const o = R.people[g.id]?.order; return o != null ? o : (g.role === "host" ? -1 : inv[g.id] + MAX); };
+    return r.guests.filter(g => g.state !== "left").map(g => {
+      const c = { ...g, ...(R.live.guests?.[g.id] || {}), id: g.id, role: g.role }, o = R.people[g.id];
+      if (o?.name) c.name = o.name;
+      if (o?.title) c.title = o.title;
+      return c;
+    }).sort((a, b) => key(a) - key(b) || inv[a.id] - inv[b.id]).slice(0, MAX);
   };
   function pullAll() {
     const r = room(); if (!r || r.effectiveMode === "vdo") return;
@@ -178,14 +189,27 @@ export function mountRecStudio(el) {
       }).catch(() => { delete R.pulls[g.id]; if (R.alive) setTimeout(pullAll, 3000); });
     }
   }
+  // Move a person one place earlier or later (and so left or right on screen); this fixes everyone's
+  // order, so new people who join afterwards go to the end.
+  function move(id, dir) {
+    const ids = cast().map(g => g.id), i = ids.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    ids.forEach((x, k) => { (R.people[x] ||= { on: true, mute: false }).order = k; });
+    keep(); drawPeople();
+  }
   function drawPeople() {
     const r = room(), box = $("#rsPeople", el); if (!box) return;
     if (r?.effectiveMode === "vdo") { box.innerHTML = `<p class="muted">This room runs through VDO.Ninja, whose pictures cannot be recorded here. Set the room to Cloudflare Realtime in the Live studio.</p>`; return; }
     const list = cast();
-    box.innerHTML = list.map(g => {
-      const p = R.people[g.id] ||= { mute: false, on: true };
+    box.innerHTML = list.map((g, i) => {
+      const p = R.people[g.id] ||= {}; if (p.on == null) p.on = true; if (p.mute == null) p.mute = false;
+      const role = g.role === "host" ? "Anchor" : "Guest";
       const state = !g.online ? `<span class="tag">Not joined</span>` : R.pulls[g.id]?.stream ? `<span class="tag green">In${R.vids[g.id]?.videoHeight ? ` · ${digits(String(R.vids[g.id].videoHeight))}p` : ""}</span>` : `<span class="tag amber">Joining</span>`;
-      return `<div class="clip rs-p"><div style="flex:1;min-width:0"><b data-no-tr>${esc(g.name || (g.role === "host" ? "Anchor" : "Guest"))}</b> <small class="muted">${g.role === "host" ? "Anchor" : "Guest"}</small> ${state}<br><small data-no-tr class="muted">${esc(g.title || "")}</small>
+      return `<div class="clip rs-p"><div style="flex:1;min-width:0">
+        <div class="row" style="align-items:center;gap:6px;flex-wrap:wrap"><span class="tag" data-no-tr title="Position on screen">${digits(String(i + 1))}</span><button class="btn sm" type="button" data-up="${g.id}" ${i === 0 ? "disabled" : ""} title="Move up">▲</button><button class="btn sm" type="button" data-down="${g.id}" ${i === list.length - 1 ? "disabled" : ""} title="Move down">▼</button><b data-no-tr>${esc(g.name || role)}</b> <small class="muted">${role}</small> ${state}</div>
+        <small data-no-tr class="muted">${esc(g.title || "")}</small>
+        <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px"><label style="flex:1;min-width:120px;font-size:12px">Show as<input data-name="${g.id}" value="${esc(p.name || "")}" placeholder="${esc(g.name || role)}" data-no-tr></label><label style="flex:1;min-width:120px;font-size:12px">Designation<input data-title="${g.id}" value="${esc(p.title || "")}" placeholder="${esc(g.title || "")}" data-no-tr></label></div>
         <div class="row" style="margin-top:4px;flex-wrap:wrap"><label class="chk inl"><input type="checkbox" data-on="${g.id}" ${p.on ? "checked" : ""}> On screen</label><label class="chk inl"><input type="checkbox" data-mute="${g.id}" ${p.mute ? "checked" : ""}> Muted</label><button class="btn sm" type="button" data-solo="${g.id}">Alone</button><button class="btn sm red" type="button" data-rm="${g.id}" title="Take them out; their link stops working">Remove</button><button class="btn sm" type="button" data-copy="${esc(g.link || "")}">Copy link</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`রাষ্ট্রিক্স ২৪×৭ নিউজ স্টুডিওর লিংক: ${g.link || ""}\nহেডফোন পরে, ফোনটি স্থির রেখে যোগ দিন।`)}">WhatsApp</a></div></div></div>`;
     }).join("") || `<p class="muted">Invite the anchor (as Anchor) and up to four guests. Each gets a link for their phone or computer.</p>`;
     const stale = list.filter(g => !g.online);
@@ -199,6 +223,10 @@ export function mountRecStudio(el) {
     $$("[data-on]", box).forEach(c => c.onchange = () => { R.people[c.dataset.on].on = c.checked; });
     $$("[data-mute]", box).forEach(c => c.onchange = () => { const p = R.people[c.dataset.mute]; p.mute = c.checked; if (p.src) p.src.gain.gain.value = p.mute ? 0 : 1; });
     $$("[data-solo]", box).forEach(b => b.onclick = () => { R.solo = b.dataset.solo; R.layout = "solo"; marks(); });
+    $$("[data-up]", box).forEach(b => b.onclick = () => move(b.dataset.up, -1));
+    $$("[data-down]", box).forEach(b => b.onclick = () => move(b.dataset.down, 1));
+    $$("[data-name]", box).forEach(inp => inp.oninput = () => { (R.people[inp.dataset.name] ||= { on: true, mute: false }).name = inp.value.trim(); keep(); people(); });
+    $$("[data-title]", box).forEach(inp => inp.oninput = () => { (R.people[inp.dataset.title] ||= { on: true, mute: false }).title = inp.value.trim(); keep(); });
     people();
     $$("[data-rm]", box).forEach(b => b.onclick = async () => {
       const g = cast().find(x => x.id === b.dataset.rm); if (!g || !confirm(`Remove ${g.name || "this person"} from the studio? Their link stops working; to bring them back, send a new invitation.`)) return;

@@ -1400,4 +1400,7 @@ export default {
   "this month": "এ মাসে",
   "Control room panel": "কন্ট্রোল রুমের প্যানেল",
   "That question was already answered.": "এই প্রশ্নের উত্তর আগেই দেওয়া হয়েছে।",
+  "Show as": "যে নামে দেখাবে",
+  "Designation": "পদ",
+  "This order is the on-air order: the top person goes in the first box. Set each person's name and title to show on air below.": "এই ক্রমই সম্প্রচারের ক্রম: উপরের জন প্রথম বাক্সে। প্রত্যেকের যে নাম ও পদ পর্দায় দেখাবে তা নীচে দিন।",
 };
